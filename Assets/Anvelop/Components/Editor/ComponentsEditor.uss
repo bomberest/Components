@@ -23,6 +23,26 @@
     flex-grow: 1;
 }
 
+.acmp-required-missing-row {
+    flex-direction: row;
+    align-items: center;
+    padding: 2px 6px;
+    margin: 3px 0;
+    border-radius: 3px;
+}
+
+.acmp-dark .acmp-required-missing-row {
+    background-color: rgba(180, 60, 60, 0.16);
+}
+
+.acmp-light .acmp-required-missing-row {
+    background-color: rgba(200, 35, 35, 0.09);
+}
+
+.acmp-required-missing-row > .acmp-button {
+    flex-shrink: 0;
+}
+
 .acmp-header {
     padding: 18px 16px 14px;
 }

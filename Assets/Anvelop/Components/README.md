@@ -26,6 +26,17 @@ the same type and container, it offers a choice. If none exists, it offers to
 create a profile with the asset script and container already configured. Canceling
 leaves the project unchanged. The IMGUI drawer also exposes this button.
 
+The Components inspector checks matching profiles (including inherited requirements).
+Its header shows a missing-component count. The expanded container lists missing
+types before existing components, with a subtle red background and an **Add** button
+for each type. Add creates a default instance through the normal serialized editing
+workflow and supports Undo; repeated clicks cannot create duplicates. Missing rows
+participate in search and the **Missing** status filter. Invalid profiles show a
+separate error, regardless of filters. Results update after component edits,
+parent-profile changes, asset imports and Undo/Redo. Without a matching profile
+there are no required-component rows. When several profiles match, each missing
+type is displayed and counted once.
+
 For a MonoBehaviour such as `WeaponBehaviour`, use the same button on the scene
 object or prefab, or select `WeaponBehaviour.cs` as the profile's **Target Script**.
 The container is detected automatically. Profiles apply to the owner type and

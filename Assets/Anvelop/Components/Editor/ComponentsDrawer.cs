@@ -1,6 +1,7 @@
 using System;
 using System.Text;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine;
@@ -39,6 +40,10 @@ namespace Anvelop.Components.Editor
                 section.Add(new HelpBox(MultiEditMessage, HelpBoxMessageType.Info));
                 return root;
             }
+
+            var requirementsWarning = new HelpBox("", HelpBoxMessageType.Error) { name = "requirementsWarning" };
+            requirementsWarning.AddToClassList("acmp-hidden");
+            section.Add(requirementsWarning);
 
             var toolbar = new VisualElement();
             toolbar.AddToClassList("acmp-toolbar");
@@ -156,7 +161,16 @@ namespace Anvelop.Components.Editor
                 if (ComponentEditorOperations.Sort(list))
                     serializedObject.ApplyModifiedProperties();
 
+                var requirements = GetRequirementsStatus(serializedObject.targetObject, path);
+                requirementsWarning.text = requirements.message;
+                requirementsWarning.messageType = requirements.hasErrors ? HelpBoxMessageType.Error : HelpBoxMessageType.Warning;
+                requirementsWarning.EnableInClassList("acmp-hidden", string.IsNullOrEmpty(requirements.message));
+                foldout.text = $"{displayName} ({list.arraySize})" + RequirementsSuffix(requirements);
+
                 var signature = new StringBuilder();
+                foreach (var type in requirements.missing)
+                    signature.Append("required:").Append(type.AssemblyQualifiedName).Append(';');
+                signature.Append(ComponentRequirementsValidator.CanEdit(serializedObject.targetObject));
                 for (var i = 0; i < list.arraySize; i++)
                 {
                     var element = list.GetArrayElementAtIndex(i);
@@ -171,9 +185,40 @@ namespace Anvelop.Components.Editor
                 rows.Clear();
                 entries.Clear();
                 groups.Clear();
-                foldout.text = $"{displayName} ({list.arraySize})";
                 string previousGroup = null;
                 VisualElement category = null;
+
+                if (requirements.missing.Count > 0)
+                {
+                    var missingGroup = new VisualElement { name = "missingRequirements" };
+                    rows.Add(missingGroup);
+                    groups.Add(missingGroup);
+                    foreach (var type in requirements.missing)
+                    {
+                        var title = ObjectNames.NicifyVariableName(type.Name);
+                        var row = new VisualElement { tooltip = type.FullName, userData = type };
+                        row.AddToClassList("acmp-required-missing-row");
+                        row.Add(ComponentsEditorUI.Text(title, "acmp-row-title"));
+                        row.Add(ComponentsEditorUI.Text("Missing", "acmp-badge"));
+                        var addRequired = ComponentsEditorUI.Button("Add", () =>
+                        {
+                            var error = AddRequired(serializedObject, path, type);
+                            if (error != null)
+                            {
+                                requirementsWarning.text = error;
+                                requirementsWarning.messageType = HelpBoxMessageType.Error;
+                                requirementsWarning.RemoveFromClassList("acmp-hidden");
+                            }
+                            else QueueRefresh();
+                        });
+                        addRequired.SetEnabled(CanAddRequired(serializedObject.targetObject, type));
+                        addRequired.tooltip = addRequired.enabledSelf ? "Add this required component. Supports Undo."
+                            : "Cannot add: the object is read-only or the type has no supported default constructor.";
+                        row.Add(addRequired);
+                        missingGroup.Add(row);
+                        entries.Add((row, title + " " + type.FullName, true, missingGroup));
+                    }
+                }
 
                 for (var i = 0; i < list.arraySize; i++)
                 {
@@ -269,16 +314,90 @@ namespace Anvelop.Components.Editor
                 root.schedule.Execute(Refresh);
             }
 
+            void OnProfileChanged(ref ObjectChangeEventStream stream)
+            {
+                for (var i = 0; i < stream.length; i++)
+                {
+                    if (stream.GetEventType(i) != ObjectChangeKind.ChangeAssetObjectProperties) continue;
+                    stream.GetChangeAssetObjectPropertiesEvent(i, out var change);
+                    if (EditorUtility.InstanceIDToObject(change.instanceId) is ComponentRequirementsProfile)
+                    {
+                        QueueRefresh();
+                        return;
+                    }
+                }
+            }
+
             search.RegisterValueChangedCallback(_ => ApplyFilter());
             filter.RegisterValueChangedCallback(_ => ApplyFilter());
             root.TrackSerializedObjectValue(serializedObject, _ => QueueRefresh());
             root.RegisterCallback<AttachToPanelEvent>(_ =>
             {
+                EditorApplication.projectChanged += QueueRefresh;
+                Undo.undoRedoPerformed += QueueRefresh;
+                ObjectChangeEvents.changesPublished += OnProfileChanged;
                 ComponentsEditorUI.ApplyTheme(root);
                 QueueRefresh();
             });
+            root.RegisterCallback<DetachFromPanelEvent>(_ =>
+            {
+                EditorApplication.projectChanged -= QueueRefresh;
+                Undo.undoRedoPerformed -= QueueRefresh;
+                ObjectChangeEvents.changesPublished -= OnProfileChanged;
+            });
             return root;
         }
+
+        private static (string message, List<Type> missing, bool hasErrors) GetRequirementsStatus(UnityEngine.Object owner, string path)
+        {
+            if (owner == null || !ComponentRequirementsValidator.IsSupportedOwner(owner.GetType())) return ("", new List<Type>(), false);
+            var messages = new List<string>();
+            var missing = new HashSet<Type>();
+            var hasErrors = false;
+            foreach (var profile in ComponentRequirementsNavigation.FindProfiles(owner.GetType(), path))
+            {
+                var result = ComponentRequirementsValidator.Validate(profile, owner);
+                if (result.Missing.Count > 0)
+                {
+                    foreach (var type in result.Missing)
+                        missing.Add(type);
+                }
+                foreach (var error in result.Errors)
+                {
+                    hasErrors = true;
+                    messages.Add($"{profile.name}: {error}");
+                }
+            }
+            return (string.Join("\n", messages), missing.OrderBy(type => type.FullName, StringComparer.OrdinalIgnoreCase).ToList(), hasErrors);
+        }
+
+        private static string RequirementsSuffix((string message, List<Type> missing, bool hasErrors) status) =>
+            (status.missing.Count > 0 ? $" — Missing {status.missing.Count}" : "") + (status.hasErrors ? " — Requirements error" : "");
+
+        private static bool CanAddRequired(UnityEngine.Object owner, Type type) =>
+            ComponentRequirementsValidator.CanEdit(owner) && ComponentEditorOperations.Types.Contains(type);
+
+        private static string AddRequired(SerializedObject serializedObject, string path, Type type)
+        {
+            if (serializedObject.targetObject == null || !CanAddRequired(serializedObject.targetObject, type)) return null;
+            try
+            {
+                serializedObject.UpdateIfRequiredOrScript();
+                var current = ComponentRequirementsValidator.FindContainer(serializedObject, path);
+                if (current == null || !GetRequirementsStatus(serializedObject.targetObject, path).missing.Contains(type)) return null;
+                Undo.SetCurrentGroupName($"Add required {type.Name}");
+                ComponentEditorOperations.Add(current, type);
+                return null;
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+                return $"Could not add {type.Name}: {exception.GetBaseException().Message}";
+            }
+        }
+
+        private static float RequirementsHeight(string message) => string.IsNullOrEmpty(message) ? 0
+            : Mathf.Max(38, EditorStyles.helpBox.CalcHeight(new GUIContent(message), Mathf.Max(100, EditorGUIUtility.currentViewWidth - 60))) + 4;
 
         private static string GroupKey(IComponent component) => "group:" + Container.GetGroup(component);
 
@@ -293,6 +412,8 @@ namespace Anvelop.Components.Editor
             if (property.serializedObject.isEditingMultipleObjects) return 40;
             var height = EditorGUIUtility.singleLineHeight;
             if (!property.isExpanded) return height;
+            var requirements = GetRequirementsStatus(property.serializedObject.targetObject, property.propertyPath);
+            height += RequirementsHeight(requirements.message) + requirements.missing.Count * 32;
             var list = ComponentEditorOperations.List(property);
             string previousGroup = null;
             var expanded = true;
@@ -332,6 +453,7 @@ namespace Anvelop.Components.Editor
             var list = ComponentEditorOperations.List(property);
             if (ComponentEditorOperations.Sort(list))
                 property.serializedObject.ApplyModifiedProperties();
+            var requirements = GetRequirementsStatus(property.serializedObject.targetObject, property.propertyPath);
             var foldoutLine = line;
             if (property.serializedObject.targetObject is ScriptableObject || property.serializedObject.targetObject is MonoBehaviour)
             {
@@ -340,10 +462,36 @@ namespace Anvelop.Components.Editor
                     ComponentRequirementsNavigation.OpenFor(property.serializedObject.targetObject, property.propertyPath);
             }
             property.isExpanded = EditorGUI.Foldout(foldoutLine, property.isExpanded,
-                new GUIContent($"{label.text} ({list.arraySize})", label.tooltip), true);
+                new GUIContent($"{label.text} ({list.arraySize})" + RequirementsSuffix(requirements), label.tooltip), true);
             if (property.isExpanded)
             {
                 EditorGUI.indentLevel++;
+                if (!string.IsNullOrEmpty(requirements.message))
+                {
+                    line.y += line.height + 4;
+                    line.height = RequirementsHeight(requirements.message) - 4;
+                    EditorGUI.HelpBox(EditorGUI.IndentedRect(line), requirements.message,
+                        requirements.hasErrors ? MessageType.Error : MessageType.Warning);
+                }
+                foreach (var type in requirements.missing)
+                {
+                    line.y += line.height + 4;
+                    line.height = 28;
+                    var row = EditorGUI.IndentedRect(line);
+                    EditorGUI.DrawRect(row, EditorGUIUtility.isProSkin
+                        ? new Color(0.65f, 0.18f, 0.18f, 0.16f) : new Color(0.8f, 0.1f, 0.1f, 0.09f));
+                    var content = new Rect(row.x + 4, row.y + 4, Mathf.Max(0, row.width - 64), 20);
+                    var indent = EditorGUI.indentLevel;
+                    EditorGUI.indentLevel = 0;
+                    EditorGUI.LabelField(content, new GUIContent(ObjectNames.NicifyVariableName(type.Name) + " (Missing)", type.FullName));
+                    using (new EditorGUI.DisabledScope(!CanAddRequired(property.serializedObject.targetObject, type)))
+                        if (GUI.Button(new Rect(row.xMax - 56, row.y + 3, 52, 22), "Add"))
+                        {
+                            var error = AddRequired(property.serializedObject, property.propertyPath, type);
+                            if (error != null) EditorUtility.DisplayDialog("Could not add component", error, "OK");
+                        }
+                    EditorGUI.indentLevel = indent;
+                }
                 EditorGUI.BeginChangeCheck();
                 string previousGroup = null;
                 var expanded = true;

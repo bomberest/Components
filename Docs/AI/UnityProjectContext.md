@@ -29,6 +29,9 @@ Inspected 2026-09-25, starting commit `7825bcd`.
   script/container stay local. Cycles and broken ancestry are validation errors;
   the inspector rejects cyclic choices. RequiredTypes stays local; GetRequirements
   resolves the effective contract. Parent changes support Undo/Redo.
+  Components drawers show missing requirements as tinted rows before existing
+  components, with Add buttons and Undo support. Profile errors remain separate;
+  inherited requirements and target/profile changes are reflected in the inspector.
 - Tests: Unity Test Framework 1.1.33, EditMode tests in `Tests/Editor`.
 - Unity MCP/Pipeline unavailable: no project package or callable Unity MCP tools
   found. Installed Unity 2022.3.62f2 can run a temporary project in batch mode.
