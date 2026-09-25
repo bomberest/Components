@@ -2,6 +2,11 @@ using System.Collections.Generic;
 
 namespace Anvelop.Components
 {
+    public interface IComponentsProvider
+    {
+        IComponents Components { get; }
+    }
+
     public interface IComponents
     {
         int Count { get; }

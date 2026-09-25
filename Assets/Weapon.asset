@@ -14,16 +14,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _components:
     _components:
-    - rid: 3785708157033512967
-    - rid: 3785708157033512961
+    - rid: 3785708157033512971
+    - rid: 3785708157033512973
   references:
     version: 2
     RefIds:
-    - rid: 3785708157033512961
-      type: {class: Cost, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
-      data:
-        _amount: 0
-    - rid: 3785708157033512967
+    - rid: 3785708157033512971
       type: {class: TitleLocalization, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
       data:
         _key: 
+    - rid: 3785708157033512973
+      type: {class: Cost, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
+      data:
+        _amount: 0
