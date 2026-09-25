@@ -15,8 +15,7 @@ MonoBehaviour:
   _components:
     _components:
     - rid: 3785708157033512961
-    - rid: 3785708157033512963
-    - rid: 3785708157033512962
+    - rid: 3785708157033512967
   references:
     version: 2
     RefIds:
@@ -24,10 +23,7 @@ MonoBehaviour:
       type: {class: Cost, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
       data:
         _amount: 0
-    - rid: 3785708157033512962
-      type: {class: View, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
-      data: 
-    - rid: 3785708157033512963
+    - rid: 3785708157033512967
       type: {class: TitleLocalization, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
       data:
         _key: 

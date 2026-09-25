@@ -1,6 +1,6 @@
 {
   "name": "Anvelop.Components.Tests",
-  "references": ["Anvelop.Components"],
+  "references": ["Anvelop.Components", "Anvelop.Components.Editor", "Anvelop.Components.Samples"],
   "includePlatforms": ["Editor"],
   "optionalUnityReferences": ["TestAssemblies"]
 }

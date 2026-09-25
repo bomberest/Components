@@ -1,3 +1,54 @@
+# Asset component requirements
+
+Open **Tools → Anvelop → Components → Asset Requirements**. Create a profile
+(prefer an `Editor` folder outside `Resources`), or select an existing one.
+Profiles are editor-only ScriptableObjects; do not reference them from runtime
+assets or include them in Addressables/build content.
+
+For the sample weapon assets:
+
+1. Use the **Asset Script** object picker to select `WeaponAsset.cs` (or drag the
+   script onto the field).
+2. **Container** is detected by the serialized field's `Components` type. Empty
+   and outdated names recover automatically when there is one matching field,
+   including inherited private fields and nested serializable data. If several
+   fields match, select one from the dropdown; property getters are not containers.
+3. Use **+ Add** to select the mandatory component types, for example
+   `Cost` and `TitleLocalization`.
+
+Adding a requirement uses the same searchable picker as adding a component to an
+asset. Existing requirements are marked **Added** and cannot be added twice.
+This records the type in the profile without constructing a component instance.
+
+The **Requirement** button beside **Filter** in a ScriptableObject's Components
+inspector selects its matching requirements profile. If several profiles describe
+the same type and container, it offers a choice. If none exists, it offers to
+create a profile with the asset script and container already configured. Canceling
+leaves the project unchanged. The IMGUI drawer also exposes this button.
+
+The window lists matching assets under `Assets`, including derived asset types
+and sub-assets, with Ready/Missing/Error status. Search by name/path or enable
+**Only problems**. Select an asset to see every required component and every
+missing type. **Select asset** locates its owner in Unity; **Go to component**
+expands and scrolls to the existing component's editable fields in this window.
+**Open script** navigates to the component declaration when an unambiguous source
+file is available. An absent component has no instance to navigate to: use
+**Add** to create it with default values, then configure its fields. Add and field
+editing support Undo. Scanning never adds components or saves assets.
+
+Requirements use exact concrete types, matching the container's unique-type
+semantics. Additional components are allowed. Broken type references, invalid
+or ambiguous containers, null entries and duplicate components are errors rather than a
+successful validation. A type/assembly rename in a profile is reported explicitly;
+remove the stale requirement and select the replacement. Profiles with no
+requirements are allowed but clearly marked as unconfigured.
+
+Results refresh on project/object changes, Undo/Redo and window focus. **Refresh**
+also rescans manually. Profiles are independent: select the profile whose contract
+you want to check. The public editor API
+`ComponentRequirementsValidator.Scan(profile)` provides the same results for
+future build/CI checks; no build blocking is enabled by default.
+
 # Dependency injection
 
 Implement `IInjectableComponent` on components that need dependencies. It is a

@@ -11,6 +11,7 @@ namespace Anvelop.Components.Editor
     {
         [SerializeField] private UnityEngine.Object owner;
         [SerializeField] private string propertyPath;
+        [SerializeField] private bool requirementsMode;
         private readonly List<Type> filteredTypes = new List<Type>();
         private readonly HashSet<Type> addedTypes = new HashSet<Type>();
         private ToolbarSearchField search;
@@ -26,7 +27,21 @@ namespace Anvelop.Components.Editor
             var window = CreateInstance<ComponentPickerWindow>();
             window.owner = serializedObject.targetObject;
             window.propertyPath = path;
-            window.titleContent = new GUIContent("Add Component");
+            ShowPicker(window);
+        }
+
+        internal static void ShowRequirements(ComponentRequirementsProfile profile)
+        {
+            if (profile == null) return;
+            var window = CreateInstance<ComponentPickerWindow>();
+            window.owner = profile;
+            window.requirementsMode = true;
+            ShowPicker(window);
+        }
+
+        private static void ShowPicker(ComponentPickerWindow window)
+        {
+            window.titleContent = new GUIContent(window.requirementsMode ? "Add Requirement" : "Add Component");
             window.minSize = new Vector2(300, 260);
             var main = EditorGUIUtility.GetMainWindowPosition();
             window.position = new Rect(main.center.x - 200, main.center.y - 230, 400, 460);
@@ -57,7 +72,7 @@ namespace Anvelop.Components.Editor
             var header = new VisualElement();
             header.AddToClassList("acmp-picker-header");
             var targetName = ComponentsEditorUI.Text(owner != null ? owner.name : "Object unavailable", "acmp-muted");
-            targetName.tooltip = "Components will be added to this object";
+            targetName.tooltip = requirementsMode ? "Required types will be added to this profile" : "Components will be added to this object";
             header.Add(targetName);
             search = new ToolbarSearchField { tooltip = "Search component names and namespaces" };
             search.AddToClassList("acmp-picker-search");
@@ -81,7 +96,7 @@ namespace Anvelop.Components.Editor
             var actions = new VisualElement();
             actions.AddToClassList("acmp-picker-actions");
             actions.Add(ComponentsEditorUI.Button("Cancel", Close));
-            add = ComponentsEditorUI.Button("Add Component", AddSelected, true);
+            add = ComponentsEditorUI.Button(requirementsMode ? "Add Requirement" : "Add Component", AddSelected, true);
             actions.Add(add);
             root.Add(actions);
             search.RegisterValueChangedCallback(_ => ApplyFilter());
@@ -142,13 +157,23 @@ namespace Anvelop.Components.Editor
             }
             using (var serializedObject = new SerializedObject(owner))
             {
+                addedTypes.Clear();
+                if (requirementsMode)
+                {
+                    foreach (var name in ((ComponentRequirementsProfile)owner).RequiredTypes)
+                    {
+                        var type = ComponentRequirementsProfile.ResolveType(name);
+                        if (type != null) addedTypes.Add(type);
+                    }
+                    ApplyFilter();
+                    return;
+                }
                 var property = serializedObject.FindProperty(propertyPath);
                 if (property == null)
                 {
                     Close();
                     return;
                 }
-                addedTypes.Clear();
                 var components = ComponentEditorOperations.List(property);
                 for (var i = 0; i < components.arraySize; i++)
                 {
@@ -197,6 +222,21 @@ namespace Anvelop.Components.Editor
             {
                 using (var serializedObject = new SerializedObject(owner))
                 {
+                    if (requirementsMode)
+                    {
+                        var types = serializedObject.FindProperty("_requiredTypes");
+                        for (var i = 0; i < types.arraySize; i++)
+                            if (ComponentRequirementsProfile.ResolveType(types.GetArrayElementAtIndex(i).stringValue) == type)
+                            {
+                                RefreshTypes();
+                                return;
+                            }
+                        types.InsertArrayElementAtIndex(types.arraySize);
+                        types.GetArrayElementAtIndex(types.arraySize - 1).stringValue = type.AssemblyQualifiedName;
+                        serializedObject.ApplyModifiedProperties();
+                        Close();
+                        return;
+                    }
                     var property = serializedObject.FindProperty(propertyPath);
                     if (property == null) return;
                     if (ComponentEditorOperations.Contains(ComponentEditorOperations.List(property), type))
