@@ -14,11 +14,11 @@ namespace Anvelop.Components.Editor
             var root = new VisualElement();
             ComponentsEditorUI.ApplyTheme(root);
             root.AddToClassList("acmp-profile-inspector");
-            var settings = ComponentsEditorUI.Section("Asset type");
-            var script = new ObjectField("Asset Script")
+            var settings = ComponentsEditorUI.Section("Target type");
+            var script = new ObjectField("Target Script")
             {
                 name = "assetScriptPicker", objectType = typeof(MonoScript), allowSceneObjects = false,
-                tooltip = "Choose the ScriptableObject script using the picker, or drag it here."
+                tooltip = "Choose the ScriptableObject or MonoBehaviour script using the picker, or drag it here."
             };
             script.AddToClassList("acmp-profile-field");
             script.BindProperty(serializedObject.FindProperty("_assetScript"));
@@ -40,7 +40,7 @@ namespace Anvelop.Components.Editor
             var rows = new VisualElement();
             requirements.Add(rows);
             root.Add(requirements);
-            var open = ComponentsEditorUI.Button("Open asset validation", () =>
+            var open = ComponentsEditorUI.Button("Open validation", () =>
                 ComponentRequirementsWindow.Open((ComponentRequirementsProfile)target));
             root.Add(open);
             string lastTypes = null;
@@ -57,7 +57,7 @@ namespace Anvelop.Components.Editor
                 container.SetEnabled(paths.Count > 1);
                 hint.text = paths.Count == 1 ? "Container detected automatically by its Components type."
                     : paths.Count > 1 ? "This type has several containers. Choose which one this profile describes."
-                    : "Choose a ScriptableObject script containing a serialized Components field.";
+                    : "Choose a ScriptableObject or MonoBehaviour script containing a serialized Components field.";
                 // Persist the repaired name when inspecting a profile; scanning remains read-only.
                 var storedPath = serializedObject.FindProperty("_containerPath");
                 if (effectivePath != null && storedPath.stringValue != effectivePath)
@@ -96,7 +96,7 @@ namespace Anvelop.Components.Editor
                     rows.Add(row);
                 }
                 if (types.arraySize == 0)
-                    rows.Add(ComponentsEditorUI.Text("No requirements yet. Add the components this asset type must contain.", "acmp-muted"));
+                    rows.Add(ComponentsEditorUI.Text("No requirements yet. Add the components this type must contain.", "acmp-muted"));
             }
 
             container.RegisterValueChangedCallback(evt =>

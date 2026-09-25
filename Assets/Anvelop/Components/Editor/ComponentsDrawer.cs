@@ -75,11 +75,11 @@ namespace Anvelop.Components.Editor
             filtersButton.tooltip = "Show or hide search and status filter";
             filtersButton.AddToClassList("acmp-header-button");
             actions.Add(filtersButton);
-            if (serializedObject.targetObject is ScriptableObject)
+            if (serializedObject.targetObject is ScriptableObject || serializedObject.targetObject is MonoBehaviour)
             {
                 root.AddToClassList("acmp-has-requirement");
                 var requirement = ComponentsEditorUI.Button("Requirement", () =>
-                    ComponentRequirementsNavigation.OpenFor(serializedObject.targetObject as ScriptableObject, path));
+                    ComponentRequirementsNavigation.OpenFor(serializedObject.targetObject, path));
                 requirement.tooltip = "Open the requirements profile for this type and container, or create one";
                 requirement.AddToClassList("acmp-header-button");
                 actions.Add(requirement);
@@ -332,11 +332,11 @@ namespace Anvelop.Components.Editor
             if (ComponentEditorOperations.Sort(list))
                 property.serializedObject.ApplyModifiedProperties();
             var foldoutLine = line;
-            if (property.serializedObject.targetObject is ScriptableObject asset)
+            if (property.serializedObject.targetObject is ScriptableObject || property.serializedObject.targetObject is MonoBehaviour)
             {
                 foldoutLine.width -= 100;
                 if (GUI.Button(new Rect(line.xMax - 96, line.y, 96, line.height), "Requirement"))
-                    ComponentRequirementsNavigation.OpenFor(asset, property.propertyPath);
+                    ComponentRequirementsNavigation.OpenFor(property.serializedObject.targetObject, property.propertyPath);
             }
             property.isExpanded = EditorGUI.Foldout(foldoutLine, property.isExpanded,
                 new GUIContent($"{label.text} ({list.arraySize})", label.tooltip), true);

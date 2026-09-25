@@ -16,9 +16,15 @@ namespace Anvelop.Components.Editor
                 .OrderBy(profile => AssetDatabase.GetAssetPath(profile), StringComparer.OrdinalIgnoreCase).ToList();
         }
 
-        public static void OpenFor(ScriptableObject owner, string containerPath)
+        public static MonoScript GetOwnerScript(UnityEngine.Object owner)
         {
-            if (owner == null) return;
+            if (owner is MonoBehaviour behaviour) return MonoScript.FromMonoBehaviour(behaviour);
+            return owner is ScriptableObject asset ? MonoScript.FromScriptableObject(asset) : null;
+        }
+
+        public static void OpenFor(UnityEngine.Object owner, string containerPath)
+        {
+            if (owner == null || GetOwnerScript(owner) == null) return;
             var profiles = FindProfiles(owner.GetType(), containerPath);
             if (profiles.Count == 1)
             {
@@ -41,7 +47,7 @@ namespace Anvelop.Components.Editor
             var created = ScriptableObject.CreateInstance<ComponentRequirementsProfile>();
             using (var serialized = new SerializedObject(created))
             {
-                serialized.FindProperty("_assetScript").objectReferenceValue = MonoScript.FromScriptableObject(owner);
+                serialized.FindProperty("_assetScript").objectReferenceValue = GetOwnerScript(owner);
                 serialized.FindProperty("_containerPath").stringValue = containerPath;
                 serialized.ApplyModifiedPropertiesWithoutUndo();
             }

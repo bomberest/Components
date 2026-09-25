@@ -14,4 +14,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _assetScript: {fileID: 11500000, guid: a1424f93892e04136a093f6c1583072e, type: 3}
   _containerPath: _components
-  _requiredTypes: []
+  _requiredTypes:
+  - Anvelop.Components.Samples.TitleLocalization, Anvelop.Components.Samples, Version=0.0.0.0,
+    Culture=neutral, PublicKeyToken=null

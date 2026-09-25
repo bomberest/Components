@@ -2,13 +2,45 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using Container = Anvelop.Components.Components;
 
 namespace Anvelop.Components.Editor
 {
     public static class ComponentRequirementsValidator
     {
+        public static bool IsSupportedOwner(Type type) => type != null
+            && (typeof(ScriptableObject).IsAssignableFrom(type) || typeof(MonoBehaviour).IsAssignableFrom(type));
+
+        public static string GetLocation(UnityEngine.Object target)
+        {
+            if (target == null) return "";
+            var assetPath = AssetDatabase.GetAssetPath(target);
+            if (!(target is MonoBehaviour behaviour)) return assetPath;
+            var names = new Stack<string>();
+            for (var current = behaviour.transform; current != null; current = current.parent)
+                names.Push($"{current.name}[{current.GetSiblingIndex()}]");
+            var scene = behaviour.gameObject.scene;
+            var stage = PrefabStageUtility.GetPrefabStage(behaviour.gameObject);
+            var source = !string.IsNullOrEmpty(assetPath) ? assetPath
+                : stage != null ? stage.assetPath + " (Prefab Mode)"
+                : string.IsNullOrEmpty(scene.path) ? scene.name + " (unsaved scene)" : scene.path;
+            var index = Array.IndexOf(behaviour.GetComponents(behaviour.GetType()), behaviour) + 1;
+            return $"{source} / {string.Join("/", names)} / {behaviour.GetType().Name} #{index}";
+        }
+
+        internal static bool CanEdit(UnityEngine.Object target)
+        {
+            if (target == null || (target.hideFlags & HideFlags.NotEditable) != 0) return false;
+            if (EditorUtility.IsPersistent(target)) return AssetDatabase.IsOpenForEdit(target);
+            if (!(target is MonoBehaviour behaviour)) return true;
+            var stage = PrefabStageUtility.GetPrefabStage(behaviour.gameObject);
+            var path = stage != null ? stage.assetPath : behaviour.gameObject.scene.path;
+            return string.IsNullOrEmpty(path) || AssetDatabase.IsOpenForEdit(path);
+        }
+
         internal static SerializedProperty FindContainer(SerializedObject serialized, string path)
         {
             if (string.IsNullOrWhiteSpace(path)) return null;
@@ -34,12 +66,12 @@ namespace Anvelop.Components.Editor
                 return errors;
             }
             var type = profile.AssetType;
-            if (type == null || !typeof(ScriptableObject).IsAssignableFrom(type))
-                errors.Add("Asset Script must define a ScriptableObject class.");
+            if (!IsSupportedOwner(type))
+                errors.Add("Target Script must define a ScriptableObject or MonoBehaviour class.");
             if (string.IsNullOrWhiteSpace(profile.ContainerPath))
                 errors.Add(ComponentContainerPaths.Find(type).Count > 1
                     ? "Several Components fields found. Choose a Container in the requirements profile."
-                    : "No serialized Components field found on the selected asset type.");
+                    : "No serialized Components field found on the selected type.");
             foreach (var name in profile.RequiredTypes.Distinct())
                 if (!Container.IsSupportedType(ComponentRequirementsProfile.ResolveType(name)))
                     errors.Add($"Required component type is missing or unsupported: {name}");
@@ -54,7 +86,7 @@ namespace Anvelop.Components.Editor
             if (result.Errors.Count > 0) return result;
             if (asset == null || !profile.AssetType.IsInstanceOfType(asset))
             {
-                result.Errors.Add("Asset does not match the profile's ScriptableObject type.");
+                result.Errors.Add("Object does not match the profile's target type.");
                 return result;
             }
             using (var serialized = new SerializedObject(asset))
@@ -87,8 +119,31 @@ namespace Anvelop.Components.Editor
         public static List<Result> Scan(ComponentRequirementsProfile profile)
         {
             var results = new List<Result>();
-            if (profile == null || profile.AssetType == null
-                || !typeof(ScriptableObject).IsAssignableFrom(profile.AssetType)) return results;
+            if (profile == null || !IsSupportedOwner(profile.AssetType)) return results;
+            if (typeof(MonoBehaviour).IsAssignableFrom(profile.AssetType))
+            {
+                var seen = new HashSet<int>();
+                void Collect(GameObject root)
+                {
+                    foreach (var component in root.GetComponentsInChildren(profile.AssetType, true))
+                        if (component != null && seen.Add(component.GetInstanceID()))
+                            results.Add(Validate(profile, component));
+                }
+                foreach (var guid in AssetDatabase.FindAssets("t:Prefab", new[] { "Assets" }))
+                {
+                    var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(guid));
+                    if (prefab != null) Collect(prefab);
+                }
+                for (var i = 0; i < SceneManager.sceneCount; i++)
+                {
+                    var scene = SceneManager.GetSceneAt(i);
+                    if (!scene.isLoaded || EditorSceneManager.IsPreviewScene(scene)) continue;
+                    foreach (var root in scene.GetRootGameObjects()) Collect(root);
+                }
+                var stage = PrefabStageUtility.GetCurrentPrefabStage();
+                if (stage != null && stage.prefabContentsRoot != null) Collect(stage.prefabContentsRoot);
+                return results.OrderBy(result => GetLocation(result.Asset), StringComparer.OrdinalIgnoreCase).ToList();
+            }
             // Load all objects at matching paths so sub-assets are validated as well.
             foreach (var guid in AssetDatabase.FindAssets($"t:{profile.AssetType.Name}", new[] { "Assets" }))
                 foreach (var asset in AssetDatabase.LoadAllAssetsAtPath(AssetDatabase.GUIDToAssetPath(guid)))

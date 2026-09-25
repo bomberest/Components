@@ -30,7 +30,7 @@ namespace Anvelop.Components.Editor
         {
             if (!ancestors.Add(type)) return;
             for (var current = type; current != null && current != typeof(ScriptableObject)
-                && current != typeof(UnityEngine.Object); current = current.BaseType)
+                && current != typeof(MonoBehaviour) && current != typeof(UnityEngine.Object); current = current.BaseType)
             {
                 foreach (var field in current.GetFields(BindingFlags.Instance | BindingFlags.Public
                     | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))

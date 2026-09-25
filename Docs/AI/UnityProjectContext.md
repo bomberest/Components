@@ -16,11 +16,14 @@ Inspected 2026-09-25, starting commit `7825bcd`.
   drawer also supports IMGUI hosts. Component edits go through SerializedObject
   and ApplyModifiedProperties for Undo and serialization.
 - Asset requirements are independent editor-only profiles selecting a
-  ScriptableObject script, serialized container path, and concrete component type
+  ScriptableObject or MonoBehaviour script, serialized container path, and concrete component type
   names. The validator is read-only; the window exposes explicit repairs.
   Container fields are discovered by type (including inherited/nested fields);
   stale names resolve automatically when unambiguous. The Components drawer links
   to matching profiles. Requirements share the existing searchable component picker.
+  MonoBehaviour scans cover prefabs under Assets, loaded scenes and current Prefab
+  Mode (including inactive children); closed scenes are not opened. Repairs on
+  scene prefab instances use SerializedObject to preserve Undo and overrides.
 - Tests: Unity Test Framework 1.1.33, EditMode tests in `Tests/Editor`.
 - Unity MCP/Pipeline unavailable: no project package or callable Unity MCP tools
   found. Installed Unity 2022.3.62f2 can run a temporary project in batch mode.

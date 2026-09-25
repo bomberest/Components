@@ -7,7 +7,7 @@ assets or include them in Addressables/build content.
 
 For the sample weapon assets:
 
-1. Use the **Asset Script** object picker to select `WeaponAsset.cs` (or drag the
+1. Use the **Target Script** object picker to select `WeaponAsset.cs` (or drag the
    script onto the field).
 2. **Container** is detected by the serialized field's `Components` type. Empty
    and outdated names recover automatically when there is one matching field,
@@ -20,16 +20,31 @@ Adding a requirement uses the same searchable picker as adding a component to an
 asset. Existing requirements are marked **Added** and cannot be added twice.
 This records the type in the profile without constructing a component instance.
 
-The **Requirement** button beside **Filter** in a ScriptableObject's Components
+The **Requirement** button beside **Filter** in a ScriptableObject or MonoBehaviour's Components
 inspector selects its matching requirements profile. If several profiles describe
 the same type and container, it offers a choice. If none exists, it offers to
 create a profile with the asset script and container already configured. Canceling
 leaves the project unchanged. The IMGUI drawer also exposes this button.
 
+For a MonoBehaviour such as `WeaponBehaviour`, use the same button on the scene
+object or prefab, or select `WeaponBehaviour.cs` as the profile's **Target Script**.
+The container is detected automatically. Profiles apply to the owner type and
+container, so `WeaponAsset` and `WeaponBehaviour` have separate profiles.
+
+MonoBehaviour validation scans prefab assets under `Assets`, all open loaded
+scenes (including unsaved scenes), and the current Prefab Mode contents. Inactive
+objects and components in prefab children are included. Closed scenes are not
+opened or scanned. Each component instance is checked separately, with its asset
+or scene/hierarchy path shown in the detail panel and row tooltip. Search also
+matches that path. **Select object** locates the owning GameObject. Adding or
+editing components on prefab instances records overrides and supports Undo/Redo;
+the prefab source is not changed by repairing an instance. Save modified scenes
+or prefabs through the usual Unity workflow.
+
 The window lists matching assets under `Assets`, including derived asset types
 and sub-assets, with Ready/Missing/Error status. Search by name/path or enable
 **Only problems**. Select an asset to see every required component and every
-missing type. **Select asset** locates its owner in Unity; **Go to component**
+missing type. **Select object** locates its owner in Unity; **Go to component**
 expands and scrolls to the existing component's editable fields in this window.
 **Open script** navigates to the component declaration when an unambiguous source
 file is available. An absent component has no instance to navigate to: use
