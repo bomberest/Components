@@ -21,4 +21,4 @@ MonoBehaviour:
     - rid: 3785708157033512974
       type: {class: ColorComponent, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
       data:
-        _color: {r: 1, g: 0.08962262, b: 0.08962262, a: 1}
+        _color: {r: 0.28258726, g: 0.990566, b: 0, a: 1}

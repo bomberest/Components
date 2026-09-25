@@ -43,6 +43,13 @@ namespace Anvelop.Components.Editor
 
         internal static void Add(SerializedProperty container, Type type)
         {
+            if (container.serializedObject.isEditingMultipleObjects)
+            {
+                container.serializedObject.ApplyModifiedProperties();
+                Add(container.serializedObject.targetObjects, container.propertyPath, type);
+                container.serializedObject.Update();
+                return;
+            }
             var list = List(container);
             if (Contains(list, type)) return;
             var instance = (IComponent)Activator.CreateInstance(type);
@@ -55,6 +62,53 @@ namespace Anvelop.Components.Editor
             Sort(List(container));
             container.serializedObject.ApplyModifiedProperties();
         }
+
+        internal static void Add(UnityEngine.Object[] owners, string path, Type type) =>
+            Edit(owners, path, $"Add {type.Name}", container => Add(container, type));
+
+        internal static void Remove(UnityEngine.Object[] owners, string path, Type type) =>
+            Edit(owners, path, $"Remove {type.Name}", container =>
+            {
+                var list = List(container);
+                for (var i = list.arraySize - 1; i >= 0; i--)
+                    if (list.GetArrayElementAtIndex(i).managedReferenceValue?.GetType() == type)
+                        list.DeleteArrayElementAtIndex(i);
+                container.serializedObject.ApplyModifiedProperties();
+            });
+
+        internal static void Edit(UnityEngine.Object[] owners, string path, string name, Action<SerializedProperty> edit, bool newUndoGroup = true)
+        {
+            if (newUndoGroup) Undo.IncrementCurrentGroup();
+            var group = Undo.GetCurrentGroup();
+            Undo.SetCurrentGroupName(name);
+            try
+            {
+                foreach (var owner in owners)
+                {
+                    if (!ComponentRequirementsValidator.CanEdit(owner)) continue;
+                    using (var serialized = new SerializedObject(owner))
+                    {
+                        var container = ComponentRequirementsValidator.FindContainer(serialized, path);
+                        if (container != null) edit(container);
+                    }
+                }
+            }
+            finally { Undo.CollapseUndoOperations(group); }
+        }
+
+        internal static SerializedProperty Find(SerializedProperty container, Type type)
+        {
+            var list = List(container);
+            for (var i = 0; i < list.arraySize; i++)
+            {
+                var element = list.GetArrayElementAtIndex(i);
+                if (element.managedReferenceValue?.GetType() == type) return element;
+            }
+            return null;
+        }
+
+        internal static bool ConfirmRemoval(string name, int count) => EditorUtility.DisplayDialog("Remove component",
+            $"Remove component '{name}' from {count} selected objects?\n\nYou can undo this change.", "Remove", "Cancel");
 
         internal static bool Sort(SerializedProperty list)
         {

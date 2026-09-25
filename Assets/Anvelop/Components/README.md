@@ -37,6 +37,24 @@ parent-profile changes, asset imports and Undo/Redo. Without a matching profile
 there are no required-component rows. When several profiles match, each missing
 type is displayed and counted once.
 
+## Editing multiple objects
+
+Select several assets or MonoBehaviours of the same type to edit their Components
+together. Components are matched by concrete type, even when their lists have
+different lengths or ordering. Fields show Unity's mixed-value indicator; changing
+a field preserves other values and references on each object. A component present
+on only some objects is labelled **N/M objects**: its fields edit those objects,
+and **Add** supplies a default instance to the remaining objects. The component
+picker marks a type as Added only when every selected object already has it.
+
+Required components remain above existing components, with the number of objects
+missing each type. Their **Add** buttons repair only objects requiring that type.
+Removal asks for confirmation with the affected object count. Edits, additions
+and removals support Undo/Redo across the selection and record prefab instance
+overrides. Both UI Toolkit and IMGUI inspectors support this workflow. Custom
+owner inspectors must opt into Unity multi-object editing with
+`[CanEditMultipleObjects]`.
+
 For a MonoBehaviour such as `WeaponBehaviour`, use the same button on the scene
 object or prefab, or select `WeaponBehaviour.cs` as the profile's **Target Script**.
 The container is detected automatically. Profiles apply to the owner type and

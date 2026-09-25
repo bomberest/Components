@@ -11,6 +11,7 @@ namespace Anvelop.Components.Editor
     internal sealed class ComponentPickerWindow : EditorWindow
     {
         [SerializeField] private UnityEngine.Object owner;
+        [SerializeField] private UnityEngine.Object[] owners;
         [SerializeField] private string propertyPath;
         [SerializeField] private bool requirementsMode;
         private readonly List<Type> filteredTypes = new List<Type>();
@@ -29,6 +30,7 @@ namespace Anvelop.Components.Editor
             serializedObject.ApplyModifiedProperties();
             var window = CreateInstance<ComponentPickerWindow>();
             window.owner = serializedObject.targetObject;
+            window.owners = serializedObject.targetObjects;
             window.propertyPath = path;
             ShowPicker(window);
         }
@@ -75,8 +77,9 @@ namespace Anvelop.Components.Editor
             root.AddToClassList("acmp-picker");
             var header = new VisualElement();
             header.AddToClassList("acmp-picker-header");
-            var targetName = ComponentsEditorUI.Text(owner != null ? owner.name : "Object unavailable", "acmp-muted");
-            targetName.tooltip = requirementsMode ? "Required types will be added to this profile" : "Components will be added to this object";
+            var targetName = ComponentsEditorUI.Text(owners?.Length > 1 ? $"{owners.Length} selected objects"
+                : owner != null ? owner.name : "Object unavailable", "acmp-muted");
+            targetName.tooltip = requirementsMode ? "Required types will be added to this profile" : "Adds to selected objects where this component is absent";
             header.Add(targetName);
             search = new ToolbarSearchField { tooltip = "Search component names and namespaces" };
             search.AddToClassList("acmp-picker-search");
@@ -192,6 +195,14 @@ namespace Anvelop.Components.Editor
                     var type = components.GetArrayElementAtIndex(i).managedReferenceValue?.GetType();
                     if (type != null) addedTypes.Add(type);
                 }
+                if (owners != null)
+                    foreach (var target in owners.Where(target => target != null && target != owner))
+                        using (var other = new SerializedObject(target))
+                        {
+                            var container = other.FindProperty(propertyPath);
+                            if (container == null) continue;
+                            addedTypes.RemoveWhere(type => !ComponentEditorOperations.Contains(ComponentEditorOperations.List(container), type));
+                        }
             }
             ApplyFilter();
         }
@@ -257,6 +268,12 @@ namespace Anvelop.Components.Editor
                     }
                     var property = serializedObject.FindProperty(propertyPath);
                     if (property == null) return;
+                    if (owners?.Length > 1)
+                    {
+                        ComponentEditorOperations.Add(owners, propertyPath, type);
+                        Close();
+                        return;
+                    }
                     if (ComponentEditorOperations.Contains(ComponentEditorOperations.List(property), type))
                     {
                         RefreshTypes();

@@ -11,10 +11,16 @@ namespace Anvelop.Components.Samples
         private ScriptableObject _scriptableObject;
 
         private IComponents _components;
+        private ColorComponent _component;
 
         private void Awake()
         {
             _components = (_scriptableObject as IComponentsProvider)?.Components;
+
+            if (_components != null && _components.TryGet(out ColorComponent colorComponent))
+            {
+                _component = colorComponent;
+            }
         }
 
         private void Update()
@@ -23,17 +29,10 @@ namespace Anvelop.Components.Samples
 
             _meshRenderer.transform.Rotate(Vector3.up, Time.deltaTime * 100);
 
-            if (_components == null)
+            if (_component != null)
             {
-                return;
+                _meshRenderer.material.color = _component.Color;
             }
-
-            if (!_components.TryGet(out ColorComponent colorComponent))
-            {
-                return;
-            }
-
-            _meshRenderer.material.color = colorComponent.Color;
         }
     }
 }

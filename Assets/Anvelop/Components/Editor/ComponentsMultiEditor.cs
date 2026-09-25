@@ -1,0 +1,394 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using UnityEditor;
+using UnityEditor.UIElements;
+using UnityEngine;
+using UnityEngine.UIElements;
+using Object = UnityEngine.Object;
+using Container = Anvelop.Components.Components;
+
+namespace Anvelop.Components.Editor
+{
+    internal static class ComponentsMultiEditor
+    {
+        private sealed class Row
+        {
+            internal Type Type;
+            internal IComponent Sample;
+            internal readonly List<Object> Owners = new List<Object>();
+            internal string Title => ObjectNames.NicifyVariableName(Type.Name);
+        }
+
+        private sealed class Selection
+        {
+            internal readonly Object[] Owners;
+            internal readonly List<Row> Rows;
+            internal readonly Dictionary<Type, List<Object>> Missing = new Dictionary<Type, List<Object>>();
+            internal readonly string Errors;
+            internal readonly string Signature;
+            internal bool Editable => Owners.All(ComponentRequirementsValidator.CanEdit);
+
+            internal Selection(SerializedProperty property)
+            {
+                Owners = property.serializedObject.targetObjects.Where(owner => owner != null).ToArray();
+                var rows = new Dictionary<Type, Row>();
+                var errors = new HashSet<string>();
+                var signature = new StringBuilder();
+                foreach (var owner in Owners)
+                {
+                    signature.Append(owner.GetInstanceID()).Append(':').Append(ComponentRequirementsValidator.CanEdit(owner));
+                    using (var serialized = new SerializedObject(owner))
+                    {
+                        var container = ComponentRequirementsValidator.FindContainer(serialized, property.propertyPath);
+                        if (container == null) continue;
+                        var list = ComponentEditorOperations.List(container);
+                        for (var i = 0; i < list.arraySize; i++)
+                        {
+                            var element = list.GetArrayElementAtIndex(i);
+                            var component = element.managedReferenceValue as IComponent;
+                            if (component == null)
+                            {
+                                errors.Add($"{owner.name}: a component script is missing. Select this object to restore or remove the entry.");
+                                continue;
+                            }
+                            var type = component.GetType();
+                            signature.Append('|').Append(type.AssemblyQualifiedName).Append(':').Append(Container.GetGroup(component));
+                            if (!rows.TryGetValue(type, out var row))
+                                rows[type] = row = new Row { Type = type, Sample = component };
+                            if (!row.Owners.Contains(owner)) row.Owners.Add(owner);
+                        }
+                    }
+                    var status = ComponentsDrawer.GetRequirementsStatus(owner, property.propertyPath);
+                    if (status.hasErrors) errors.Add($"{owner.name}: {status.message}");
+                    foreach (var type in status.missing)
+                    {
+                        if (!Missing.TryGetValue(type, out var targets)) Missing[type] = targets = new List<Object>();
+                        targets.Add(owner);
+                        signature.Append("required:").Append(type.AssemblyQualifiedName);
+                    }
+                }
+                Rows = rows.Values.ToList();
+                Rows.Sort((a, b) => Container.Compare(a.Sample, b.Sample));
+                Errors = string.Join("\n", errors);
+                Signature = signature.Append(Errors).ToString();
+            }
+        }
+
+        internal static VisualElement CreateGUI(SerializedProperty property)
+        {
+            var serialized = property.serializedObject;
+            var path = property.propertyPath;
+            var title = property.displayName;
+            var root = new VisualElement();
+            ComponentsEditorUI.ApplyTheme(root);
+            root.AddToClassList("acmp-inspector");
+            var foldout = new Foldout { text = title, value = property.isExpanded };
+            foldout.AddToClassList("acmp-container");
+            root.Add(foldout);
+            foldout.RegisterValueChangedCallback(evt =>
+            {
+                if (evt.target == foldout && serialized.targetObject != null)
+                {
+                    var current = serialized.FindProperty(path);
+                    if (current != null) current.isExpanded = evt.newValue;
+                }
+            });
+            var section = ComponentsEditorUI.Section();
+            section.AddToClassList("acmp-inspector-body");
+            foldout.Add(section);
+            var warning = new HelpBox("", HelpBoxMessageType.Error) { name = "requirementsWarning" };
+            section.Add(warning);
+            var toolbar = new VisualElement();
+            toolbar.AddToClassList("acmp-toolbar");
+            toolbar.AddToClassList("acmp-hidden");
+            var search = new ToolbarSearchField();
+            search.AddToClassList("acmp-search");
+            var filter = new PopupField<string>(new List<string> { "All", "Ready", "Missing" }, 0);
+            filter.AddToClassList("acmp-filter");
+            toolbar.Add(search);
+            toolbar.Add(filter);
+            section.Add(toolbar);
+            var actions = new VisualElement();
+            actions.AddToClassList("acmp-header-actions");
+            var filterButton = ComponentsEditorUI.Button("Filter", () =>
+            {
+                var show = toolbar.ClassListContains("acmp-hidden");
+                toolbar.EnableInClassList("acmp-hidden", !show);
+                if (show) { foldout.value = true; search.Focus(); }
+                else { search.value = ""; filter.value = "All"; }
+            });
+            filterButton.AddToClassList("acmp-header-button");
+            actions.Add(filterButton);
+            if (ComponentRequirementsValidator.IsSupportedOwner(serialized.targetObject.GetType()))
+            {
+                root.AddToClassList("acmp-has-requirement");
+                var requirement = ComponentsEditorUI.Button("Requirement", () =>
+                    ComponentRequirementsNavigation.OpenFor(serialized.targetObject, path));
+                requirement.AddToClassList("acmp-header-button");
+                actions.Add(requirement);
+            }
+            var add = ComponentsEditorUI.Button("+", () =>
+            {
+                foldout.value = true;
+                ComponentPickerWindow.Show(serialized, path);
+            }, true);
+            add.AddToClassList("acmp-header-button");
+            actions.Add(add);
+            root.Add(actions);
+            var rows = new VisualElement();
+            rows.AddToClassList("acmp-list");
+            section.Add(rows);
+            var sessions = new List<ComponentMultiEditSession>();
+            var expanded = new Dictionary<Type, bool>();
+            var entries = new List<(VisualElement row, string text, bool missing)>();
+            string signature = null;
+            var pending = false;
+
+            void ApplyFilter()
+            {
+                var query = (search.value ?? "").Trim();
+                foreach (var entry in entries)
+                    entry.row.EnableInClassList("acmp-hidden",
+                        entry.text.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0
+                        || (filter.value != "All" && (filter.value == "Missing") != entry.missing));
+            }
+
+            void Clear()
+            {
+                rows.Unbind();
+                rows.Clear();
+                foreach (var session in sessions) session.Dispose();
+                sessions.Clear();
+                entries.Clear();
+                signature = null;
+            }
+
+            void QueueRefresh()
+            {
+                if (pending) return;
+                pending = true;
+                root.schedule.Execute(Refresh);
+            }
+
+            void Refresh()
+            {
+                pending = false;
+                if (serialized.targetObject == null) return;
+                serialized.UpdateIfRequiredOrScript();
+                var current = serialized.FindProperty(path);
+                if (current == null) return;
+                var selection = new Selection(current);
+                foldout.text = $"{title} ({selection.Owners.Length} objects)"
+                    + (selection.Missing.Count > 0 ? $" — Missing {selection.Missing.Count}" : "");
+                warning.text = selection.Errors;
+                warning.EnableInClassList("acmp-hidden", string.IsNullOrEmpty(selection.Errors));
+                add.SetEnabled(selection.Editable);
+                if (signature == selection.Signature)
+                {
+                    foreach (var session in sessions) session.Sync();
+                    return;
+                }
+                Clear();
+                signature = selection.Signature;
+                foreach (var missing in selection.Missing.OrderBy(item => item.Key.FullName))
+                {
+                    var type = missing.Key;
+                    var row = new VisualElement { userData = type };
+                    row.AddToClassList("acmp-required-missing-row");
+                    row.Add(ComponentsEditorUI.Text(ObjectNames.NicifyVariableName(type.Name), "acmp-row-title"));
+                    row.Add(ComponentsEditorUI.Text($"Missing on {missing.Value.Count}/{selection.Owners.Length}", "acmp-badge"));
+                    var repair = ComponentsEditorUI.Button("Add", () =>
+                    {
+                        // Revalidate after profile/selection changes before applying a delayed click.
+                        var targets = missing.Value.Where(owner => owner != null
+                            && ComponentsDrawer.GetRequirementsStatus(owner, path).missing.Contains(type)).ToArray();
+                        ComponentEditorOperations.Add(targets, path, type);
+                        QueueRefresh();
+                    });
+                    repair.SetEnabled(selection.Editable && ComponentEditorOperations.Types.Contains(type));
+                    row.Add(repair);
+                    rows.Add(row);
+                    entries.Add((row, type.FullName, true));
+                }
+                foreach (var item in selection.Rows)
+                {
+                    var row = new VisualElement { userData = item.Type };
+                    row.AddToClassList("acmp-row");
+                    var fields = new VisualElement();
+                    fields.AddToClassList("acmp-fields");
+                    var present = item.Owners.ToArray();
+                    var session = new ComponentMultiEditSession(present, path, item.Type);
+                    if (expanded.TryGetValue(item.Type, out var isExpanded)) session.Property.isExpanded = isExpanded;
+                    sessions.Add(session);
+                    var label = item.Title + (present.Length < selection.Owners.Length ? $" ({present.Length}/{selection.Owners.Length} objects)" : "");
+                    var field = new PropertyField(session.Property, label) { tooltip = item.Type.FullName };
+                    field.AddToClassList("acmp-component-field");
+                    field.SetEnabled(selection.Editable);
+                    fields.Add(field);
+                    field.Bind(session.Serialized);
+                    field.RegisterCallback<SerializedPropertyChangeEvent>(evt =>
+                    {
+                        if (field.panel == null) return;
+                        session.Commit(evt.changedProperty.propertyPath);
+                        QueueRefresh();
+                    });
+                    field.RegisterCallback<ChangeEvent<bool>>(_ => expanded[item.Type] = session.Property.isExpanded);
+                    row.Add(fields);
+                    if (present.Length < selection.Owners.Length)
+                    {
+                        var fill = ComponentsEditorUI.Button("Add", () =>
+                        {
+                            ComponentEditorOperations.Add(selection.Owners, path, item.Type);
+                            QueueRefresh();
+                        });
+                        fill.tooltip = "Add to selected objects where this component is absent";
+                        fill.SetEnabled(selection.Editable && ComponentEditorOperations.Types.Contains(item.Type));
+                        row.Add(fill);
+                    }
+                    var remove = ComponentsEditorUI.Button("−", () =>
+                    {
+                        if (!ComponentEditorOperations.ConfirmRemoval(item.Title, present.Length)) return;
+                        ComponentEditorOperations.Remove(present, path, item.Type);
+                        QueueRefresh();
+                    });
+                    remove.AddToClassList("acmp-remove");
+                    remove.SetEnabled(selection.Editable);
+                    row.Add(remove);
+                    rows.Add(row);
+                    entries.Add((row, label + " " + item.Type.FullName + " " + Container.GetGroup(item.Sample), false));
+                }
+                ApplyFilter();
+            }
+
+            var ownerIds = new HashSet<int>(serialized.targetObjects.Select(owner => owner.GetInstanceID()));
+            void UndoRedo()
+            {
+                Clear();
+                QueueRefresh();
+            }
+            void Changed(ref ObjectChangeEventStream stream)
+            {
+                for (var i = 0; i < stream.length; i++)
+                {
+                    if (stream.GetEventType(i) == ObjectChangeKind.ChangeAssetObjectProperties)
+                    {
+                        stream.GetChangeAssetObjectPropertiesEvent(i, out var change);
+                        if (ownerIds.Contains(change.instanceId)
+                            || EditorUtility.InstanceIDToObject(change.instanceId) is ComponentRequirementsProfile)
+                            QueueRefresh();
+                    }
+                    else if (stream.GetEventType(i) == ObjectChangeKind.ChangeGameObjectOrComponentProperties)
+                    {
+                        stream.GetChangeGameObjectOrComponentPropertiesEvent(i, out var change);
+                        if (ownerIds.Contains(change.instanceId)) QueueRefresh();
+                    }
+                }
+            }
+            search.RegisterValueChangedCallback(_ => ApplyFilter());
+            filter.RegisterValueChangedCallback(_ => ApplyFilter());
+            root.TrackSerializedObjectValue(serialized, _ => QueueRefresh());
+            root.RegisterCallback<AttachToPanelEvent>(_ =>
+            {
+                Undo.undoRedoPerformed += UndoRedo;
+                EditorApplication.projectChanged += QueueRefresh;
+                ObjectChangeEvents.changesPublished += Changed;
+                QueueRefresh();
+            });
+            root.RegisterCallback<DetachFromPanelEvent>(_ =>
+            {
+                Undo.undoRedoPerformed -= UndoRedo;
+                EditorApplication.projectChanged -= QueueRefresh;
+                ObjectChangeEvents.changesPublished -= Changed;
+                Clear();
+                pending = false;
+            });
+            return root;
+        }
+
+        private static string StateKey(SerializedProperty property, Type type) =>
+            $"Anvelop.Components.Multi.{property.serializedObject.targetObject.GetInstanceID()}.{property.propertyPath}.{type.FullName}";
+
+        internal static float GetHeight(SerializedProperty property)
+        {
+            var height = EditorGUIUtility.singleLineHeight + 4;
+            if (!property.isExpanded) return height;
+            var selection = new Selection(property);
+            if (selection.Errors.Length > 0) height += 56;
+            height += selection.Missing.Count * 32;
+            foreach (var row in selection.Rows)
+                using (var session = new ComponentMultiEditSession(row.Owners.ToArray(), property.propertyPath, row.Type))
+                {
+                    session.Property.isExpanded = SessionState.GetBool(StateKey(property, row.Type), false);
+                    height += EditorGUI.GetPropertyHeight(session.Property, true) + 4;
+                }
+            return height + EditorGUIUtility.singleLineHeight + 4;
+        }
+
+        internal static void OnGUI(Rect position, SerializedProperty property, GUIContent label)
+        {
+            EditorGUI.BeginProperty(position, label, property);
+            var selection = new Selection(property);
+            var line = new Rect(position.x, position.y, position.width, EditorGUIUtility.singleLineHeight);
+            var header = line;
+            header.width -= 100;
+            property.isExpanded = EditorGUI.Foldout(header, property.isExpanded,
+                $"{label.text} ({selection.Owners.Length} objects)", true);
+            if (GUI.Button(new Rect(line.xMax - 96, line.y, 96, line.height), "Requirement"))
+                ComponentRequirementsNavigation.OpenFor(property.serializedObject.targetObject, property.propertyPath);
+            if (property.isExpanded)
+            {
+                if (selection.Errors.Length > 0)
+                {
+                    line.y += line.height + 4;
+                    line.height = 52;
+                    EditorGUI.HelpBox(line, selection.Errors, MessageType.Error);
+                }
+                using (new EditorGUI.DisabledScope(!selection.Editable))
+                {
+                    foreach (var missing in selection.Missing.OrderBy(item => item.Key.FullName))
+                    {
+                        line.y += line.height + 4;
+                        line.height = 28;
+                        EditorGUI.DrawRect(line, new Color(0.75f, 0.15f, 0.15f, 0.12f));
+                        EditorGUI.LabelField(new Rect(line.x + 4, line.y + 4, line.width - 60, 20),
+                            $"{ObjectNames.NicifyVariableName(missing.Key.Name)} (Missing on {missing.Value.Count}/{selection.Owners.Length})");
+                        using (new EditorGUI.DisabledScope(!ComponentEditorOperations.Types.Contains(missing.Key)))
+                            if (GUI.Button(new Rect(line.xMax - 54, line.y + 3, 50, 22), "Add"))
+                                ComponentEditorOperations.Add(missing.Value.ToArray(), property.propertyPath, missing.Key);
+                    }
+                    foreach (var row in selection.Rows)
+                    {
+                        using (var session = new ComponentMultiEditSession(row.Owners.ToArray(), property.propertyPath, row.Type))
+                        {
+                            var value = session.Property;
+                            var key = StateKey(property, row.Type);
+                            value.isExpanded = SessionState.GetBool(key, false);
+                            line.y += line.height + 4;
+                            line.height = EditorGUI.GetPropertyHeight(value, true);
+                            var partial = row.Owners.Count < selection.Owners.Length;
+                            var content = new Rect(line.x, line.y, line.width - (partial ? 82 : 26), line.height);
+                            EditorGUI.BeginChangeCheck();
+                            EditorGUI.PropertyField(content, value, new GUIContent(row.Title
+                                + (partial ? $" ({row.Owners.Count}/{selection.Owners.Length})" : "")), true);
+                            SessionState.SetBool(key, value.isExpanded);
+                            if (EditorGUI.EndChangeCheck()) session.Commit();
+                            if (partial)
+                                using (new EditorGUI.DisabledScope(!ComponentEditorOperations.Types.Contains(row.Type)))
+                                    if (GUI.Button(new Rect(line.xMax - 78, line.y, 50, EditorGUIUtility.singleLineHeight), "Add"))
+                                        ComponentEditorOperations.Add(selection.Owners, property.propertyPath, row.Type);
+                            if (GUI.Button(new Rect(line.xMax - 22, line.y, 22, EditorGUIUtility.singleLineHeight), "−")
+                                && ComponentEditorOperations.ConfirmRemoval(row.Title, row.Owners.Count))
+                                ComponentEditorOperations.Remove(row.Owners.ToArray(), property.propertyPath, row.Type);
+                        }
+                    }
+                    line.y += line.height + 4;
+                    line.height = EditorGUIUtility.singleLineHeight;
+                    if (GUI.Button(line, "Add Component")) ComponentPickerWindow.Show(property.serializedObject, property.propertyPath);
+                }
+            }
+            EditorGUI.EndProperty();
+        }
+    }
+}

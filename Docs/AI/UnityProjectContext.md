@@ -32,6 +32,16 @@ Inspected 2026-09-25, starting commit `7825bcd`.
   Components drawers show missing requirements as tinted rows before existing
   components, with Add buttons and Undo support. Profile errors remain separate;
   inherited requirements and target/profile changes are reflected in the inspector.
+- Multi-selection matches components by concrete type rather than array index.
+  Editor-only transient ComponentEditBuffer objects provide a common serialized
+  field path for mixed values; edits commit separately to each real owner through
+  SerializedObject, preserving other fields and prefab overrides. Add fills only
+  missing instances; removal is confirmed and grouped in Undo. Partial components
+  display N/M counts; required-component repairs target only applicable owners.
+  UI Toolkit and IMGUI use the same editing session and operations.
+  Edit buffers use HideInHierarchy | DontSave: HideAndDontSave includes NotEditable
+  and disables bound input fields. Regression coverage includes keyboard entry in
+  a normal InspectorElement for 100 saved assets, mixed values, and Undo/Redo.
 - Tests: Unity Test Framework 1.1.33, EditMode tests in `Tests/Editor`.
 - Unity MCP/Pipeline unavailable: no project package or callable Unity MCP tools
   found. Installed Unity 2022.3.62f2 can run a temporary project in batch mode.

@@ -13,10 +13,10 @@ namespace Anvelop.Components.Editor
     [CustomPropertyDrawer(typeof(Container))]
     public sealed class ComponentsDrawer : PropertyDrawer
     {
-        private const string MultiEditMessage = "Select one object to edit its components.";
-
         public override VisualElement CreatePropertyGUI(SerializedProperty property)
         {
+            if (property.serializedObject.isEditingMultipleObjects)
+                return ComponentsMultiEditor.CreateGUI(property);
             var root = new VisualElement();
             ComponentsEditorUI.ApplyTheme(root);
             root.AddToClassList("acmp-inspector");
@@ -35,11 +35,6 @@ namespace Anvelop.Components.Editor
             var section = ComponentsEditorUI.Section();
             section.AddToClassList("acmp-inspector-body");
             foldout.Add(section);
-            if (serializedObject.isEditingMultipleObjects)
-            {
-                section.Add(new HelpBox(MultiEditMessage, HelpBoxMessageType.Info));
-                return root;
-            }
 
             var requirementsWarning = new HelpBox("", HelpBoxMessageType.Error) { name = "requirementsWarning" };
             requirementsWarning.AddToClassList("acmp-hidden");
@@ -348,7 +343,7 @@ namespace Anvelop.Components.Editor
             return root;
         }
 
-        private static (string message, List<Type> missing, bool hasErrors) GetRequirementsStatus(UnityEngine.Object owner, string path)
+        internal static (string message, List<Type> missing, bool hasErrors) GetRequirementsStatus(UnityEngine.Object owner, string path)
         {
             if (owner == null || !ComponentRequirementsValidator.IsSupportedOwner(owner.GetType())) return ("", new List<Type>(), false);
             var messages = new List<string>();
@@ -409,7 +404,7 @@ namespace Anvelop.Components.Editor
         // Also supports SO custom inspectors which still use OnInspectorGUI.
         public override float GetPropertyHeight(SerializedProperty property, GUIContent label)
         {
-            if (property.serializedObject.isEditingMultipleObjects) return 40;
+            if (property.serializedObject.isEditingMultipleObjects) return ComponentsMultiEditor.GetHeight(property);
             var height = EditorGUIUtility.singleLineHeight;
             if (!property.isExpanded) return height;
             var requirements = GetRequirementsStatus(property.serializedObject.targetObject, property.propertyPath);
@@ -444,7 +439,7 @@ namespace Anvelop.Components.Editor
         {
             if (property.serializedObject.isEditingMultipleObjects)
             {
-                EditorGUI.HelpBox(position, MultiEditMessage, MessageType.Info);
+                ComponentsMultiEditor.OnGUI(position, property, label);
                 return;
             }
 

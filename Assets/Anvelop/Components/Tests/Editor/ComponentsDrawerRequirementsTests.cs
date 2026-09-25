@@ -78,21 +78,22 @@ namespace Anvelop.Components.Tests
                 Assert.IsNull(drawer.Q("missingRequirements"));
                 Assert.IsTrue(warning.ClassListContains("acmp-hidden"));
                 Undo.PerformUndo();
-                yield return null;
-                yield return null;
+                var undoDeadline = EditorApplication.timeSinceStartup + 2;
+                while (drawer.Q("missingRequirements") == null && EditorApplication.timeSinceStartup < undoDeadline) yield return null;
                 Assert.AreEqual(typeof(Cost), drawer.Q("missingRequirements").Children().Single().userData);
 
                 SetRequired(parent, typeof(View));
-                yield return null;
-                yield return null;
+                var deadline = EditorApplication.timeSinceStartup + 2;
+                while (drawer.Q("missingRequirements")?.Children().Single().userData as System.Type != typeof(View)
+                    && EditorApplication.timeSinceStartup < deadline) yield return null;
                 Assert.AreEqual(typeof(View), drawer.Q("missingRequirements").Children().Single().userData);
                 using (var serialized = new SerializedObject(parent))
                 {
                     serialized.FindProperty("_parent").objectReferenceValue = profile;
                     serialized.ApplyModifiedProperties();
                 }
-                yield return null;
-                yield return null;
+                var errorDeadline = EditorApplication.timeSinceStartup + 2;
+                while (warning.messageType != HelpBoxMessageType.Error && EditorApplication.timeSinceStartup < errorDeadline) yield return null;
                 Assert.AreEqual(HelpBoxMessageType.Error, warning.messageType);
                 StringAssert.Contains("cycle", warning.text);
                 StringAssert.Contains("Requirements error", foldout.text);
