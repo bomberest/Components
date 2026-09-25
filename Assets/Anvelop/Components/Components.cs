@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Anvelop.Components
 {
     [Serializable]
-    public sealed class Components : IComponents, ISerializationCallbackReceiver
+    public sealed partial class Components : IComponents, ISerializationCallbackReceiver
     {
         [SerializeReference] private List<IComponent> _components = new List<IComponent>();
         [NonSerialized] private ReadOnlyCollection<IComponent> _view;
