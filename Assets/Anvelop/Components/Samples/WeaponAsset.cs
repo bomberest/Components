@@ -1,0 +1,12 @@
+using UnityEngine;
+
+namespace Anvelop.Components.Samples
+{
+    [CreateAssetMenu(fileName = "Weapon", menuName = "Anvelop/Components/Weapon")]
+    public sealed class WeaponAsset : ScriptableObject
+    {
+        [SerializeField] private Components _components = new Components();
+
+        public IComponents Components => _components;
+    }
+}

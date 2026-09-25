@@ -1,0 +1,428 @@
+.acmp-dark {
+    --acmp-panel: rgb(48, 49, 52);
+    --acmp-border: rgb(65, 67, 71);
+    --acmp-muted: rgb(168, 173, 182);
+    --acmp-hover: rgb(57, 61, 68);
+    --acmp-accent: rgb(103, 169, 245);
+    --acmp-list-text: rgb(210, 210, 210);
+    --acmp-list-selection: rgb(61, 63, 67);
+}
+
+.acmp-light {
+    --acmp-panel: rgb(235, 236, 239);
+    --acmp-border: rgb(193, 197, 204);
+    --acmp-muted: rgb(82, 89, 102);
+    --acmp-hover: rgb(215, 225, 238);
+    --acmp-accent: rgb(30, 91, 170);
+    --acmp-list-text: rgb(40, 40, 40);
+    --acmp-list-selection: rgb(216, 219, 224);
+}
+
+.acmp-root {
+    min-width: 0;
+    flex-grow: 1;
+}
+
+.acmp-header {
+    padding: 18px 16px 14px;
+}
+
+.acmp-text {
+    margin: 0;
+    padding: 0;
+    white-space: normal;
+}
+
+.acmp-brand {
+    font-size: 9px;
+    -unity-font-style: bold;
+    color: var(--acmp-muted);
+    margin-bottom: 7px;
+}
+
+.acmp-title {
+    font-size: 21px;
+    -unity-font-style: bold;
+    margin-bottom: 5px;
+}
+
+.acmp-description,
+.acmp-muted {
+    font-size: 11px;
+    color: var(--acmp-muted);
+}
+
+.acmp-section {
+    background-color: var(--acmp-panel);
+    border-width: 1px;
+    border-color: var(--acmp-border);
+    border-radius: 5px;
+    padding: 12px;
+    margin: 0 10px 10px;
+    min-width: 0;
+}
+
+.acmp-section-title {
+    font-size: 12px;
+    -unity-font-style: bold;
+    margin-bottom: 8px;
+}
+
+.acmp-actions,
+.acmp-toolbar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.acmp-button {
+    min-height: 27px;
+    padding-left: 12px;
+    padding-right: 12px;
+    margin: 2px 4px 2px 0;
+}
+
+.acmp-button.acmp-primary {
+    background-color: rgb(47, 111, 188);
+    border-color: rgb(66, 130, 205);
+    color: white;
+    -unity-font-style: bold;
+}
+
+.acmp-button.acmp-primary:hover {
+    background-color: rgb(59, 125, 205);
+}
+
+.acmp-button.acmp-primary:active {
+    background-color: rgb(38, 92, 158);
+}
+
+.acmp-button.acmp-primary:disabled {
+    background-color: var(--acmp-panel);
+    color: var(--acmp-muted);
+    border-color: var(--acmp-border);
+}
+
+.acmp-button:focus {
+    border-color: var(--acmp-accent);
+}
+
+.acmp-toolbar {
+    margin-bottom: 8px;
+}
+
+.acmp-search {
+    flex-grow: 1;
+    min-width: 170px;
+    margin: 2px 6px 2px 0;
+}
+
+.acmp-filter {
+    min-width: 90px;
+    margin: 2px 0;
+}
+
+.acmp-metrics {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+
+.acmp-metric {
+    font-size: 12px;
+    -unity-font-style: bold;
+    color: var(--acmp-accent);
+    margin-right: 16px;
+}
+
+.acmp-list {
+    min-width: 0;
+}
+
+.acmp-row {
+    min-width: 0;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--acmp-border);
+}
+
+.acmp-row-header {
+    flex-direction: row;
+    align-items: center;
+    min-height: 32px;
+    padding: 2px 34px 2px 4px;
+}
+
+.acmp-row-header:hover {
+    background-color: var(--acmp-hover);
+}
+
+.acmp-row-title {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    margin-right: 6px;
+    font-size: 12px;
+    -unity-font-style: bold;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.acmp-button.acmp-remove {
+    position: absolute;
+    top: 3px;
+    right: 2px;
+    width: 26px;
+    min-height: 26px;
+    margin: 0;
+    padding: 0;
+    font-size: 16px;
+}
+
+.acmp-badge {
+    font-size: 10px;
+    color: var(--acmp-muted);
+    border-width: 1px;
+    border-color: var(--acmp-border);
+    border-radius: 9px;
+    padding: 3px 8px;
+    margin: 2px 8px 2px 0;
+    white-space: nowrap;
+}
+
+.acmp-fields {
+    padding: 0;
+    min-width: 0;
+}
+
+.acmp-component-field {
+    min-width: 0;
+    margin: 0;
+}
+
+.acmp-component-field > .unity-foldout {
+    margin: 0;
+}
+
+.acmp-component-field > .unity-foldout > .unity-foldout__toggle {
+    min-height: 32px;
+    margin: 0;
+    padding: 2px 34px 2px 4px;
+    font-size: 12px;
+    -unity-font-style: bold;
+}
+
+.acmp-component-field > .unity-foldout > .unity-foldout__toggle .unity-toggle__text {
+    min-width: 0;
+    flex-shrink: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.acmp-component-field > .unity-foldout > .unity-foldout__content {
+    padding-bottom: 6px;
+    padding-right: 4px;
+}
+
+.acmp-fields .unity-list-view__item,
+.acmp-fields .unity-collection-view__item {
+    color: var(--acmp-list-text);
+}
+
+.acmp-fields .unity-list-view__item:hover,
+.acmp-fields .unity-collection-view__item:hover {
+    background-color: transparent;
+}
+
+.acmp-fields .unity-list-view__item--selected,
+.acmp-fields .unity-list-view__item--selected:hover,
+.acmp-fields .unity-collection-view__item--selected,
+.acmp-fields .unity-collection-view__item--selected:hover {
+    background-color: var(--acmp-list-selection);
+    color: var(--acmp-list-text);
+}
+
+.acmp-fields .unity-foldout__toggle:hover {
+    background-color: var(--acmp-hover);
+}
+
+.acmp-fields .unity-list-view__item .unity-base-text-field__input,
+.acmp-fields .unity-collection-view__item .unity-base-text-field__input {
+    color: var(--acmp-list-text);
+}
+
+.acmp-empty {
+    padding: 12px 0;
+}
+
+.acmp-empty-title {
+    font-size: 12px;
+    -unity-font-style: bold;
+    margin-bottom: 5px;
+}
+
+.acmp-footer {
+    padding: 10px 16px;
+    border-top-width: 1px;
+    border-top-color: var(--acmp-border);
+    color: var(--acmp-muted);
+    font-size: 11px;
+}
+
+.acmp-hidden {
+    display: none;
+}
+
+.acmp-root.acmp-inspector {
+    flex-grow: 0;
+    margin: 2px 0;
+}
+
+.acmp-container {
+    margin: 0;
+}
+
+.acmp-container > .unity-foldout__toggle {
+    min-height: 28px;
+    margin: 0;
+    padding-right: 96px;
+    -unity-font-style: bold;
+}
+
+.acmp-container > .unity-foldout__toggle .unity-toggle__text {
+    min-width: 0;
+    flex-shrink: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.acmp-container > .unity-foldout__content {
+    margin-left: 0;
+}
+
+.acmp-section.acmp-inspector-body {
+    margin: 0;
+    padding: 2px 4px;
+}
+
+.acmp-header-actions {
+    position: absolute;
+    top: 1px;
+    right: 0;
+    flex-direction: row;
+}
+
+.acmp-button.acmp-header-button {
+    min-height: 24px;
+    min-width: 26px;
+    padding: 0 6px;
+    margin: 0 0 0 4px;
+}
+
+.acmp-inspector-body > .acmp-toolbar {
+    margin-bottom: 4px;
+}
+
+.acmp-inspector-body > .acmp-empty {
+    padding: 4px;
+}
+
+.acmp-inspector-body .acmp-empty-title {
+    font-size: 11px;
+    -unity-font-style: normal;
+    color: var(--acmp-muted);
+    margin-bottom: 0;
+}
+
+.acmp-picker-header {
+    padding: 8px;
+}
+
+.acmp-picker-search {
+    margin-top: 6px;
+}
+
+.acmp-picker-list {
+    flex-grow: 1;
+    min-height: 44px;
+    border-top-width: 1px;
+    border-bottom-width: 1px;
+    border-color: var(--acmp-border);
+}
+
+.acmp-picker-row {
+    flex-direction: row;
+    align-items: center;
+    height: 44px;
+    padding: 4px 8px;
+}
+
+.acmp-picker-details {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    margin-right: 6px;
+}
+
+.acmp-picker-name,
+.acmp-picker-namespace {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.acmp-picker-name {
+    font-size: 12px;
+    -unity-font-style: bold;
+}
+
+.acmp-picker-namespace {
+    font-size: 10px;
+    color: var(--acmp-muted);
+    margin-top: 2px;
+}
+
+.acmp-picker-empty {
+    padding: 8px;
+    color: var(--acmp-muted);
+}
+
+.acmp-picker-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    padding: 6px;
+}
+
+.acmp-group {
+    margin: 2px 0;
+}
+
+.acmp-group > .unity-foldout__toggle {
+    min-height: 23px;
+    margin: 0;
+    padding: 2px 4px;
+    font-size: 11px;
+    -unity-font-style: bold;
+    color: var(--acmp-muted);
+    border-bottom-width: 1px;
+    border-bottom-color: var(--acmp-border);
+}
+
+.acmp-group > .unity-foldout__toggle:hover {
+    background-color: var(--acmp-hover);
+}
+
+.acmp-group > .unity-foldout__toggle .unity-toggle__text {
+    min-width: 0;
+    flex-shrink: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.acmp-group > .unity-foldout__content {
+    margin-left: 8px;
+}

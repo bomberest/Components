@@ -1,0 +1,366 @@
+using System;
+using System.Text;
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEditor.UIElements;
+using UnityEngine;
+using UnityEngine.UIElements;
+using Container = Anvelop.Components.Components;
+
+namespace Anvelop.Components.Editor
+{
+    [CustomPropertyDrawer(typeof(Container))]
+    public sealed class ComponentsDrawer : PropertyDrawer
+    {
+        private const string MultiEditMessage = "Select one object to edit its components.";
+
+        public override VisualElement CreatePropertyGUI(SerializedProperty property)
+        {
+            var root = new VisualElement();
+            ComponentsEditorUI.ApplyTheme(root);
+            root.AddToClassList("acmp-inspector");
+            var serializedObject = property.serializedObject;
+            var path = property.propertyPath;
+            var displayName = property.displayName;
+            var foldout = new Foldout { text = displayName, value = property.isExpanded };
+            foldout.AddToClassList("acmp-container");
+            foldout.RegisterValueChangedCallback(evt =>
+            {
+                if (evt.target != foldout || serializedObject.targetObject == null) return;
+                var current = serializedObject.FindProperty(path);
+                if (current != null) current.isExpanded = evt.newValue;
+            });
+            root.Add(foldout);
+            var section = ComponentsEditorUI.Section();
+            section.AddToClassList("acmp-inspector-body");
+            foldout.Add(section);
+            if (serializedObject.isEditingMultipleObjects)
+            {
+                section.Add(new HelpBox(MultiEditMessage, HelpBoxMessageType.Info));
+                return root;
+            }
+
+            var toolbar = new VisualElement();
+            toolbar.AddToClassList("acmp-toolbar");
+            var search = new ToolbarSearchField { tooltip = "Search component names, namespaces and groups" };
+            search.AddToClassList("acmp-search");
+            var filter = new PopupField<string>(new List<string> { "All", "Ready", "Missing" }, 0)
+            {
+                tooltip = "Filter by component status"
+            };
+            filter.AddToClassList("acmp-filter");
+            toolbar.Add(search);
+            toolbar.Add(filter);
+            toolbar.AddToClassList("acmp-hidden");
+            section.Add(toolbar);
+
+            var actions = new VisualElement();
+            actions.AddToClassList("acmp-header-actions");
+            var filtersVisible = false;
+            var filtersButton = ComponentsEditorUI.Button("Filter", () =>
+            {
+                filtersVisible = !filtersVisible;
+                toolbar.EnableInClassList("acmp-hidden", !filtersVisible);
+                if (filtersVisible)
+                {
+                    foldout.value = true;
+                    search.Focus();
+                }
+                else
+                {
+                    search.value = "";
+                    filter.value = "All";
+                }
+            });
+            filtersButton.tooltip = "Show or hide search and status filter";
+            filtersButton.AddToClassList("acmp-header-button");
+            actions.Add(filtersButton);
+            var add = ComponentsEditorUI.Button("+", () =>
+            {
+                foldout.value = true;
+                ShowMenu(serializedObject, path);
+            }, true);
+            add.tooltip = "Add Component";
+            add.AddToClassList("acmp-header-button");
+            actions.Add(add);
+            root.Add(actions);
+
+            var rows = new VisualElement();
+            rows.AddToClassList("acmp-list");
+            section.Add(rows);
+            var empty = new VisualElement();
+            empty.AddToClassList("acmp-empty");
+            var emptyTitle = ComponentsEditorUI.Text("", "acmp-empty-title");
+            empty.Add(emptyTitle);
+            var clear = ComponentsEditorUI.Button("Clear filters", () =>
+            {
+                search.value = "";
+                filter.value = "All";
+            });
+            empty.Add(clear);
+            section.Add(empty);
+
+            var entries = new List<(VisualElement row, string name, bool missing, Foldout group)>();
+            var groups = new List<Foldout>();
+            string lastSignature = null;
+            var pending = false;
+
+            void ApplyFilter()
+            {
+                var query = (search.value ?? "").Trim();
+                var visible = 0;
+                var visibleGroups = new HashSet<Foldout>();
+                foreach (var entry in entries)
+                {
+                    var matches = (query.Length == 0 || entry.name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+                        && (filter.value == "All" || (filter.value == "Missing") == entry.missing);
+                    entry.row.EnableInClassList("acmp-hidden", !matches);
+                    if (matches)
+                    {
+                        visible++;
+                        visibleGroups.Add(entry.group);
+                    }
+                }
+                foreach (var group in groups)
+                {
+                    group.EnableInClassList("acmp-hidden", !visibleGroups.Contains(group));
+                    group.SetValueWithoutNotify(query.Length > 0 || filter.value != "All"
+                        || SessionState.GetBool((string)group.userData, true));
+                }
+                empty.EnableInClassList("acmp-hidden", visible != 0);
+                var isEmpty = entries.Count == 0;
+                emptyTitle.text = isEmpty ? "No components yet" : "No matching components";
+                clear.EnableInClassList("acmp-hidden", isEmpty);
+            }
+
+            void Refresh()
+            {
+                pending = false;
+                if (serializedObject.targetObject == null) return;
+                serializedObject.UpdateIfRequiredOrScript();
+                var current = serializedObject.FindProperty(path);
+                if (current == null) return;
+                var list = ComponentEditorOperations.List(current);
+                if (ComponentEditorOperations.Sort(list))
+                    serializedObject.ApplyModifiedProperties();
+
+                var signature = new StringBuilder();
+                for (var i = 0; i < list.arraySize; i++)
+                {
+                    var element = list.GetArrayElementAtIndex(i);
+                    var groupKey = GroupKey(element.managedReferenceValue as IComponent);
+                    signature.Append(element.managedReferenceId).Append(':')
+                        .Append(element.managedReferenceFullTypename).Append(':')
+                        .Append(groupKey.Length).Append(':').Append(groupKey).Append(';');
+                }
+                if (lastSignature == signature.ToString()) return;
+                lastSignature = signature.ToString();
+                rows.Unbind();
+                rows.Clear();
+                entries.Clear();
+                groups.Clear();
+                foldout.text = $"{displayName} ({list.arraySize})";
+                string previousGroup = null;
+                Foldout category = null;
+
+                for (var i = 0; i < list.arraySize; i++)
+                {
+                    var index = i;
+                    var element = list.GetArrayElementAtIndex(i);
+                    var referenceId = element.managedReferenceId;
+                    var component = element.managedReferenceValue as IComponent;
+                    var type = component?.GetType();
+                    var groupKey = GroupKey(component);
+                    if (!StringComparer.OrdinalIgnoreCase.Equals(previousGroup, groupKey))
+                    {
+                        var stateKey = GroupStateKey(serializedObject, path, groupKey);
+                        var groupFoldout = new Foldout
+                        {
+                            text = GroupTitle(component),
+                            tooltip = GroupTitle(component),
+                            value = SessionState.GetBool(stateKey, true),
+                            userData = stateKey
+                        };
+                        groupFoldout.AddToClassList("acmp-group");
+                        groupFoldout.RegisterValueChangedCallback(evt =>
+                        {
+                            if (evt.target == groupFoldout)
+                                SessionState.SetBool(stateKey, evt.newValue);
+                        });
+                        groups.Add(groupFoldout);
+                        rows.Add(groupFoldout);
+                        category = groupFoldout;
+                        previousGroup = groupKey;
+                    }
+                    var title = type == null ? "Missing component" : ObjectNames.NicifyVariableName(type.Name);
+                    var tooltip = type?.FullName ?? "Restore the component script or remove this entry.";
+                    var group = new VisualElement();
+                    group.AddToClassList("acmp-row");
+                    var remove = ComponentsEditorUI.Button("−", () =>
+                    {
+                        if (serializedObject.targetObject == null) return;
+                        serializedObject.UpdateIfRequiredOrScript();
+                        var container = serializedObject.FindProperty(path);
+                        if (container == null) return;
+                        var currentList = ComponentEditorOperations.List(container);
+                        // A delayed UI refresh must never remove a different component.
+                        if (index >= currentList.arraySize || currentList.GetArrayElementAtIndex(index).managedReferenceId != referenceId)
+                        {
+                            QueueRefresh();
+                            return;
+                        }
+                        currentList.DeleteArrayElementAtIndex(index);
+                        serializedObject.ApplyModifiedProperties();
+                        QueueRefresh();
+                    });
+                    remove.tooltip = $"Remove {title}";
+                    remove.AddToClassList("acmp-remove");
+                    var fields = new VisualElement();
+                    fields.AddToClassList("acmp-fields");
+                    if (type == null)
+                    {
+                        var header = new VisualElement { tooltip = tooltip };
+                        header.AddToClassList("acmp-row-header");
+                        header.Add(ComponentsEditorUI.Text(title, "acmp-row-title"));
+                        header.Add(ComponentsEditorUI.Text("Missing", "acmp-badge"));
+                        group.Add(header);
+                        fields.Add(new HelpBox("Missing component type. Restore its script or remove this entry.", HelpBoxMessageType.Warning));
+                    }
+                    else
+                    {
+                        var field = new PropertyField(element, title) { tooltip = tooltip };
+                        field.AddToClassList("acmp-component-field");
+                        fields.Add(field);
+                    }
+                    group.Add(fields);
+                    group.Add(remove);
+                    category.Add(group);
+                    entries.Add((group, title + " " + type?.FullName + " " + Container.GetGroup(component), type == null, category));
+                }
+                rows.Bind(serializedObject);
+                ApplyFilter();
+            }
+
+            void QueueRefresh()
+            {
+                if (pending) return;
+                pending = true;
+                root.schedule.Execute(Refresh);
+            }
+
+            search.RegisterValueChangedCallback(_ => ApplyFilter());
+            filter.RegisterValueChangedCallback(_ => ApplyFilter());
+            root.TrackSerializedObjectValue(serializedObject, _ => QueueRefresh());
+            root.RegisterCallback<AttachToPanelEvent>(_ =>
+            {
+                ComponentsEditorUI.ApplyTheme(root);
+                QueueRefresh();
+            });
+            return root;
+        }
+
+        private static string GroupKey(IComponent component) => component == null
+            ? "missing:" : "group:" + Container.GetGroup(component);
+
+        private static string GroupTitle(IComponent component)
+        {
+            if (component == null) return "Missing";
+            var group = Container.GetGroup(component);
+            return group.Length == 0 ? "Ungrouped" : group;
+        }
+
+        private static string GroupStateKey(SerializedObject serializedObject, string path, string groupKey) =>
+            $"Anvelop.Components.Groups.{serializedObject.targetObject.GetInstanceID()}.{path}.{groupKey.ToUpperInvariant()}";
+
+        // Also supports SO custom inspectors which still use OnInspectorGUI.
+        public override float GetPropertyHeight(SerializedProperty property, GUIContent label)
+        {
+            if (property.serializedObject.isEditingMultipleObjects) return 40;
+            var height = EditorGUIUtility.singleLineHeight;
+            if (!property.isExpanded) return height;
+            var list = ComponentEditorOperations.List(property);
+            string previousGroup = null;
+            var expanded = true;
+            for (var i = 0; i < list.arraySize; i++)
+            {
+                var element = list.GetArrayElementAtIndex(i);
+                var groupKey = GroupKey(element.managedReferenceValue as IComponent);
+                if (!StringComparer.OrdinalIgnoreCase.Equals(previousGroup, groupKey))
+                {
+                    height += EditorGUIUtility.singleLineHeight + 4;
+                    expanded = SessionState.GetBool(GroupStateKey(property.serializedObject, property.propertyPath, groupKey), true);
+                    previousGroup = groupKey;
+                }
+                if (expanded) height += EditorGUI.GetPropertyHeight(element, true) + 4;
+            }
+            return height + EditorGUIUtility.singleLineHeight + 4;
+        }
+
+        public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
+        {
+            if (property.serializedObject.isEditingMultipleObjects)
+            {
+                EditorGUI.HelpBox(position, MultiEditMessage, MessageType.Info);
+                return;
+            }
+
+            EditorGUI.BeginProperty(position, label, property);
+            var line = new Rect(position.x, position.y, position.width, EditorGUIUtility.singleLineHeight);
+            var list = ComponentEditorOperations.List(property);
+            if (ComponentEditorOperations.Sort(list))
+                property.serializedObject.ApplyModifiedProperties();
+            property.isExpanded = EditorGUI.Foldout(line, property.isExpanded,
+                new GUIContent($"{label.text} ({list.arraySize})", label.tooltip), true);
+            if (property.isExpanded)
+            {
+                EditorGUI.indentLevel++;
+                EditorGUI.BeginChangeCheck();
+                string previousGroup = null;
+                var expanded = true;
+                for (var i = 0; i < list.arraySize; i++)
+                {
+                    var element = list.GetArrayElementAtIndex(i);
+                    var component = element.managedReferenceValue as IComponent;
+                    var groupKey = GroupKey(component);
+                    if (!StringComparer.OrdinalIgnoreCase.Equals(previousGroup, groupKey))
+                    {
+                        line.y += line.height + 4;
+                        line.height = EditorGUIUtility.singleLineHeight;
+                        var stateKey = GroupStateKey(property.serializedObject, property.propertyPath, groupKey);
+                        expanded = EditorGUI.Foldout(line, SessionState.GetBool(stateKey, true), GroupTitle(component), true);
+                        SessionState.SetBool(stateKey, expanded);
+                        previousGroup = groupKey;
+                    }
+                    if (!expanded) continue;
+                    line.y += line.height + 4;
+                    line.height = EditorGUI.GetPropertyHeight(element, true);
+                    var content = new Rect(line.x, line.y, line.width - 26, line.height);
+                    var name = component?.GetType().Name ?? "Missing component";
+                    EditorGUI.PropertyField(content, element, new GUIContent(ObjectNames.NicifyVariableName(name)), true);
+                    if (GUI.Button(new Rect(line.xMax - 22, line.y, 22, EditorGUIUtility.singleLineHeight), "−"))
+                    {
+                        list.DeleteArrayElementAtIndex(i);
+                        break;
+                    }
+                }
+                if (EditorGUI.EndChangeCheck())
+                {
+                    property.serializedObject.ApplyModifiedProperties();
+                    ComponentEditorOperations.Sort(ComponentEditorOperations.List(property));
+                    property.serializedObject.ApplyModifiedProperties();
+                }
+                line.y += line.height + 4;
+                line.height = EditorGUIUtility.singleLineHeight;
+                if (GUI.Button(EditorGUI.IndentedRect(line), "Add Component"))
+                    ShowMenu(property.serializedObject, property.propertyPath);
+                EditorGUI.indentLevel--;
+            }
+            EditorGUI.EndProperty();
+        }
+
+        private static void ShowMenu(SerializedObject serializedObject, string path)
+        {
+            ComponentPickerWindow.Show(serializedObject, path);
+        }
+    }
+}

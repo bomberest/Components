@@ -1,0 +1,5 @@
+{
+  "name": "Anvelop.Components.Editor",
+  "references": ["Anvelop.Components"],
+  "includePlatforms": ["Editor"]
+}

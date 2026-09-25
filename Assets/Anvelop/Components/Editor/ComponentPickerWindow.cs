@@ -1,0 +1,219 @@
+using System;
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEditor.UIElements;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Anvelop.Components.Editor
+{
+    internal sealed class ComponentPickerWindow : EditorWindow
+    {
+        [SerializeField] private UnityEngine.Object owner;
+        [SerializeField] private string propertyPath;
+        private readonly List<Type> filteredTypes = new List<Type>();
+        private readonly HashSet<Type> addedTypes = new HashSet<Type>();
+        private ToolbarSearchField search;
+        private ListView list;
+        private Label empty;
+        private HelpBox error;
+        private Button add;
+
+        internal static void Show(SerializedObject serializedObject, string path)
+        {
+            if (serializedObject.targetObject == null) return;
+            serializedObject.ApplyModifiedProperties();
+            var window = CreateInstance<ComponentPickerWindow>();
+            window.owner = serializedObject.targetObject;
+            window.propertyPath = path;
+            window.titleContent = new GUIContent("Add Component");
+            window.minSize = new Vector2(300, 260);
+            var main = EditorGUIUtility.GetMainWindowPosition();
+            window.position = new Rect(main.center.x - 200, main.center.y - 230, 400, 460);
+            window.ShowUtility();
+        }
+
+        private void OnEnable()
+        {
+            Undo.undoRedoPerformed += RefreshTypes;
+        }
+
+        private void OnDisable()
+        {
+            Undo.undoRedoPerformed -= RefreshTypes;
+        }
+
+        private void OnFocus()
+        {
+            RefreshTypes();
+        }
+
+        public void CreateGUI()
+        {
+            var root = rootVisualElement;
+            root.Clear();
+            ComponentsEditorUI.ApplyTheme(root);
+            root.AddToClassList("acmp-picker");
+            var header = new VisualElement();
+            header.AddToClassList("acmp-picker-header");
+            var targetName = ComponentsEditorUI.Text(owner != null ? owner.name : "Object unavailable", "acmp-muted");
+            targetName.tooltip = "Components will be added to this object";
+            header.Add(targetName);
+            search = new ToolbarSearchField { tooltip = "Search component names and namespaces" };
+            search.AddToClassList("acmp-picker-search");
+            header.Add(search);
+            root.Add(header);
+
+            list = new ListView(filteredTypes, 44, MakeRow, BindRow)
+            {
+                selectionType = SelectionType.Single
+            };
+            list.AddToClassList("acmp-picker-list");
+            list.selectionChanged += _ => UpdateAddButton();
+            list.itemsChosen += _ => AddSelected();
+            root.Add(list);
+            empty = ComponentsEditorUI.Text("", "acmp-picker-empty");
+            root.Add(empty);
+            error = new HelpBox("", HelpBoxMessageType.Error);
+            error.AddToClassList("acmp-hidden");
+            root.Add(error);
+
+            var actions = new VisualElement();
+            actions.AddToClassList("acmp-picker-actions");
+            actions.Add(ComponentsEditorUI.Button("Cancel", Close));
+            add = ComponentsEditorUI.Button("Add Component", AddSelected, true);
+            actions.Add(add);
+            root.Add(actions);
+            search.RegisterValueChangedCallback(_ => ApplyFilter());
+            root.RegisterCallback<KeyDownEvent>(evt =>
+            {
+                if (evt.keyCode == KeyCode.Escape)
+                    Close();
+                else if ((evt.keyCode == KeyCode.Return || evt.keyCode == KeyCode.KeypadEnter)
+                    && (search.Contains(evt.target as VisualElement) || list.Contains(evt.target as VisualElement)
+                        || evt.target == list))
+                    AddSelected();
+                else if (evt.keyCode == KeyCode.DownArrow && search.Contains(evt.target as VisualElement))
+                    list.Focus();
+                else
+                    return;
+                evt.StopPropagation();
+                evt.PreventDefault();
+            }, TrickleDown.TrickleDown);
+            RefreshTypes();
+            root.schedule.Execute(() => search.Focus());
+        }
+
+        private static VisualElement MakeRow()
+        {
+            var row = new VisualElement();
+            row.AddToClassList("acmp-picker-row");
+            var details = new VisualElement();
+            details.AddToClassList("acmp-picker-details");
+            var name = ComponentsEditorUI.Text("", "acmp-picker-name");
+            name.name = "componentName";
+            details.Add(name);
+            var typeNamespace = ComponentsEditorUI.Text("", "acmp-picker-namespace");
+            typeNamespace.name = "componentNamespace";
+            details.Add(typeNamespace);
+            row.Add(details);
+            var added = ComponentsEditorUI.Text("Added", "acmp-badge");
+            added.name = "addedBadge";
+            row.Add(added);
+            return row;
+        }
+
+        private void BindRow(VisualElement row, int index)
+        {
+            var type = filteredTypes[index];
+            row.tooltip = type.FullName;
+            row.Q<Label>("componentName").text = ObjectNames.NicifyVariableName(type.Name);
+            row.Q<Label>("componentNamespace").text = type.Namespace ?? "Global namespace";
+            row.Q<Label>("addedBadge").EnableInClassList("acmp-hidden", !addedTypes.Contains(type));
+        }
+
+        private void RefreshTypes()
+        {
+            if (list == null) return;
+            if (owner == null)
+            {
+                Close();
+                return;
+            }
+            using (var serializedObject = new SerializedObject(owner))
+            {
+                var property = serializedObject.FindProperty(propertyPath);
+                if (property == null)
+                {
+                    Close();
+                    return;
+                }
+                addedTypes.Clear();
+                var components = ComponentEditorOperations.List(property);
+                for (var i = 0; i < components.arraySize; i++)
+                {
+                    var type = components.GetArrayElementAtIndex(i).managedReferenceValue?.GetType();
+                    if (type != null) addedTypes.Add(type);
+                }
+            }
+            ApplyFilter();
+        }
+
+        private void ApplyFilter()
+        {
+            var previous = list.selectedItem as Type;
+            var query = (search.value ?? "").Trim();
+            filteredTypes.Clear();
+            foreach (var type in ComponentEditorOperations.Types)
+            {
+                if (query.Length == 0
+                    || (type.FullName ?? type.Name).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
+                    || ObjectNames.NicifyVariableName(type.Name).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+                    filteredTypes.Add(type);
+            }
+            list.RefreshItems();
+            var selected = previous == null ? -1 : filteredTypes.IndexOf(previous);
+            if (selected < 0) selected = filteredTypes.FindIndex(type => !addedTypes.Contains(type));
+            list.selectedIndex = selected;
+            if (selected >= 0) list.ScrollToItem(selected);
+            empty.text = ComponentEditorOperations.Types.Count == 0
+                ? "No serializable component types found."
+                : "No matching components. Try another search.";
+            empty.EnableInClassList("acmp-hidden", filteredTypes.Count > 0);
+            UpdateAddButton();
+        }
+
+        private void UpdateAddButton()
+        {
+            var type = list.selectedItem as Type;
+            add.SetEnabled(type != null && !addedTypes.Contains(type));
+        }
+
+        private void AddSelected()
+        {
+            var type = list.selectedItem as Type;
+            if (type == null || addedTypes.Contains(type) || owner == null) return;
+            try
+            {
+                using (var serializedObject = new SerializedObject(owner))
+                {
+                    var property = serializedObject.FindProperty(propertyPath);
+                    if (property == null) return;
+                    if (ComponentEditorOperations.Contains(ComponentEditorOperations.List(property), type))
+                    {
+                        RefreshTypes();
+                        return;
+                    }
+                    ComponentEditorOperations.Add(property, type);
+                }
+                Close();
+            }
+            catch (Exception exception)
+            {
+                error.text = $"Could not add {type.Name}. See Console for details.";
+                error.RemoveFromClassList("acmp-hidden");
+                Debug.LogException(exception);
+            }
+        }
+    }
+}
