@@ -229,6 +229,7 @@ namespace Anvelop.Components.Editor
                             QueueRefresh();
                             return;
                         }
+                        if (!ComponentEditorOperations.ConfirmRemoval(title, serializedObject.targetObject)) return;
                         currentList.DeleteArrayElementAtIndex(index);
                         serializedObject.ApplyModifiedProperties();
                         QueueRefresh();
@@ -382,7 +383,8 @@ namespace Anvelop.Components.Editor
                     EditorGUI.PropertyField(content, element, new GUIContent(ObjectNames.NicifyVariableName(name)), true);
                     if (GUI.Button(new Rect(line.xMax - 22, line.y, 22, EditorGUIUtility.singleLineHeight), "−"))
                     {
-                        list.DeleteArrayElementAtIndex(i);
+                        if (ComponentEditorOperations.ConfirmRemoval(ObjectNames.NicifyVariableName(name), property.serializedObject.targetObject))
+                            list.DeleteArrayElementAtIndex(i);
                         break;
                     }
                 }

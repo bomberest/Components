@@ -8,6 +8,14 @@ namespace Anvelop.Components.Editor
 {
     internal static class ComponentEditorOperations
     {
+        internal static bool ConfirmRemoval(string name, UnityEngine.Object owner, bool requirement = false)
+        {
+            var kind = requirement ? "requirement" : "component";
+            return EditorUtility.DisplayDialog($"Remove {kind}",
+                $"Remove {kind} '{name}' from '{owner.name}'?\n\nYou can undo this change.",
+                "Remove", "Cancel");
+        }
+
         private static Type[] _types;
 
         internal static IReadOnlyList<Type> Types => _types ?? (_types = TypeCache.GetTypesDerivedFrom<IComponent>()

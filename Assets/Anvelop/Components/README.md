@@ -64,6 +64,32 @@ you want to check. The public editor API
 `ComponentRequirementsValidator.Scan(profile)` provides the same results for
 future build/CI checks; no build blocking is enabled by default.
 
+## Inheriting requirements
+
+Assign another requirements profile in **Parent**. The effective contract combines
+all ancestors with **Own requirements**, with each component type required once.
+The inspector displays inherited rows separately with a button to the defining
+profile. Edit shared requirements in that parent; inherited requirements cannot
+be removed or overridden in the child. Removing Parent removes only inherited
+requirements. Existing local duplicates remain editable but are checked once.
+
+For example, if Weapon needs Gun's common requirements plus its own additions,
+select `GunRequirements` in the **Parent** field of `WeaponRequirements`. Put shared components in Gun,
+and unique components in Weapon. Parent/child direction is determined by this
+reference, not by asset names or C# inheritance.
+
+Only the component requirements are inherited: each validated profile keeps its
+own Script and Container. A parent can also act purely as a shared requirements
+list without a Script; select a configured child when validating objects. This
+allows sharing the same common contract between ScriptableObject and MonoBehaviour
+profiles. Parent edits affect children immediately; requirements are not copied.
+
+Self-parenting and ancestry cycles are rejected by the picker. Serialized cycles,
+missing parent references and lost inherited component types are reported as
+validation errors. The component picker marks inherited requirements as Added.
+Parent changes support Undo/Redo. `RequiredTypes` remains the profile's local list;
+`GetRequirements(out error)` returns the merged types and their defining profiles.
+
 # Dependency injection
 
 Implement `IInjectableComponent` on components that need dependencies. It is a

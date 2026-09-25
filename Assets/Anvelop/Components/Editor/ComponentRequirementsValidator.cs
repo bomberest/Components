@@ -72,9 +72,11 @@ namespace Anvelop.Components.Editor
                 errors.Add(ComponentContainerPaths.Find(type).Count > 1
                     ? "Several Components fields found. Choose a Container in the requirements profile."
                     : "No serialized Components field found on the selected type.");
-            foreach (var name in profile.RequiredTypes.Distinct())
-                if (!Container.IsSupportedType(ComponentRequirementsProfile.ResolveType(name)))
-                    errors.Add($"Required component type is missing or unsupported: {name}");
+            var requirements = profile.GetRequirements(out var inheritanceError);
+            if (inheritanceError != null) errors.Add(inheritanceError);
+            foreach (var requirement in requirements)
+                if (!Container.IsSupportedType(ComponentRequirementsProfile.ResolveType(requirement.TypeName)))
+                    errors.Add($"Required component type is missing or unsupported in '{requirement.Source.name}': {requirement.TypeName}");
             return errors;
         }
 
@@ -107,9 +109,9 @@ namespace Anvelop.Components.Editor
                     else if (!present.Add(value.GetType()))
                         result.Errors.Add($"Duplicate component: {value.GetType().FullName}");
                 }
-                foreach (var name in profile.RequiredTypes.Distinct())
+                foreach (var requirement in profile.GetRequirements(out _))
                 {
-                    var required = ComponentRequirementsProfile.ResolveType(name);
+                    var required = ComponentRequirementsProfile.ResolveType(requirement.TypeName);
                     if (!present.Contains(required)) result.Missing.Add(required);
                 }
             }

@@ -352,7 +352,7 @@ GameObject:
   - component: {fileID: 802453108}
   - component: {fileID: 802453107}
   m_Layer: 0
-  m_Name: GameObject
+  m_Name: Test Component Go
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

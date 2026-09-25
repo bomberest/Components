@@ -24,6 +24,11 @@ Inspected 2026-09-25, starting commit `7825bcd`.
   MonoBehaviour scans cover prefabs under Assets, loaded scenes and current Prefab
   Mode (including inactive children); closed scenes are not opened. Repairs on
   scene prefab instances use SerializedObject to preserve Undo and overrides.
+  Profiles can reference a Parent: effective requirements merge the ancestry with
+  local types, deduplicate shared types and report their defining profile. Target
+  script/container stay local. Cycles and broken ancestry are validation errors;
+  the inspector rejects cyclic choices. RequiredTypes stays local; GetRequirements
+  resolves the effective contract. Parent changes support Undo/Redo.
 - Tests: Unity Test Framework 1.1.33, EditMode tests in `Tests/Editor`.
 - Unity MCP/Pipeline unavailable: no project package or callable Unity MCP tools
   found. Installed Unity 2022.3.62f2 can run a temporary project in batch mode.

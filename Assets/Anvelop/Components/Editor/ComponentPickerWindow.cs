@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine;
@@ -19,6 +20,8 @@ namespace Anvelop.Components.Editor
         private Label empty;
         private HelpBox error;
         private Button add;
+        private string requirementsSignature;
+        private string inheritanceError;
 
         internal static void Show(SerializedObject serializedObject, string path)
         {
@@ -65,6 +68,7 @@ namespace Anvelop.Components.Editor
 
         public void CreateGUI()
         {
+            requirementsSignature = null;
             var root = rootVisualElement;
             root.Clear();
             ComponentsEditorUI.ApplyTheme(root);
@@ -117,6 +121,7 @@ namespace Anvelop.Components.Editor
             }, TrickleDown.TrickleDown);
             RefreshTypes();
             root.schedule.Execute(() => search.Focus());
+            if (requirementsMode) root.schedule.Execute(RefreshTypes).Every(300);
         }
 
         private static VisualElement MakeRow()
@@ -157,17 +162,24 @@ namespace Anvelop.Components.Editor
             }
             using (var serializedObject = new SerializedObject(owner))
             {
-                addedTypes.Clear();
                 if (requirementsMode)
                 {
-                    foreach (var name in ((ComponentRequirementsProfile)owner).RequiredTypes)
+                    var resolved = ((ComponentRequirementsProfile)owner).GetRequirements(out inheritanceError);
+                    var signature = string.Join("|", resolved.Select(item => item.TypeName)) + ";" + inheritanceError;
+                    if (signature == requirementsSignature) return;
+                    requirementsSignature = signature;
+                    addedTypes.Clear();
+                    error.text = inheritanceError ?? "";
+                    error.EnableInClassList("acmp-hidden", inheritanceError == null);
+                    foreach (var requirement in resolved)
                     {
-                        var type = ComponentRequirementsProfile.ResolveType(name);
+                        var type = ComponentRequirementsProfile.ResolveType(requirement.TypeName);
                         if (type != null) addedTypes.Add(type);
                     }
                     ApplyFilter();
                     return;
                 }
+                addedTypes.Clear();
                 var property = serializedObject.FindProperty(propertyPath);
                 if (property == null)
                 {
@@ -211,7 +223,7 @@ namespace Anvelop.Components.Editor
         private void UpdateAddButton()
         {
             var type = list.selectedItem as Type;
-            add.SetEnabled(type != null && !addedTypes.Contains(type));
+            add.SetEnabled(type != null && !addedTypes.Contains(type) && inheritanceError == null);
         }
 
         private void AddSelected()
@@ -224,6 +236,12 @@ namespace Anvelop.Components.Editor
                 {
                     if (requirementsMode)
                     {
+                        var resolved = ((ComponentRequirementsProfile)owner).GetRequirements(out var chainError);
+                        if (chainError != null || resolved.Any(item => ComponentRequirementsProfile.ResolveType(item.TypeName) == type))
+                        {
+                            RefreshTypes();
+                            return;
+                        }
                         var types = serializedObject.FindProperty("_requiredTypes");
                         for (var i = 0; i < types.arraySize; i++)
                             if (ComponentRequirementsProfile.ResolveType(types.GetArrayElementAtIndex(i).stringValue) == type)

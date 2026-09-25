@@ -15,3 +15,4 @@ MonoBehaviour:
   _assetScript: {fileID: 11500000, guid: 8cfc52a944264a748d1d9c37aee206fc, type: 3}
   _containerPath: _components
   _requiredTypes: []
+  _parent: {fileID: 0}

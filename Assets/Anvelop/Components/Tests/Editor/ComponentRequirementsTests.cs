@@ -217,7 +217,9 @@ namespace Anvelop.Components.Tests
                 window.rootVisualElement.Q<ToolbarSearchField>().value = path;
                 yield return null;
                 yield return null;
-                Assert.IsTrue(window.rootVisualElement.Query<Label>().ToList().Any(label => label.text == "Missing: Cost"));
+                Assert.IsTrue(window.rootVisualElement.Query<Button>().ToList().Any(button => button.text == "Add"
+                    && button.parent.Query<Label>().ToList().Any(label => label.text == "Cost")
+                    && button.parent.Query<Label>().ToList().Any(label => label.text == "Missing")));
                 var add = window.rootVisualElement.Query<Button>().ToList().First(button => button.text == "Add");
                 Assert.IsTrue(add.enabledInHierarchy, "The Add button must be enabled for an editable asset and a runtime component.");
                 using (var evt = MouseDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = add.worldBound.center }))
@@ -257,6 +259,8 @@ namespace Anvelop.Components.Tests
                 Assert.AreEqual(typeof(MonoScript), scriptPicker.objectType);
                 Assert.AreEqual(MonoScript.FromScriptableObject(_weapon), scriptPicker.value);
                 Assert.AreEqual("_components", window.rootVisualElement.Q<PopupField<string>>("containerPicker").value);
+                window.rootVisualElement.Q<Foldout>(className: "acmp-configuration-foldout").value = true;
+                yield return null;
                 Click(window.rootVisualElement.Query<Button>().ToList().First(button => button.text == "+ Add"));
                 yield return null;
                 picker = Resources.FindObjectsOfTypeAll<EditorWindow>().First(item => item.titleContent.text == "Add Requirement");
