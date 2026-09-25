@@ -109,8 +109,8 @@ namespace Anvelop.Components.Editor
             empty.Add(clear);
             section.Add(empty);
 
-            var entries = new List<(VisualElement row, string name, bool missing, Foldout group)>();
-            var groups = new List<Foldout>();
+            var entries = new List<(VisualElement row, string name, bool missing, VisualElement group)>();
+            var groups = new List<VisualElement>();
             string lastSignature = null;
             var pending = false;
 
@@ -118,7 +118,7 @@ namespace Anvelop.Components.Editor
             {
                 var query = (search.value ?? "").Trim();
                 var visible = 0;
-                var visibleGroups = new HashSet<Foldout>();
+                var visibleGroups = new HashSet<VisualElement>();
                 foreach (var entry in entries)
                 {
                     var matches = (query.Length == 0 || entry.name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
@@ -133,8 +133,11 @@ namespace Anvelop.Components.Editor
                 foreach (var group in groups)
                 {
                     group.EnableInClassList("acmp-hidden", !visibleGroups.Contains(group));
-                    group.SetValueWithoutNotify(query.Length > 0 || filter.value != "All"
-                        || SessionState.GetBool((string)group.userData, true));
+                    if (group is Foldout groupFoldout)
+                        groupFoldout.SetValueWithoutNotify(query.Length > 0 || filter.value != "All"
+                            || SessionState.GetBool((string)group.userData, true));
+                    else
+                        group.EnableInClassList("acmp-ungrouped-separated", visibleGroups.Contains(group) && visibleGroups.Count > 1);
                 }
                 empty.EnableInClassList("acmp-hidden", visible != 0);
                 var isEmpty = entries.Count == 0;
@@ -170,7 +173,7 @@ namespace Anvelop.Components.Editor
                 groups.Clear();
                 foldout.text = $"{displayName} ({list.arraySize})";
                 string previousGroup = null;
-                Foldout category = null;
+                VisualElement category = null;
 
                 for (var i = 0; i < list.arraySize; i++)
                 {
@@ -182,23 +185,31 @@ namespace Anvelop.Components.Editor
                     var groupKey = GroupKey(component);
                     if (!StringComparer.OrdinalIgnoreCase.Equals(previousGroup, groupKey))
                     {
-                        var stateKey = GroupStateKey(serializedObject, path, groupKey);
-                        var groupFoldout = new Foldout
+                        if (Container.GetGroup(component).Length == 0)
                         {
-                            text = GroupTitle(component),
-                            tooltip = GroupTitle(component),
-                            value = SessionState.GetBool(stateKey, true),
-                            userData = stateKey
-                        };
-                        groupFoldout.AddToClassList("acmp-group");
-                        groupFoldout.RegisterValueChangedCallback(evt =>
+                            category = new VisualElement();
+                            category.AddToClassList("acmp-ungrouped");
+                        }
+                        else
                         {
-                            if (evt.target == groupFoldout)
-                                SessionState.SetBool(stateKey, evt.newValue);
-                        });
-                        groups.Add(groupFoldout);
-                        rows.Add(groupFoldout);
-                        category = groupFoldout;
+                            var stateKey = GroupStateKey(serializedObject, path, groupKey);
+                            var groupFoldout = new Foldout
+                            {
+                                text = GroupTitle(component),
+                                tooltip = GroupTitle(component),
+                                value = SessionState.GetBool(stateKey, true),
+                                userData = stateKey
+                            };
+                            groupFoldout.AddToClassList("acmp-group");
+                            groupFoldout.RegisterValueChangedCallback(evt =>
+                            {
+                                if (evt.target == groupFoldout)
+                                    SessionState.SetBool(stateKey, evt.newValue);
+                            });
+                            category = groupFoldout;
+                        }
+                        groups.Add(category);
+                        rows.Add(category);
                         previousGroup = groupKey;
                     }
                     var title = type == null ? "Missing component" : ObjectNames.NicifyVariableName(type.Name);
@@ -268,15 +279,9 @@ namespace Anvelop.Components.Editor
             return root;
         }
 
-        private static string GroupKey(IComponent component) => component == null
-            ? "missing:" : "group:" + Container.GetGroup(component);
+        private static string GroupKey(IComponent component) => "group:" + Container.GetGroup(component);
 
-        private static string GroupTitle(IComponent component)
-        {
-            if (component == null) return "Missing";
-            var group = Container.GetGroup(component);
-            return group.Length == 0 ? "Ungrouped" : group;
-        }
+        private static string GroupTitle(IComponent component) => Container.GetGroup(component);
 
         private static string GroupStateKey(SerializedObject serializedObject, string path, string groupKey) =>
             $"Anvelop.Components.Groups.{serializedObject.targetObject.GetInstanceID()}.{path}.{groupKey.ToUpperInvariant()}";
@@ -296,8 +301,16 @@ namespace Anvelop.Components.Editor
                 var groupKey = GroupKey(element.managedReferenceValue as IComponent);
                 if (!StringComparer.OrdinalIgnoreCase.Equals(previousGroup, groupKey))
                 {
-                    height += EditorGUIUtility.singleLineHeight + 4;
-                    expanded = SessionState.GetBool(GroupStateKey(property.serializedObject, property.propertyPath, groupKey), true);
+                    if (Container.GetGroup(element.managedReferenceValue as IComponent).Length == 0)
+                    {
+                        if (previousGroup != null) height += 8;
+                        expanded = true;
+                    }
+                    else
+                    {
+                        height += EditorGUIUtility.singleLineHeight + 4;
+                        expanded = SessionState.GetBool(GroupStateKey(property.serializedObject, property.propertyPath, groupKey), true);
+                    }
                     previousGroup = groupKey;
                 }
                 if (expanded) height += EditorGUI.GetPropertyHeight(element, true) + 4;
@@ -340,11 +353,25 @@ namespace Anvelop.Components.Editor
                     var groupKey = GroupKey(component);
                     if (!StringComparer.OrdinalIgnoreCase.Equals(previousGroup, groupKey))
                     {
-                        line.y += line.height + 4;
-                        line.height = EditorGUIUtility.singleLineHeight;
-                        var stateKey = GroupStateKey(property.serializedObject, property.propertyPath, groupKey);
-                        expanded = EditorGUI.Foldout(line, SessionState.GetBool(stateKey, true), GroupTitle(component), true);
-                        SessionState.SetBool(stateKey, expanded);
+                        if (Container.GetGroup(component).Length == 0)
+                        {
+                            if (previousGroup != null)
+                            {
+                                var divider = EditorGUI.IndentedRect(new Rect(line.x, line.yMax + 4, line.width, 1));
+                                EditorGUI.DrawRect(divider, EditorGUIUtility.isProSkin
+                                    ? new Color32(65, 67, 71, 255) : new Color32(193, 197, 204, 255));
+                                line.y += 8;
+                            }
+                            expanded = true;
+                        }
+                        else
+                        {
+                            line.y += line.height + 4;
+                            line.height = EditorGUIUtility.singleLineHeight;
+                            var stateKey = GroupStateKey(property.serializedObject, property.propertyPath, groupKey);
+                            expanded = EditorGUI.Foldout(line, SessionState.GetBool(stateKey, true), GroupTitle(component), true);
+                            SessionState.SetBool(stateKey, expanded);
+                        }
                         previousGroup = groupKey;
                     }
                     if (!expanded) continue;

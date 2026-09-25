@@ -104,7 +104,11 @@ namespace Anvelop.Components
             if (ReferenceEquals(left, right)) return 0;
             if (left == null) return 1;
             if (right == null) return -1;
-            var result = StringComparer.OrdinalIgnoreCase.Compare(GetGroup(left), GetGroup(right));
+            var leftGroup = GetGroup(left);
+            var rightGroup = GetGroup(right);
+            if (leftGroup.Length == 0 && rightGroup.Length != 0) return 1;
+            if (leftGroup.Length != 0 && rightGroup.Length == 0) return -1;
+            var result = StringComparer.OrdinalIgnoreCase.Compare(leftGroup, rightGroup);
             if (result != 0) return result;
             result = (left is IComponentOrder a ? a.Order : 0)
                 .CompareTo(right is IComponentOrder b ? b.Order : 0);

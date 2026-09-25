@@ -400,6 +400,13 @@
     margin: 2px 0;
 }
 
+.acmp-ungrouped-separated {
+    margin-top: 6px;
+    padding-top: 4px;
+    border-top-width: 1px;
+    border-top-color: var(--acmp-border);
+}
+
 .acmp-group > .unity-foldout__toggle {
     min-height: 23px;
     margin: 0;
