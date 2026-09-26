@@ -45,6 +45,7 @@ namespace Anvelop.Components.Editor
         private readonly ComponentEditBuffer[] buffers;
         private readonly string[] snapshots;
         private readonly HashSet<string> mixedPaths = new HashSet<string>();
+        internal bool IsReadOnly { get; private set; }
         internal SerializedObject Serialized { get; }
         internal SerializedProperty Property => Serialized.FindProperty("value");
 
@@ -75,7 +76,11 @@ namespace Anvelop.Components.Editor
                     var container = ComponentRequirementsValidator.FindContainer(source, path);
                     var element = container == null ? null : ComponentEditorOperations.Find(container, type);
                     if (element == null) continue;
-                    var json = ComponentEditBuffer.Serialize((IComponent)element.managedReferenceValue);
+                    var raw = (IComponent)element.managedReferenceValue;
+                    if (raw is SharedComponentReference) IsReadOnly = true;
+                    var resolved = Components.Resolve(raw);
+                    // A broken reference still needs a removable, visible row.
+                    var json = ComponentEditBuffer.Serialize(resolved ?? raw);
                     if (json == snapshots[i]) continue;
                     snapshots[i] = json;
                     if (json != JsonUtility.ToJson(buffers[i])) JsonUtility.FromJsonOverwrite(json, buffers[i]);
@@ -106,6 +111,7 @@ namespace Anvelop.Components.Editor
 
         internal void Commit(string changedPath = null)
         {
+            if (IsReadOnly) { Sync(); return; }
             var paths = new List<string>();
             if (changedPath != null) paths.Add(changedPath);
             else
@@ -169,7 +175,7 @@ namespace Anvelop.Components.Editor
                 if (!changed.TryGetValue(container.serializedObject.targetObject, out var json)) return;
                 var element = ComponentEditorOperations.Find(container, type);
                 // The selection may have changed since the UI was built; never recreate a removed component.
-                if (element == null) return;
+                if (element == null || element.managedReferenceValue is SharedComponentReference) return;
                 element.managedReferenceValue = ComponentEditBuffer.Clone(json);
                 container.serializedObject.ApplyModifiedProperties();
                 ComponentEditorOperations.Sort(ComponentEditorOperations.List(container));

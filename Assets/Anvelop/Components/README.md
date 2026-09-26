@@ -20,11 +20,14 @@ Adding a requirement uses the same searchable picker as adding a component to an
 asset. Existing requirements are marked **Added** and cannot be added twice.
 This records the type in the profile without constructing a component instance.
 
-The **Requirement** button beside **Filter** in a ScriptableObject or MonoBehaviour's Components
+The **Requirement** button in a ScriptableObject or MonoBehaviour's Components toolbar
 inspector selects its matching requirements profile. If several profiles describe
 the same type and container, it offers a choice. If none exists, it offers to
 create a profile with the asset script and container already configured. Canceling
 leaves the project unchanged. The IMGUI drawer also exposes this button.
+**Validation** opens the Component Validation window with the matching profile and
+current objects selected. Multiple profiles offer a choice; absent profiles can
+be created through the same workflow. The toolbar wraps in narrow inspectors.
 
 The Components inspector checks matching profiles (including inherited requirements).
 Its header shows a missing-component count. The expanded container lists missing
@@ -38,6 +41,15 @@ there are no required-component rows. When several profiles match, each missing
 type is displayed and counted once.
 
 ## Editing multiple objects
+
+The **Asset Requirements** window also supports multiple selection (Ctrl/Cmd-click
+or Shift-click). **All**, **None** and **Invert** operate on the visible results,
+respecting search and **Only problems**. The right panel edits the selected objects
+together and shows missing requirements for the open profile. Add repairs only
+selected objects lacking that component. Selection survives refreshes; None stays
+empty. Objects hidden by filters leave the selection, and repairing the last
+visible problem does not automatically select another object. Batch edits and
+repairs support Undo/Redo.
 
 Select several assets or MonoBehaviours of the same type to edit their Components
 together. Components are matched by concrete type, even when their lists have
@@ -70,13 +82,14 @@ editing components on prefab instances records overrides and supports Undo/Redo;
 the prefab source is not changed by repairing an instance. Save modified scenes
 or prefabs through the usual Unity workflow.
 
-The window lists matching assets under `Assets`, including derived asset types
+The Component Validation window lists matching assets under `Assets`, including derived asset types
 and sub-assets, with Ready/Missing/Error status. Search by name/path or enable
 **Only problems**. Select an asset to see every required component and every
-missing type. **Select object** locates its owner in Unity; **Go to component**
-expands and scrolls to the existing component's editable fields in this window.
-**Open script** navigates to the component declaration when an unambiguous source
-file is available. An absent component has no instance to navigate to: use
+missing type. **Select** locates its owner in Unity. Single and multiple selection
+use the same grouped component cards, missing rows, filters and editing toolbar.
+Profile settings are collapsed by default; drag the divider to resize the object
+list and editor. Right-click a component to open its script or the profile defining
+its requirement. Script navigation requires an unambiguous source file. Use
 **Add** to create it with default values, then configure its fields. Add and field
 editing support Undo. Scanning never adds components or saves assets.
 
@@ -200,3 +213,48 @@ an equivalent framework-specific method injection hook.
 
 API references: [VContainer method injection](https://vcontainer.hadashikick.jp/resolving/method-injection)
 and [Zenject documentation](https://github.com/modesttree/Zenject#injection).
+
+## Defaults and shared components
+
+Create **Assets → Create → Anvelop → Components → Components Asset**. This is a
+runtime ScriptableObject containing the same Components container and editor.
+It can hold several component types and serve as both a preset and shared source.
+
+Set **Project defaults** in its inspector or in the **+ Add** picker. The chosen
+asset is stored in `ProjectSettings/AnvelopComponentDefaults.asset`; include that
+file in version control to share the choice with your team. Adding a component
+through the editor, including requirement repairs and bulk additions, deep-copies
+its local value from this preset. Nested serialized data is independent; Unity
+object references remain references. Missing types use constructor defaults.
+Existing components never change when a preset is edited. Runtime `Add<T>()`
+continues to use its constructor and does not depend on editor project settings.
+
+In **+ Add**, choose one of three modes:
+
+- **New component**: use project defaults, or constructor defaults.
+- **Copy from asset**: select a Components Asset and copy one of its local types.
+- **Shared reference**: select an asset and type; consumers read the same source
+  component instead of storing a local copy.
+
+For an existing component, right-click its card and choose **Use shared asset…**.
+Replacement applies to the selection and supports Undo. Shared cards show their
+source, an **Open** action, and read-only values that refresh after source edits.
+**Make local copy** detaches the reference while preserving its current values.
+Removing a reference removes only that consumer's entry, never the source data.
+
+A selection containing both local and shared versions of one type displays that
+row read-only. Select local objects separately to edit them, or make the shared
+entries local first. Batch copy, reference, detach and remove support Undo and
+prefab instance overrides. References satisfy requirements using the resolved
+component type; broken sources produce validation errors and missing requirements.
+Repairing a broken required reference with **Add** replaces it with a local default.
+
+Sources must be `ComponentsAsset` assets that directly own the selected type.
+Self-references and chains of references are rejected. Other ScriptableObject and
+MonoBehaviour containers can consume those sources. The runtime API `TryGet<T>()`,
+`Has<T>()`, `Items`/`IComponents.Components`, sorting and injection resolve shared
+values. `Components.AddReference(source, typeof(MyComponent))` also creates one
+at runtime. Each entry reserves its concrete type, even if its source breaks;
+`Count` includes broken entries and resolved enumeration returns null for them.
+Read-only is an editor rule, not C# immutability: runtime code receives the shared
+instance, so use shared components for configuration rather than per-object state.

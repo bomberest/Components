@@ -26,6 +26,8 @@
 .acmp-required-missing-row {
     flex-direction: row;
     align-items: center;
+    flex-wrap: wrap;
+    min-height: 30px;
     padding: 2px 6px;
     margin: 3px 0;
     border-radius: 3px;
@@ -96,9 +98,10 @@
 }
 
 .acmp-button {
-    min-height: 27px;
-    padding-left: 12px;
-    padding-right: 12px;
+    min-height: 23px;
+    padding-left: 8px;
+    padding-right: 8px;
+    font-size: 11px;
     margin: 2px 4px 2px 0;
 }
 
@@ -161,14 +164,18 @@
 
 .acmp-row {
     min-width: 0;
-    border-bottom-width: 1px;
-    border-bottom-color: var(--acmp-border);
+    border-width: 1px;
+    border-color: var(--acmp-border);
+    border-radius: 4px;
+    background-color: var(--acmp-panel);
+    margin: 4px 0;
+    padding: 2px 4px;
 }
 
 .acmp-row-header {
     flex-direction: row;
     align-items: center;
-    min-height: 32px;
+    min-height: 28px;
     padding: 2px 34px 2px 4px;
 }
 
@@ -192,8 +199,10 @@
     position: absolute;
     top: 3px;
     right: 2px;
-    width: 26px;
-    min-height: 26px;
+    width: 22px;
+    min-height: 22px;
+    background-color: transparent;
+    border-color: transparent;
     margin: 0;
     padding: 0;
     font-size: 16px;
@@ -225,7 +234,7 @@
 }
 
 .acmp-component-field > .unity-foldout > .unity-foldout__toggle {
-    min-height: 32px;
+    min-height: 28px;
     margin: 0;
     padding: 2px 34px 2px 4px;
     font-size: 12px;
@@ -241,8 +250,7 @@
 }
 
 .acmp-component-field > .unity-foldout > .unity-foldout__content {
-    padding-bottom: 6px;
-    padding-right: 4px;
+    padding: 4px 8px 8px 4px;
 }
 
 .acmp-fields .unity-list-view__item,
@@ -306,7 +314,7 @@
 .acmp-container > .unity-foldout__toggle {
     min-height: 28px;
     margin: 0;
-    padding-right: 96px;
+    padding-right: 4px;
     -unity-font-style: bold;
 }
 
@@ -324,14 +332,16 @@
 
 .acmp-section.acmp-inspector-body {
     margin: 0;
-    padding: 2px 4px;
+    padding: 4px 0;
+    border-width: 0;
+    background-color: transparent;
 }
 
 .acmp-header-actions {
-    position: absolute;
-    top: 1px;
-    right: 0;
     flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    padding: 4px 0;
 }
 
 .acmp-button.acmp-header-button {
@@ -417,14 +427,11 @@
 }
 
 .acmp-group {
-    margin: 2px 0;
+    margin: 6px 0 2px;
 }
 
 .acmp-ungrouped-separated {
     margin-top: 6px;
-    padding-top: 4px;
-    border-top-width: 1px;
-    border-top-color: var(--acmp-border);
 }
 
 .acmp-group > .unity-foldout__toggle {
@@ -451,7 +458,7 @@
 }
 
 .acmp-group > .unity-foldout__content {
-    margin-left: 8px;
+    margin-left: 0;
 }
 
 .acmp-requirements-window {
@@ -460,8 +467,9 @@
 
 .acmp-window-toolbar {
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
-    padding: 6px 10px;
+    padding: 4px 10px;
     border-bottom-width: 1px;
     border-bottom-color: var(--acmp-border);
     flex-shrink: 0;
@@ -555,6 +563,7 @@
 .acmp-requirements-summary {
     font-size: 11px;
     color: var(--acmp-muted);
+    margin-left: 8px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -570,10 +579,8 @@
 }
 
 .acmp-requirements-assets {
-    flex-basis: 32%;
     flex-shrink: 0;
     min-width: 190px;
-    max-width: 380px;
     border-right-width: 1px;
     border-right-color: var(--acmp-border);
 }
@@ -581,15 +588,15 @@
 .acmp-requirements-asset {
     flex-direction: row;
     align-items: center;
-    height: 38px;
+    height: 34px;
     padding: 4px 10px;
 }
 
 .acmp-requirements-details {
     flex-grow: 1;
     flex-basis: 0;
-    padding: 8px 10px;
-    min-width: 0;
+    padding: 12px;
+    min-width: 240px;
 }
 
 .acmp-detail-header {
@@ -603,7 +610,7 @@
 }
 
 .acmp-has-requirement > .acmp-container > .unity-foldout__toggle {
-    padding-right: 180px;
+    padding-right: 4px;
 }
 
 .acmp-root.acmp-profile-inspector {
@@ -638,4 +645,32 @@
     padding: 5px 0;
     border-bottom-width: 1px;
     border-bottom-color: var(--acmp-border);
+}
+
+.acmp-button.acmp-remove:hover {
+    color: rgb(239, 127, 127);
+    background-color: rgba(180, 60, 60, 0.15);
+}
+
+.acmp-fields .unity-base-field {
+    margin-top: 3px;
+    margin-bottom: 3px;
+}
+
+.acmp-fields .unity-base-field > .unity-base-field__label {
+    min-width: 90px;
+    max-width: 160px;
+}
+
+.acmp-requirements-assets .unity-collection-view__item--selected {
+    background-color: var(--acmp-hover);
+    border-left-width: 3px;
+    border-left-color: var(--acmp-accent);
+}
+
+
+
+.acmp-status-issue {
+    border-color: rgba(211, 128, 91, 0.5);
+    background-color: rgba(211, 128, 91, 0.08);
 }

@@ -23,19 +23,28 @@ namespace Anvelop.Components.Editor
         }
 
         public static void OpenFor(UnityEngine.Object owner, string containerPath)
+            => OpenFor(owner, containerPath, Select);
+
+        internal static void OpenValidation(UnityEngine.Object[] owners, string containerPath)
+        {
+            if (owners == null || owners.Length == 0) return;
+            OpenFor(owners[0], containerPath, profile => ComponentRequirementsWindow.OpenForSelection(profile, owners));
+        }
+
+        private static void OpenFor(UnityEngine.Object owner, string containerPath, Action<ComponentRequirementsProfile> open)
         {
             if (owner == null || GetOwnerScript(owner) == null) return;
             var profiles = FindProfiles(owner.GetType(), containerPath);
             if (profiles.Count == 1)
             {
-                Select(profiles[0]);
+                open(profiles[0]);
                 return;
             }
             if (profiles.Count > 1)
             {
                 var menu = new GenericMenu();
                 foreach (var profile in profiles)
-                    menu.AddItem(new GUIContent(AssetDatabase.GetAssetPath(profile)), false, () => Select(profile));
+                    menu.AddItem(new GUIContent(AssetDatabase.GetAssetPath(profile)), false, () => open(profile));
                 menu.ShowAsContext();
                 return;
             }
@@ -53,7 +62,7 @@ namespace Anvelop.Components.Editor
             }
             AssetDatabase.CreateAsset(created, path);
             AssetDatabase.SaveAssetIfDirty(created);
-            Select(created);
+            open(created);
         }
 
         private static void Select(ComponentRequirementsProfile profile)

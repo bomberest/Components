@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
+using System.Collections;
 using UnityEngine;
 
 namespace Anvelop.Components
@@ -9,7 +9,7 @@ namespace Anvelop.Components
     public sealed partial class Components : IComponents, ISerializationCallbackReceiver
     {
         [SerializeReference] private List<IComponent> _components = new List<IComponent>();
-        [NonSerialized] private ReadOnlyCollection<IComponent> _view;
+        [NonSerialized] private ResolvedView _view;
         [NonSerialized] private bool _needsSort;
 
         public int Count => _components.Count;
@@ -18,7 +18,7 @@ namespace Anvelop.Components
             get
             {
                 EnsureSorted();
-                return _view ?? (_view = _components.AsReadOnly());
+                return _view ?? (_view = new ResolvedView(this));
             }
         }
 
@@ -30,7 +30,7 @@ namespace Anvelop.Components
             EnsureSorted();
             foreach (var item in _components)
             {
-                if (item is T match)
+                if (Resolve(item) is T match)
                 {
                     component = match;
                     return true;
@@ -56,7 +56,7 @@ namespace Anvelop.Components
                 throw new ArgumentException("Components must be non-generic [Serializable] classes, not UnityEngine.Object types.", nameof(component));
 
             foreach (var item in _components)
-                if (item != null && item.GetType() == type)
+                if (ComponentType(item) == type)
                     throw new InvalidOperationException($"Component {type.FullName} already exists.");
 
             _components.Add(component);
@@ -69,7 +69,7 @@ namespace Anvelop.Components
             EnsureSorted();
             for (var i = 0; i < _components.Count; i++)
             {
-                if (!(_components[i] is T))
+                if (!(Resolve(_components[i]) is T) && !(ComponentType(_components[i]) is Type type && typeof(T).IsAssignableFrom(type)))
                     continue;
                 _components.RemoveAt(i);
                 return true;
@@ -89,13 +89,13 @@ namespace Anvelop.Components
             return type != null && type.IsClass && !type.IsAbstract && !type.IsGenericType
                 && !type.ContainsGenericParameters && typeof(IComponent).IsAssignableFrom(type)
                 && Attribute.IsDefined(type, typeof(SerializableAttribute), false)
-                && !typeof(UnityEngine.Object).IsAssignableFrom(type);
+                && !typeof(UnityEngine.Object).IsAssignableFrom(type) && type != typeof(SharedComponentReference);
         }
 
         /// <summary>Returns the trimmed group name, or an empty string for ungrouped components.</summary>
         public static string GetGroup(IComponent component)
         {
-            var group = (component as IComponentGroup)?.Group;
+            var group = (Resolve(component) as IComponentGroup)?.Group;
             return string.IsNullOrWhiteSpace(group) ? string.Empty : group.Trim();
         }
 
@@ -110,14 +110,49 @@ namespace Anvelop.Components
             if (leftGroup.Length != 0 && rightGroup.Length == 0) return -1;
             var result = StringComparer.OrdinalIgnoreCase.Compare(leftGroup, rightGroup);
             if (result != 0) return result;
-            result = (left is IComponentOrder a ? a.Order : 0)
-                .CompareTo(right is IComponentOrder b ? b.Order : 0);
+            result = (Resolve(left) is IComponentOrder a ? a.Order : 0)
+                .CompareTo(Resolve(right) is IComponentOrder b ? b.Order : 0);
             if (result != 0) return result;
-            var leftType = left.GetType();
-            var rightType = right.GetType();
+            var leftType = ComponentType(left) ?? left.GetType();
+            var rightType = ComponentType(right) ?? right.GetType();
             result = StringComparer.OrdinalIgnoreCase.Compare(leftType.Name, rightType.Name);
             return result != 0 ? result
                 : StringComparer.Ordinal.Compare(leftType.AssemblyQualifiedName, rightType.AssemblyQualifiedName);
+        }
+
+        public static IComponent Resolve(IComponent component) => component is SharedComponentReference reference ? reference.Value : component;
+        public static Type ComponentType(IComponent component) => component is SharedComponentReference reference ? reference.ComponentType : component?.GetType();
+
+        /// <summary>Finds only directly owned values; shared references cannot form chains or cycles.</summary>
+        public IComponent FindLocal(Type type)
+        {
+            if (type == null) return null;
+            foreach (var item in _components)
+                if (item != null && item.GetType() == type) return item;
+            return null;
+        }
+
+        public void AddReference(ComponentsAsset source, Type type)
+        {
+            var reference = new SharedComponentReference(source, type);
+            foreach (var item in _components)
+                if (ComponentType(item) == type) throw new InvalidOperationException($"Component {type.FullName} already exists.");
+            _components.Add(reference);
+            Sort();
+        }
+
+        // Resolve on access so replacing a source component never leaves a stale cached instance.
+        private sealed class ResolvedView : IReadOnlyList<IComponent>
+        {
+            private readonly Components owner;
+            internal ResolvedView(Components owner) { this.owner = owner; }
+            public int Count => owner._components.Count;
+            public IComponent this[int index] => Resolve(owner._components[index]);
+            public IEnumerator<IComponent> GetEnumerator()
+            {
+                foreach (var item in owner._components) yield return Resolve(item);
+            }
+            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
         }
 
         private void EnsureSorted()

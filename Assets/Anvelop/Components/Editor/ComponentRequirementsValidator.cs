@@ -103,8 +103,11 @@ namespace Anvelop.Components.Editor
                 var present = new HashSet<Type>();
                 for (var i = 0; i < list.arraySize; i++)
                 {
-                    var value = list.GetArrayElementAtIndex(i).managedReferenceValue;
-                    if (value == null)
+                    var raw = list.GetArrayElementAtIndex(i).managedReferenceValue as IComponent;
+                    var value = Components.Resolve(raw);
+                    if (raw is SharedComponentReference reference && value == null)
+                        result.Errors.Add($"Broken shared component: {reference.ComponentType?.Name ?? "unknown type"}. The source must directly own the component.");
+                    else if (value == null)
                         result.Errors.Add($"Component entry {i + 1} is null or has a missing script.");
                     else if (!present.Add(value.GetType()))
                         result.Errors.Add($"Duplicate component: {value.GetType().FullName}");

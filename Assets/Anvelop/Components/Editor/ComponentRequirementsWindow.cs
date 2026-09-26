@@ -11,14 +11,19 @@ namespace Anvelop.Components.Editor
     public sealed class ComponentRequirementsWindow : EditorWindow
     {
         [SerializeField] private ComponentRequirementsProfile _profile;
-        [SerializeField] private UnityEngine.Object _selectedAsset;
-        [SerializeField] private bool _showConfiguration = true;
+        [SerializeField] private List<UnityEngine.Object> _selectedAssets = new List<UnityEngine.Object>();
+        [SerializeField] private bool _selectionExplicitlyCleared;
+        private UnityEngine.Object _selectedAsset => _selectedAssets.FirstOrDefault();
+        [SerializeField] private bool _showConfiguration = false;
         private List<ComponentRequirementsValidator.Result> _results = new List<ComponentRequirementsValidator.Result>();
         private readonly List<ComponentRequirementsValidator.Result> _visible = new List<ComponentRequirementsValidator.Result>();
         private ListView _list;
         private ScrollView _details;
         private VisualElement _configuration;
         private Label _summary;
+        private Label _selectionSummary;
+        private bool _updatingSelection;
+        private bool _hasRefreshed;
         private HelpBox _profileErrors;
         private ToolbarSearchField _search;
         private Toggle _onlyProblems;
@@ -31,11 +36,27 @@ namespace Anvelop.Components.Editor
 
         public static void Open(ComponentRequirementsProfile profile)
         {
-            var window = GetWindow<ComponentRequirementsWindow>("Asset Requirements");
+            var window = GetWindow<ComponentRequirementsWindow>("Component Validation");
             window.minSize = new Vector2(680, 480);
-            if (profile != null) window._profile = profile;
+            if (profile != null && window._profile != profile)
+            {
+                window._profile = profile;
+                window._selectedAssets.Clear();
+                window._selectionExplicitlyCleared = false;
+            }
             window.CreateGUI();
             window.Show();
+        }
+
+        internal static void OpenForSelection(ComponentRequirementsProfile profile, UnityEngine.Object[] owners)
+        {
+            Open(profile);
+            var window = GetWindow<ComponentRequirementsWindow>();
+            window._search.SetValueWithoutNotify("");
+            window._onlyProblems.SetValueWithoutNotify(false);
+            window._selectedAssets = owners.Where(owner => owner != null).Distinct().ToList();
+            window._selectionExplicitlyCleared = false;
+            window.Refresh();
         }
 
         private void OnEnable()
@@ -83,6 +104,7 @@ namespace Anvelop.Components.Editor
         {
             ReleaseDetails();
             _refreshQueued = false;
+            _hasRefreshed = false;
             var root = rootVisualElement;
             root.Clear();
             ComponentsEditorUI.ApplyTheme(root);
@@ -103,7 +125,9 @@ namespace Anvelop.Components.Editor
             profileField.RegisterValueChangedCallback(evt =>
             {
                 _profile = evt.newValue as ComponentRequirementsProfile;
-                _selectedAsset = null;
+                _selectedAssets.Clear();
+                _selectionExplicitlyCleared = false;
+                _hasRefreshed = false;
                 ShowConfiguration();
                 Refresh();
             });
@@ -118,16 +142,38 @@ namespace Anvelop.Components.Editor
             _summary = ComponentsEditorUI.Text("", "acmp-requirements-summary");
             filters.Add(_summary);
             root.Add(filters);
+            var selectionToolbar = new VisualElement();
+            selectionToolbar.AddToClassList("acmp-window-toolbar");
+            selectionToolbar.Add(ComponentsEditorUI.Text("Selection", "acmp-muted"));
+            void AddSelectionButton(string title, string name, Action action)
+            {
+                var button = ComponentsEditorUI.Button(title, action);
+                button.name = name;
+                button.tooltip = "Applies to visible objects, including the current search and Only problems filter";
+                selectionToolbar.Add(button);
+            }
+            AddSelectionButton("All", "selectAll", () => SetSelection(Enumerable.Range(0, _visible.Count)));
+            AddSelectionButton("None", "selectNone", () => SetSelection(Array.Empty<int>()));
+            AddSelectionButton("Invert", "selectInvert", () => SetSelection(Enumerable.Range(0, _visible.Count)
+                .Where(index => !_selectedAssets.Contains(_visible[index].Asset))));
+            _selectionSummary = ComponentsEditorUI.Text("", "acmp-requirements-summary");
+            selectionToolbar.Add(_selectionSummary);
+            root.Add(selectionToolbar);
             _profileErrors = new HelpBox("", HelpBoxMessageType.Warning);
             _profileErrors.AddToClassList("acmp-hidden");
             root.Add(_profileErrors);
-            var body = new VisualElement();
+            var body = new TwoPaneSplitView(0, 240, TwoPaneSplitViewOrientation.Horizontal);
             body.AddToClassList("acmp-requirements-body");
-            _list = new ListView(_visible, 38, MakeAssetRow, BindAssetRow) { selectionType = SelectionType.Single };
+            _list = new ListView(_visible, 34, MakeAssetRow, BindAssetRow) { selectionType = SelectionType.Multiple };
             _list.AddToClassList("acmp-requirements-assets");
             _list.selectionChanged += selection =>
             {
-                _selectedAsset = selection.OfType<ComponentRequirementsValidator.Result>().FirstOrDefault()?.Asset;
+                if (_updatingSelection) return;
+                var selected = new HashSet<UnityEngine.Object>(selection.OfType<ComponentRequirementsValidator.Result>().Select(result => result.Asset));
+                _selectedAssets = _visible.Where(result => result.Asset != null && selected.Contains(result.Asset))
+                    .Select(result => result.Asset).Distinct().ToList();
+                _selectionExplicitlyCleared = _selectedAssets.Count == 0;
+                UpdateSelectionSummary();
                 ShowDetails();
             };
             body.Add(_list);
@@ -138,8 +184,8 @@ namespace Anvelop.Components.Editor
             _details.AddToClassList("acmp-requirements-details");
             body.Add(_details);
             root.Add(body);
-            _search.RegisterValueChangedCallback(_ => ApplyFilter());
-            _onlyProblems.RegisterValueChangedCallback(_ => ApplyFilter());
+            _search.RegisterValueChangedCallback(_ => ApplyFilter(true));
+            _onlyProblems.RegisterValueChangedCallback(_ => ApplyFilter(true));
             ShowConfiguration();
             Refresh();
         }
@@ -164,7 +210,7 @@ namespace Anvelop.Components.Editor
                 _configuration.Add(new HelpBox("Select a profile or create a new one.", HelpBoxMessageType.Info));
                 return;
             }
-            var foldout = new Foldout { text = "Requirements", value = _showConfiguration };
+            var foldout = new Foldout { text = "Requirements · profile settings", value = _showConfiguration };
             foldout.AddToClassList("acmp-configuration-foldout");
             foldout.RegisterValueChangedCallback(evt =>
             {
@@ -186,23 +232,30 @@ namespace Anvelop.Components.Editor
         {
             if (_list == null) return;
             _results = ComponentRequirementsValidator.Scan(_profile);
-            ApplyFilter();
+            ApplyFilter(!_hasRefreshed);
+            _hasRefreshed = true;
         }
 
-        private void ApplyFilter()
+        private void ApplyFilter(bool selectFirstIfEmpty = false)
         {
-            var selected = _selectedAsset;
+            var selected = new HashSet<UnityEngine.Object>(_selectedAssets);
             var query = (_search.value ?? "").Trim();
             _visible.Clear();
             _visible.AddRange(_results.Where(result => result.Asset != null
                 && (!_onlyProblems.value || !result.IsValid)
                 && (query.Length == 0 || (result.Asset.name + " " + ComponentRequirementsValidator.GetLocation(result.Asset))
                     .IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)));
-            _list.RefreshItems();
-            var index = _visible.FindIndex(result => result.Asset == selected);
-            if (index < 0 && _visible.Count > 0) index = 0;
-            _list.SetSelectionWithoutNotify(index < 0 ? Array.Empty<int>() : new[] { index });
-            _selectedAsset = index < 0 ? null : _visible[index].Asset;
+            var indices = Enumerable.Range(0, _visible.Count).Where(index => selected.Contains(_visible[index].Asset)).ToArray();
+            if (indices.Length == 0 && selectFirstIfEmpty && !_selectionExplicitlyCleared && _visible.Count > 0) indices = new[] { 0 };
+            _updatingSelection = true;
+            try
+            {
+                _list.RefreshItems();
+                _list.SetSelectionWithoutNotify(indices);
+                _selectedAssets = indices.Select(index => _visible[index].Asset).ToList();
+            }
+            finally { _updatingSelection = false; }
+            UpdateSelectionSummary();
             var errors = ComponentRequirementsValidator.ValidateProfile(_profile);
             _profileErrors.text = string.Join("\n", errors);
             _profileErrors.EnableInClassList("acmp-hidden", errors.Count == 0 || _profile == null);
@@ -211,6 +264,18 @@ namespace Anvelop.Components.Editor
             _summary.tooltip = "Shown / total objects. Scans assets, prefabs, open scenes and Prefab Mode; closed scenes are excluded.";
             ShowDetails();
         }
+
+        private void SetSelection(IEnumerable<int> indices)
+        {
+            var selected = indices.ToArray();
+            _list.SetSelectionWithoutNotify(selected);
+            _selectedAssets = selected.Select(index => _visible[index].Asset).ToList();
+            _selectionExplicitlyCleared = _selectedAssets.Count == 0;
+            UpdateSelectionSummary();
+            ShowDetails();
+        }
+
+        private void UpdateSelectionSummary() => _selectionSummary.text = $"{_selectedAssets.Count} selected";
 
         private static VisualElement MakeAssetRow()
         {
@@ -231,8 +296,8 @@ namespace Anvelop.Components.Editor
             row.Q<Label>("assetName").text = result.Asset.name;
             row.tooltip = ComponentRequirementsValidator.GetLocation(result.Asset);
             var status = row.Q<Label>("assetStatus");
-            status.text = result.Missing.Count > 0 ? $"{result.Missing.Count} missing" : "Issue";
-            status.EnableInClassList("acmp-hidden", result.IsValid);
+            status.text = result.Errors.Count > 0 ? "Error" : result.Missing.Count > 0 ? $"{result.Missing.Count} missing" : "Ready";
+            status.EnableInClassList("acmp-status-issue", !result.IsValid);
         }
 
         private void ReleaseDetails()
@@ -246,131 +311,43 @@ namespace Anvelop.Components.Editor
 
         private void ShowDetails()
         {
-            if (_selectedAsset == null || _profile == null)
+            if (_selectedAssets.Count == 0 || _profile == null)
             {
                 ReleaseDetails();
-                _details.Add(ComponentsEditorUI.Text("Select an object to view its components.", "acmp-muted"));
+                _details.Add(ComponentsEditorUI.Text("Select objects to inspect and edit their components.", "acmp-empty-title"));
                 return;
             }
-            var result = ComponentRequirementsValidator.Validate(_profile, _selectedAsset);
-            var signature = $"{_selectedAsset.GetInstanceID()}:{_selectedAsset.name}:{ComponentRequirementsValidator.GetLocation(_selectedAsset)}:"
-                + _profile.ContainerPath + string.Join("|", _profile.GetRequirements(out _)
-                    .Select(requirement => requirement.TypeName + ":" + requirement.Source.GetInstanceID() + ":" + requirement.Source.name))
-                + string.Join("|", result.Errors);
-            using (var serialized = new SerializedObject(_selectedAsset))
-            {
-                var property = ComponentRequirementsValidator.FindContainer(serialized, _profile.ContainerPath);
-                if (property != null)
-                {
-                    var entries = ComponentEditorOperations.List(property);
-                    for (var i = 0; i < entries.arraySize; i++)
-                    {
-                        var entry = entries.GetArrayElementAtIndex(i);
-                        signature += $"|{entry.managedReferenceId}:{entry.managedReferenceFullTypename}";
-                    }
-                }
-            }
-            // Keep bound controls alive during ordinary field edits, preserving focus and foldouts.
+            ShowSelectedDetails();
+        }
+
+        private void ShowSelectedDetails()
+        {
+            // Component value changes must not rebuild the editor and steal keyboard focus.
+            var errors = ComponentRequirementsValidator.ValidateProfile(_profile);
+            var signature = "multi:" + string.Join(",", _selectedAssets.Select(asset => asset.GetInstanceID()))
+                + ":" + _profile.GetInstanceID() + ":" + _profile.ContainerPath + ":" + string.Join("|", errors);
             if (_detailsSignature == signature) return;
             ReleaseDetails();
             _detailsSignature = signature;
-            var detailHeader = new VisualElement();
-            detailHeader.AddToClassList("acmp-detail-header");
-            var objectName = ComponentsEditorUI.Text(_selectedAsset.name, "acmp-row-title");
-            objectName.tooltip = ComponentRequirementsValidator.GetLocation(_selectedAsset);
-            detailHeader.Add(objectName);
-            detailHeader.Add(ComponentsEditorUI.Button("Select", () =>
-            {
-                var selected = _selectedAsset is MonoBehaviour behaviour ? behaviour.gameObject : _selectedAsset;
-                Selection.activeObject = selected;
-                EditorGUIUtility.PingObject(selected);
-            }));
-            _details.Add(detailHeader);
-            foreach (var error in result.Errors)
-                _details.Add(new HelpBox(error, HelpBoxMessageType.Error));
-            if (ComponentRequirementsValidator.ValidateProfile(_profile).Count > 0) return;
-            _selectedSerialized = new SerializedObject(_selectedAsset);
+            var header = new VisualElement();
+            header.AddToClassList("acmp-detail-header");
+            header.Add(ComponentsEditorUI.Text(_selectedAssets.Count == 1 ? _selectedAsset.name : $"{_selectedAssets.Count} selected objects", "acmp-row-title"));
+            header.Add(ComponentsEditorUI.Button("Select", () =>
+                Selection.objects = _selectedAssets.Select(asset => asset is MonoBehaviour behaviour ? behaviour.gameObject : asset)
+                    .Distinct().ToArray()));
+            _details.Add(header);
+            foreach (var error in errors) _details.Add(new HelpBox(error, HelpBoxMessageType.Error));
+            if (errors.Count > 0) return;
+            _selectedSerialized = new SerializedObject(_selectedAssets.ToArray());
             var container = ComponentRequirementsValidator.FindContainer(_selectedSerialized, _profile.ContainerPath);
-            if (container == null) return;
-            var list = ComponentEditorOperations.List(container);
-            var fields = new VisualElement();
-            var destinations = new Dictionary<Type, PropertyField>();
-            for (var i = 0; i < list.arraySize; i++)
+            if (container == null)
             {
-                var element = list.GetArrayElementAtIndex(i);
-                var type = element.managedReferenceValue?.GetType();
-                if (type == null) continue;
-                var field = new PropertyField(element, ObjectNames.NicifyVariableName(type.Name));
-                field.tooltip = type.FullName;
-                field.AddToClassList("acmp-component-field");
-                fields.Add(field);
-                if (!destinations.ContainsKey(type)) destinations.Add(type, field);
+                _details.Add(new HelpBox("The selected objects do not share this Components field.", HelpBoxMessageType.Error));
+                return;
             }
-            foreach (var requirement in _profile.GetRequirements(out _))
-            {
-                var type = ComponentRequirementsProfile.ResolveType(requirement.TypeName);
-                var missing = result.Missing.Contains(type);
-                var row = new VisualElement();
-                row.AddToClassList("acmp-toolbar");
-                row.Add(ComponentsEditorUI.Text(ObjectNames.NicifyVariableName(type.Name), "acmp-row-title"));
-                if (missing) row.Add(ComponentsEditorUI.Text("Missing", "acmp-badge"));
-                row.tooltip = type.FullName;
-                if (requirement.Source != _profile)
-                {
-                    var inherited = ComponentsEditorUI.Button("From " + requirement.Source.name, () =>
-                    {
-                        Selection.activeObject = requirement.Source;
-                        EditorGUIUtility.PingObject(requirement.Source);
-                    });
-                    inherited.tooltip = "Open the profile defining this inherited requirement";
-                    row.Add(inherited);
-                }
-                var source = ComponentSourceNavigation.Find(type);
-                var openScript = ComponentsEditorUI.Button("Open script", () => AssetDatabase.OpenAsset(source.script, source.line));
-                openScript.SetEnabled(source.script != null);
-                openScript.tooltip = source.script != null ? "Open the component declaration" : "No unambiguous source file found (the type may come from a DLL).";
-                row.Add(openScript);
-                if (missing)
-                {
-                    var add = ComponentsEditorUI.Button("Add", () => AddComponent(type));
-                    add.SetEnabled(ComponentEditorOperations.Types.Contains(type) && ComponentRequirementsValidator.CanEdit(_selectedAsset));
-                    add.tooltip = "Add a default instance. Configure its values afterwards. Supports Undo.";
-                    row.Add(add);
-                }
-                else
-                    row.Add(ComponentsEditorUI.Button("Go to component", () =>
-                    {
-                        var destination = destinations[type];
-                        destination.Query<Foldout>().ForEach(foldout => foldout.value = true);
-                        _details.schedule.Execute(() => _details.ScrollTo(destination));
-                    }));
-                _details.Add(row);
-            }
-            fields.AddToClassList("acmp-fields");
-            fields.SetEnabled(ComponentRequirementsValidator.CanEdit(_selectedAsset));
-            _details.Add(fields);
-            fields.Bind(_selectedSerialized);
+            container.isExpanded = true;
+            _details.Add(ComponentsMultiEditor.CreateGUI(container, _profile));
         }
 
-        private void AddComponent(Type type)
-        {
-            if (_selectedAsset == null || _profile == null || !ComponentRequirementsValidator.CanEdit(_selectedAsset)) return;
-            try
-            {
-                using (var serialized = new SerializedObject(_selectedAsset))
-                {
-                    var container = ComponentRequirementsValidator.FindContainer(serialized, _profile.ContainerPath);
-                    if (container == null) return;
-                    Undo.SetCurrentGroupName($"Add required {type.Name}");
-                    ComponentEditorOperations.Add(container, type);
-                }
-                Refresh();
-            }
-            catch (Exception exception)
-            {
-                Debug.LogException(exception);
-                _details.Add(new HelpBox($"Could not add {type.Name}: {exception.GetBaseException().Message}", HelpBoxMessageType.Error));
-            }
-        }
     }
 }

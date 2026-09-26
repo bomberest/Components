@@ -15,7 +15,8 @@ namespace Anvelop.Components
 
             EnsureSorted();
             // Injection methods can change the collection. Finish the original snapshot exactly once.
-            var snapshot = _components.ToArray();
+            var snapshot = new IComponent[Count];
+            for (var i = 0; i < snapshot.Length; i++) snapshot[i] = Items[i];
             foreach (var component in snapshot)
                 if (component is IInjectableComponent)
                     inject(component);

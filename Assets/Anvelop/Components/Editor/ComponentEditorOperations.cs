@@ -36,7 +36,7 @@ namespace Anvelop.Components.Editor
         internal static bool Contains(SerializedProperty list, Type type)
         {
             for (var i = 0; i < list.arraySize; i++)
-                if (list.GetArrayElementAtIndex(i).managedReferenceValue?.GetType() == type)
+                if (Container.ComponentType(list.GetArrayElementAtIndex(i).managedReferenceValue as IComponent) == type)
                     return true;
             return false;
         }
@@ -51,12 +51,17 @@ namespace Anvelop.Components.Editor
                 return;
             }
             var list = List(container);
-            if (Contains(list, type)) return;
-            var instance = (IComponent)Activator.CreateInstance(type);
-            var index = list.arraySize;
-            list.arraySize++;
-            list.GetArrayElementAtIndex(index).managedReferenceValue = instance;
-            list.GetArrayElementAtIndex(index).isExpanded = true;
+            var element = Find(container, type);
+            if (element != null && !(element.managedReferenceValue is SharedComponentReference broken && broken.Value == null)) return;
+            var instance = ComponentDefaults.instance.Create(type, container.serializedObject.targetObject);
+            if (element == null)
+            {
+                var index = list.arraySize;
+                list.arraySize++;
+                element = list.GetArrayElementAtIndex(index);
+            }
+            element.managedReferenceValue = instance;
+            element.isExpanded = true;
             // Apply first: managedReferenceValue reads the live object, not pending child edits.
             container.serializedObject.ApplyModifiedProperties();
             Sort(List(container));
@@ -66,12 +71,47 @@ namespace Anvelop.Components.Editor
         internal static void Add(UnityEngine.Object[] owners, string path, Type type) =>
             Edit(owners, path, $"Add {type.Name}", container => Add(container, type));
 
+        internal static void FromAsset(UnityEngine.Object[] owners, string path, Type type, ComponentsAsset source, bool shared, bool replace = false)
+        {
+            if (source == null || source.Container.FindLocal(type) == null)
+                throw new InvalidOperationException("Choose an asset that directly owns this component. Reference chains are not supported.");
+            if (shared && owners.Contains(source)) throw new InvalidOperationException("An asset cannot reference itself.");
+            var json = ComponentEditBuffer.Serialize(source.Container.FindLocal(type));
+            Edit(owners, path, shared ? $"Reference {type.Name}" : $"Copy {type.Name}", container =>
+            {
+                var element = Find(container, type);
+                if (element != null && !replace) return;
+                if (element == null)
+                {
+                    var list = List(container);
+                    list.arraySize++;
+                    element = list.GetArrayElementAtIndex(list.arraySize - 1);
+                }
+                element.managedReferenceValue = shared ? (IComponent)new SharedComponentReference(source, type) : ComponentEditBuffer.Clone(json);
+                element.isExpanded = true;
+                container.serializedObject.ApplyModifiedProperties();
+                Sort(List(container));
+                container.serializedObject.ApplyModifiedProperties();
+            });
+        }
+
+        internal static void MakeLocal(UnityEngine.Object[] owners, string path, Type type)
+        {
+            Edit(owners, path, $"Make {type.Name} local", container =>
+            {
+                var element = Find(container, type);
+                if (!(element?.managedReferenceValue is SharedComponentReference reference) || reference.Value == null) return;
+                element.managedReferenceValue = ComponentEditBuffer.Clone(ComponentEditBuffer.Serialize(reference.Value));
+                container.serializedObject.ApplyModifiedProperties();
+            });
+        }
+
         internal static void Remove(UnityEngine.Object[] owners, string path, Type type) =>
             Edit(owners, path, $"Remove {type.Name}", container =>
             {
                 var list = List(container);
                 for (var i = list.arraySize - 1; i >= 0; i--)
-                    if (list.GetArrayElementAtIndex(i).managedReferenceValue?.GetType() == type)
+                    if (Container.ComponentType(list.GetArrayElementAtIndex(i).managedReferenceValue as IComponent) == type)
                         list.DeleteArrayElementAtIndex(i);
                 container.serializedObject.ApplyModifiedProperties();
             });
@@ -102,7 +142,7 @@ namespace Anvelop.Components.Editor
             for (var i = 0; i < list.arraySize; i++)
             {
                 var element = list.GetArrayElementAtIndex(i);
-                if (element.managedReferenceValue?.GetType() == type) return element;
+                if (Container.ComponentType(element.managedReferenceValue as IComponent) == type) return element;
             }
             return null;
         }

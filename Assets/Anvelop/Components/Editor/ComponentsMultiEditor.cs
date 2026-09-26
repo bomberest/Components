@@ -30,7 +30,7 @@ namespace Anvelop.Components.Editor
             internal readonly string Signature;
             internal bool Editable => Owners.All(ComponentRequirementsValidator.CanEdit);
 
-            internal Selection(SerializedProperty property)
+            internal Selection(SerializedProperty property, ComponentRequirementsProfile profile = null)
             {
                 Owners = property.serializedObject.targetObjects.Where(owner => owner != null).ToArray();
                 var rows = new Dictionary<Type, Row>();
@@ -53,14 +53,16 @@ namespace Anvelop.Components.Editor
                                 errors.Add($"{owner.name}: a component script is missing. Select this object to restore or remove the entry.");
                                 continue;
                             }
-                            var type = component.GetType();
+                            var type = Container.ComponentType(component) ?? component.GetType();
+                            if (component is SharedComponentReference shared)
+                                signature.Append("shared:").Append(shared.Source != null ? shared.Source.GetInstanceID() : 0).Append(shared.Value == null);
                             signature.Append('|').Append(type.AssemblyQualifiedName).Append(':').Append(Container.GetGroup(component));
                             if (!rows.TryGetValue(type, out var row))
                                 rows[type] = row = new Row { Type = type, Sample = component };
                             if (!row.Owners.Contains(owner)) row.Owners.Add(owner);
                         }
                     }
-                    var status = ComponentsDrawer.GetRequirementsStatus(owner, property.propertyPath);
+                    var status = RequirementsStatus(owner, property.propertyPath, profile);
                     if (status.hasErrors) errors.Add($"{owner.name}: {status.message}");
                     foreach (var type in status.missing)
                     {
@@ -76,7 +78,14 @@ namespace Anvelop.Components.Editor
             }
         }
 
-        internal static VisualElement CreateGUI(SerializedProperty property)
+        private static (string message, List<Type> missing, bool hasErrors) RequirementsStatus(Object owner, string path, ComponentRequirementsProfile profile)
+        {
+            if (profile == null) return ComponentsDrawer.GetRequirementsStatus(owner, path);
+            var result = ComponentRequirementsValidator.Validate(profile, owner);
+            return (string.Join("\n", result.Errors), result.Missing, result.Errors.Count > 0);
+        }
+
+        internal static VisualElement CreateGUI(SerializedProperty property, ComponentRequirementsProfile profile = null)
         {
             var serialized = property.serializedObject;
             var path = property.propertyPath;
@@ -121,28 +130,35 @@ namespace Anvelop.Components.Editor
             });
             filterButton.AddToClassList("acmp-header-button");
             actions.Add(filterButton);
-            if (ComponentRequirementsValidator.IsSupportedOwner(serialized.targetObject.GetType()))
+            if (profile == null && ComponentRequirementsValidator.IsSupportedOwner(serialized.targetObject.GetType()))
             {
                 root.AddToClassList("acmp-has-requirement");
                 var requirement = ComponentsEditorUI.Button("Requirement", () =>
                     ComponentRequirementsNavigation.OpenFor(serialized.targetObject, path));
                 requirement.AddToClassList("acmp-header-button");
                 actions.Add(requirement);
+                var validation = ComponentsEditorUI.Button("Validation", () =>
+                    ComponentRequirementsNavigation.OpenValidation(serialized.targetObjects, path));
+                validation.name = "openValidation";
+                validation.tooltip = "Validate this type and edit matching objects";
+                validation.AddToClassList("acmp-header-button");
+                actions.Add(validation);
             }
-            var add = ComponentsEditorUI.Button("+", () =>
+            var add = ComponentsEditorUI.Button("+ Add", () =>
             {
                 foldout.value = true;
                 ComponentPickerWindow.Show(serialized, path);
             }, true);
             add.AddToClassList("acmp-header-button");
             actions.Add(add);
-            root.Add(actions);
+            foldout.Insert(0, actions);
             var rows = new VisualElement();
             rows.AddToClassList("acmp-list");
             section.Add(rows);
             var sessions = new List<ComponentMultiEditSession>();
             var expanded = new Dictionary<Type, bool>();
             var entries = new List<(VisualElement row, string text, bool missing)>();
+            var groups = new List<VisualElement>();
             string signature = null;
             var pending = false;
 
@@ -153,6 +169,9 @@ namespace Anvelop.Components.Editor
                     entry.row.EnableInClassList("acmp-hidden",
                         entry.text.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0
                         || (filter.value != "All" && (filter.value == "Missing") != entry.missing));
+                foreach (var group in groups)
+                    group.EnableInClassList("acmp-hidden", !group.Query<VisualElement>(className: "acmp-row").ToList()
+                        .Any(row => !row.ClassListContains("acmp-hidden")));
             }
 
             void Clear()
@@ -162,6 +181,7 @@ namespace Anvelop.Components.Editor
                 foreach (var session in sessions) session.Dispose();
                 sessions.Clear();
                 entries.Clear();
+                groups.Clear();
                 signature = null;
             }
 
@@ -179,8 +199,8 @@ namespace Anvelop.Components.Editor
                 serialized.UpdateIfRequiredOrScript();
                 var current = serialized.FindProperty(path);
                 if (current == null) return;
-                var selection = new Selection(current);
-                foldout.text = $"{title} ({selection.Owners.Length} objects)"
+                var selection = new Selection(current, profile);
+                foldout.text = $"{title} ({selection.Rows.Count})"
                     + (selection.Missing.Count > 0 ? $" — Missing {selection.Missing.Count}" : "");
                 warning.text = selection.Errors;
                 warning.EnableInClassList("acmp-hidden", string.IsNullOrEmpty(selection.Errors));
@@ -198,12 +218,13 @@ namespace Anvelop.Components.Editor
                     var row = new VisualElement { userData = type };
                     row.AddToClassList("acmp-required-missing-row");
                     row.Add(ComponentsEditorUI.Text(ObjectNames.NicifyVariableName(type.Name), "acmp-row-title"));
-                    row.Add(ComponentsEditorUI.Text($"Missing on {missing.Value.Count}/{selection.Owners.Length}", "acmp-badge"));
+                    row.Add(ComponentsEditorUI.Text(selection.Owners.Length == 1 ? "Missing"
+                        : $"Missing on {missing.Value.Count}/{selection.Owners.Length}", "acmp-badge"));
                     var repair = ComponentsEditorUI.Button("Add", () =>
                     {
                         // Revalidate after profile/selection changes before applying a delayed click.
                         var targets = missing.Value.Where(owner => owner != null
-                            && ComponentsDrawer.GetRequirementsStatus(owner, path).missing.Contains(type)).ToArray();
+                            && RequirementsStatus(owner, path, profile).missing.Contains(type)).ToArray();
                         ComponentEditorOperations.Add(targets, path, type);
                         QueueRefresh();
                     });
@@ -212,22 +233,55 @@ namespace Anvelop.Components.Editor
                     rows.Add(row);
                     entries.Add((row, type.FullName, true));
                 }
+                string previousGroup = null;
+                VisualElement category = null;
                 foreach (var item in selection.Rows)
                 {
+                    var groupName = Container.GetGroup(item.Sample);
+                    if (category == null || !StringComparer.OrdinalIgnoreCase.Equals(previousGroup, groupName))
+                    {
+                        if (groupName.Length == 0)
+                        {
+                            category = new VisualElement();
+                            category.AddToClassList("acmp-ungrouped");
+                        }
+                        else
+                        {
+                            var key = $"Anvelop.Components.Groups.{serialized.targetObject.GetInstanceID()}.{path}.GROUP:{groupName.ToUpperInvariant()}";
+                            var groupFoldout = new Foldout { text = groupName, value = SessionState.GetBool(key, true) };
+                            groupFoldout.AddToClassList("acmp-group");
+                            groupFoldout.RegisterValueChangedCallback(evt =>
+                            {
+                                if (evt.target == groupFoldout) SessionState.SetBool(key, evt.newValue);
+                            });
+                            category = groupFoldout;
+                        }
+                        groups.Add(category);
+                        rows.Add(category);
+                        previousGroup = groupName;
+                    }
                     var row = new VisualElement { userData = item.Type };
                     row.AddToClassList("acmp-row");
+                    ComponentsEditorUI.AddComponentMenu(row, item.Type, profile);
+                    ComponentsEditorUI.AddSharingMenu(row, serialized, path, item.Type);
                     var fields = new VisualElement();
                     fields.AddToClassList("acmp-fields");
                     var present = item.Owners.ToArray();
                     var session = new ComponentMultiEditSession(present, path, item.Type);
                     if (expanded.TryGetValue(item.Type, out var isExpanded)) session.Property.isExpanded = isExpanded;
+                    if (session.IsReadOnly) session.Property.isExpanded = true;
                     sessions.Add(session);
                     var label = item.Title + (present.Length < selection.Owners.Length ? $" ({present.Length}/{selection.Owners.Length} objects)" : "");
                     var field = new PropertyField(session.Property, label) { tooltip = item.Type.FullName };
                     field.AddToClassList("acmp-component-field");
-                    field.SetEnabled(selection.Editable);
+                    field.SetEnabled(selection.Editable && !session.IsReadOnly);
                     fields.Add(field);
                     field.Bind(session.Serialized);
+                    if (session.IsReadOnly) field.schedule.Execute(() =>
+                    {
+                        var previewFoldout = field.Q<Foldout>();
+                        if (previewFoldout != null) previewFoldout.value = true;
+                    });
                     field.RegisterCallback<SerializedPropertyChangeEvent>(evt =>
                     {
                         if (field.panel == null) return;
@@ -235,6 +289,37 @@ namespace Anvelop.Components.Editor
                         QueueRefresh();
                     });
                     field.RegisterCallback<ChangeEvent<bool>>(_ => expanded[item.Type] = session.Property.isExpanded);
+                    if (session.IsReadOnly)
+                    {
+                        var sources = new List<ComponentsAsset>();
+                        foreach (var owner in present)
+                            using (var sourceObject = new SerializedObject(owner))
+                            {
+                                var sourceContainer = ComponentRequirementsValidator.FindContainer(sourceObject, path);
+                                var sourceElement = ComponentEditorOperations.Find(sourceContainer, item.Type);
+                                if (sourceElement?.managedReferenceValue is SharedComponentReference reference) sources.Add(reference.Source);
+                            }
+                        foreach (var sourceGroup in sources.GroupBy(source => source))
+                        {
+                            var sourceAsset = sourceGroup.Key;
+                            var sourceField = new ObjectField(sources.Count == 1 ? "Shared source" : $"Source ({sourceGroup.Count()} objects)")
+                            { objectType = typeof(ComponentsAsset), value = sourceAsset, allowSceneObjects = false };
+                            sourceField.style.marginRight = 26;
+                            sourceField.SetEnabled(false);
+                            row.Add(sourceField);
+                        }
+                        var sharedActions = new VisualElement();
+                        sharedActions.AddToClassList("acmp-actions");
+                        sharedActions.Add(ComponentsEditorUI.Text(sources.Count < present.Length ? "Includes shared values · Read only" : "Shared · Read only", "acmp-badge"));
+                        var uniqueSources = sources.Where(source => source != null).Distinct().ToArray();
+                        foreach (var sourceAsset in uniqueSources)
+                            sharedActions.Add(ComponentsEditorUI.Button(uniqueSources.Length == 1 ? "Open" : "Open " + sourceAsset.name,
+                                () => UnityEditor.Selection.activeObject = sourceAsset));
+                        sharedActions.Add(ComponentsEditorUI.Button("Change source", () => ComponentPickerWindow.ShowReference(serialized, path, item.Type)));
+                        sharedActions.Add(ComponentsEditorUI.Button("Make local copy", () =>
+                        { ComponentEditorOperations.MakeLocal(present, path, item.Type); QueueRefresh(); }));
+                        row.Add(sharedActions);
+                    }
                     row.Add(fields);
                     if (present.Length < selection.Owners.Length)
                     {
@@ -256,7 +341,7 @@ namespace Anvelop.Components.Editor
                     remove.AddToClassList("acmp-remove");
                     remove.SetEnabled(selection.Editable);
                     row.Add(remove);
-                    rows.Add(row);
+                    category.Add(row);
                     entries.Add((row, label + " " + item.Type.FullName + " " + Container.GetGroup(item.Sample), false));
                 }
                 ApplyFilter();
@@ -276,7 +361,8 @@ namespace Anvelop.Components.Editor
                     {
                         stream.GetChangeAssetObjectPropertiesEvent(i, out var change);
                         if (ownerIds.Contains(change.instanceId)
-                            || EditorUtility.InstanceIDToObject(change.instanceId) is ComponentRequirementsProfile)
+                            || EditorUtility.InstanceIDToObject(change.instanceId) is ComponentRequirementsProfile
+                            || EditorUtility.InstanceIDToObject(change.instanceId) is ComponentsAsset)
                             QueueRefresh();
                     }
                     else if (stream.GetEventType(i) == ObjectChangeKind.ChangeGameObjectOrComponentProperties)
@@ -332,9 +418,11 @@ namespace Anvelop.Components.Editor
             var selection = new Selection(property);
             var line = new Rect(position.x, position.y, position.width, EditorGUIUtility.singleLineHeight);
             var header = line;
-            header.width -= 100;
+            header.width -= 180;
             property.isExpanded = EditorGUI.Foldout(header, property.isExpanded,
                 $"{label.text} ({selection.Owners.Length} objects)", true);
+            if (GUI.Button(new Rect(line.xMax - 176, line.y, 76, line.height), "Validation"))
+                ComponentRequirementsNavigation.OpenValidation(property.serializedObject.targetObjects, property.propertyPath);
             if (GUI.Button(new Rect(line.xMax - 96, line.y, 96, line.height), "Requirement"))
                 ComponentRequirementsNavigation.OpenFor(property.serializedObject.targetObject, property.propertyPath);
             if (property.isExpanded)
@@ -370,6 +458,7 @@ namespace Anvelop.Components.Editor
                             var partial = row.Owners.Count < selection.Owners.Length;
                             var content = new Rect(line.x, line.y, line.width - (partial ? 82 : 26), line.height);
                             EditorGUI.BeginChangeCheck();
+                            using (new EditorGUI.DisabledScope(session.IsReadOnly))
                             EditorGUI.PropertyField(content, value, new GUIContent(row.Title
                                 + (partial ? $" ({row.Owners.Count}/{selection.Owners.Length})" : "")), true);
                             SessionState.SetBool(key, value.isExpanded);

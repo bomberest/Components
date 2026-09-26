@@ -67,5 +67,36 @@ namespace Anvelop.Components.Editor
             if (primary) button.AddToClassList(Prefix + "primary");
             return button;
         }
+
+        internal static void AddSharingMenu(VisualElement row, SerializedObject serialized, string path, Type type)
+        {
+            row.AddManipulator(new ContextualMenuManipulator(evt =>
+            {
+                evt.menu.AppendAction("Use shared asset…", _ => ComponentPickerWindow.ShowReference(serialized, path, type));
+                evt.menu.AppendAction("Make local copy", _ => ComponentEditorOperations.MakeLocal(serialized.targetObjects, path, type));
+            }));
+        }
+
+        internal static void AddComponentMenu(VisualElement row, Type type, ComponentRequirementsProfile profile = null)
+        {
+            row.tooltip = type.FullName + "\nRight-click for script and requirement navigation.";
+            row.AddManipulator(new ContextualMenuManipulator(evt =>
+            {
+                var source = ComponentSourceNavigation.Find(type);
+                evt.menu.AppendAction("Open component script", _ => AssetDatabase.OpenAsset(source.script, source.line),
+                    source.script != null ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled);
+                if (profile == null) return;
+                foreach (var requirement in profile.GetRequirements(out _))
+                {
+                    if (ComponentRequirementsProfile.ResolveType(requirement.TypeName) != type) continue;
+                    var definition = requirement.Source;
+                    evt.menu.AppendAction("Requirement / " + definition.name, _ =>
+                    {
+                        Selection.activeObject = definition;
+                        EditorGUIUtility.PingObject(definition);
+                    });
+                }
+            }));
+        }
     }
 }

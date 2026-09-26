@@ -14,6 +14,9 @@ namespace Anvelop.Components.Editor
         [SerializeField] private UnityEngine.Object[] owners;
         [SerializeField] private string propertyPath;
         [SerializeField] private bool requirementsMode;
+        [SerializeField] private ComponentsAsset sourceAsset;
+        [SerializeField] private string replaceType;
+        [SerializeField] private string mode = "New component";
         private readonly List<Type> filteredTypes = new List<Type>();
         private readonly HashSet<Type> addedTypes = new HashSet<Type>();
         private ToolbarSearchField search;
@@ -32,6 +35,17 @@ namespace Anvelop.Components.Editor
             window.owner = serializedObject.targetObject;
             window.owners = serializedObject.targetObjects;
             window.propertyPath = path;
+            ShowPicker(window);
+        }
+
+        internal static void ShowReference(SerializedObject serialized, string path, Type type)
+        {
+            var window = CreateInstance<ComponentPickerWindow>();
+            window.owner = serialized.targetObject;
+            window.owners = serialized.targetObjects;
+            window.propertyPath = path;
+            window.replaceType = type.AssemblyQualifiedName;
+            window.mode = "Shared reference";
             ShowPicker(window);
         }
 
@@ -81,6 +95,26 @@ namespace Anvelop.Components.Editor
                 : owner != null ? owner.name : "Object unavailable", "acmp-muted");
             targetName.tooltip = requirementsMode ? "Required types will be added to this profile" : "Adds to selected objects where this component is absent";
             header.Add(targetName);
+            if (!requirementsMode)
+            {
+                var defaults = new ObjectField("Project defaults") { objectType = typeof(ComponentsAsset), allowSceneObjects = false, value = ComponentDefaults.instance.Preset };
+                defaults.tooltip = "Copies initial values when adding a new component. Missing types use their constructor defaults.";
+                defaults.RegisterValueChangedCallback(evt => ComponentDefaults.instance.SetPreset(evt.newValue as ComponentsAsset));
+                header.Add(defaults);
+                var modeField = new PopupField<string>("Mode", new List<string> { "New component", "Copy from asset", "Shared reference" }, mode);
+                modeField.SetEnabled(string.IsNullOrEmpty(replaceType));
+                header.Add(modeField);
+                var source = new ObjectField("Source asset") { objectType = typeof(ComponentsAsset), allowSceneObjects = false, value = sourceAsset };
+                source.style.display = mode == "New component" ? DisplayStyle.None : DisplayStyle.Flex;
+                source.RegisterValueChangedCallback(evt => { sourceAsset = evt.newValue as ComponentsAsset; ApplyFilter(); });
+                header.Add(source);
+                modeField.RegisterValueChangedCallback(evt =>
+                {
+                    mode = evt.newValue;
+                    source.style.display = mode == "New component" ? DisplayStyle.None : DisplayStyle.Flex;
+                    ApplyFilter();
+                });
+            }
             search = new ToolbarSearchField { tooltip = "Search component names and namespaces" };
             search.AddToClassList("acmp-picker-search");
             header.Add(search);
@@ -152,7 +186,7 @@ namespace Anvelop.Components.Editor
             row.tooltip = type.FullName;
             row.Q<Label>("componentName").text = ObjectNames.NicifyVariableName(type.Name);
             row.Q<Label>("componentNamespace").text = type.Namespace ?? "Global namespace";
-            row.Q<Label>("addedBadge").EnableInClassList("acmp-hidden", !addedTypes.Contains(type));
+            row.Q<Label>("addedBadge").EnableInClassList("acmp-hidden", (!addedTypes.Contains(type) || !string.IsNullOrEmpty(replaceType)));
         }
 
         private void RefreshTypes()
@@ -192,7 +226,7 @@ namespace Anvelop.Components.Editor
                 var components = ComponentEditorOperations.List(property);
                 for (var i = 0; i < components.arraySize; i++)
                 {
-                    var type = components.GetArrayElementAtIndex(i).managedReferenceValue?.GetType();
+                    var type = Components.ComponentType(components.GetArrayElementAtIndex(i).managedReferenceValue as IComponent);
                     if (type != null) addedTypes.Add(type);
                 }
                 if (owners != null)
@@ -214,6 +248,8 @@ namespace Anvelop.Components.Editor
             filteredTypes.Clear();
             foreach (var type in ComponentEditorOperations.Types)
             {
+                if (!requirementsMode && mode != "New component" && (sourceAsset == null || sourceAsset.Container.FindLocal(type) == null)) continue;
+                if (!string.IsNullOrEmpty(replaceType) && type.AssemblyQualifiedName != replaceType) continue;
                 if (query.Length == 0
                     || (type.FullName ?? type.Name).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
                     || ObjectNames.NicifyVariableName(type.Name).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
@@ -221,10 +257,12 @@ namespace Anvelop.Components.Editor
             }
             list.RefreshItems();
             var selected = previous == null ? -1 : filteredTypes.IndexOf(previous);
-            if (selected < 0) selected = filteredTypes.FindIndex(type => !addedTypes.Contains(type));
+            if (selected < 0) selected = filteredTypes.FindIndex(type => (!addedTypes.Contains(type) || !string.IsNullOrEmpty(replaceType)));
             list.selectedIndex = selected;
             if (selected >= 0) list.ScrollToItem(selected);
-            empty.text = ComponentEditorOperations.Types.Count == 0
+            empty.text = !requirementsMode && mode != "New component" && sourceAsset == null
+                ? "Choose a Components Asset to see its components."
+                : ComponentEditorOperations.Types.Count == 0
                 ? "No serializable component types found."
                 : "No matching components. Try another search.";
             empty.EnableInClassList("acmp-hidden", filteredTypes.Count > 0);
@@ -234,13 +272,14 @@ namespace Anvelop.Components.Editor
         private void UpdateAddButton()
         {
             var type = list.selectedItem as Type;
-            add.SetEnabled(type != null && !addedTypes.Contains(type) && inheritanceError == null);
+            add.text = requirementsMode ? "Add Requirement" : !string.IsNullOrEmpty(replaceType) ? "Use shared reference" : mode == "Shared reference" ? "Add Reference" : "Add Component";
+            add.SetEnabled(type != null && (!addedTypes.Contains(type) || !string.IsNullOrEmpty(replaceType)) && inheritanceError == null);
         }
 
         private void AddSelected()
         {
             var type = list.selectedItem as Type;
-            if (type == null || addedTypes.Contains(type) || owner == null) return;
+            if (type == null || (addedTypes.Contains(type) && string.IsNullOrEmpty(replaceType)) || owner == null) return;
             try
             {
                 using (var serializedObject = new SerializedObject(owner))
@@ -268,6 +307,13 @@ namespace Anvelop.Components.Editor
                     }
                     var property = serializedObject.FindProperty(propertyPath);
                     if (property == null) return;
+                    if (mode != "New component")
+                    {
+                        ComponentEditorOperations.FromAsset(owners ?? new[] { owner }, propertyPath, type, sourceAsset,
+                            mode == "Shared reference", !string.IsNullOrEmpty(replaceType));
+                        Close();
+                        return;
+                    }
                     if (owners?.Length > 1)
                     {
                         ComponentEditorOperations.Add(owners, propertyPath, type);
@@ -285,9 +331,9 @@ namespace Anvelop.Components.Editor
             }
             catch (Exception exception)
             {
-                error.text = $"Could not add {type.Name}. See Console for details.";
+                error.text = exception.Message;
                 error.RemoveFromClassList("acmp-hidden");
-                Debug.LogException(exception);
+                if (!(exception is InvalidOperationException)) Debug.LogException(exception);
             }
         }
     }

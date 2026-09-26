@@ -42,6 +42,16 @@ Inspected 2026-09-25, starting commit `7825bcd`.
   Edit buffers use HideInHierarchy | DontSave: HideAndDontSave includes NotEditable
   and disables bound input fields. Regression coverage includes keyboard entry in
   a normal InspectorElement for 100 saved assets, mixed values, and Undo/Redo.
+  The Requirements window supports multiple selection and All/None/Invert over
+  visible results. Its group editor reuses ComponentsMultiEditor with the active
+  profile as the requirements source. Refresh preserves selection by object
+  identity, drops hidden rows, and respects explicit None without selecting a
+  replacement after a filtered repair. Group editor controls survive value edits.
+  Single and multiple window selection share the same grouped component editor.
+  Profile configuration starts collapsed, the list/editor divider is resizable,
+  and component context menus expose script/requirement navigation. Components
+  toolbars wrap below the heading and include Validation, which opens a matching
+  profile and transfers the current selection. IMGUI exposes Validation too.
 - Tests: Unity Test Framework 1.1.33, EditMode tests in `Tests/Editor`.
 - Unity MCP/Pipeline unavailable: no project package or callable Unity MCP tools
   found. Installed Unity 2022.3.62f2 can run a temporary project in batch mode.
@@ -50,3 +60,17 @@ Inspected 2026-09-25, starting commit `7825bcd`.
 - Sources: ProjectVersion, manifest/packages-lock, GraphicsSettings,
   ProjectSettings, EditorBuildSettings, library README, runtime/container/editor
   sources, samples, asmdefs and tests. No AGENTS.md was found in the project.
+- ComponentsAsset is a runtime source container for defaults and shared values.
+  SharedComponentReference lives in the existing SerializeReference list; public
+  reads resolve its exact type to a directly owned component in the source.
+  No reference chains; old field names and asset schemas remain valid. Runtime
+  Add<T> keeps constructor semantics. Editor ComponentDefaults stores the project
+  preset in ProjectSettings; editor additions clone serialized defaults, including
+  nested managed data, without duplicating Unity object references. Picker modes
+  support new/copy/shared, and context menus replace/detach existing entries.
+  Shared displays are read-only; mixed shared/local selections are conservatively
+  read-only for that type. Edit sessions independently reject write-through.
+  Validator resolves shared types and reports broken sources; missing repairs
+  replace broken links with local defaults. Undo and prefab overrides use the same
+  serialized operations as local components. Runtime consumers receive shared
+  instances, not immutable objects; injection also visits resolved shared values.

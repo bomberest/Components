@@ -83,8 +83,14 @@ namespace Anvelop.Components.Editor
                 requirement.tooltip = "Open the requirements profile for this type and container, or create one";
                 requirement.AddToClassList("acmp-header-button");
                 actions.Add(requirement);
+                var validation = ComponentsEditorUI.Button("Validation", () =>
+                    ComponentRequirementsNavigation.OpenValidation(serializedObject.targetObjects, path));
+                validation.name = "openValidation";
+                validation.tooltip = "Validate this type and edit matching objects";
+                validation.AddToClassList("acmp-header-button");
+                actions.Add(validation);
             }
-            var add = ComponentsEditorUI.Button("+", () =>
+            var add = ComponentsEditorUI.Button("+ Add", () =>
             {
                 foldout.value = true;
                 ShowMenu(serializedObject, path);
@@ -92,7 +98,7 @@ namespace Anvelop.Components.Editor
             add.tooltip = "Add Component";
             add.AddToClassList("acmp-header-button");
             actions.Add(add);
-            root.Add(actions);
+            foldout.Insert(0, actions);
 
             var rows = new VisualElement();
             rows.AddToClassList("acmp-list");
@@ -221,7 +227,7 @@ namespace Anvelop.Components.Editor
                     var element = list.GetArrayElementAtIndex(i);
                     var referenceId = element.managedReferenceId;
                     var component = element.managedReferenceValue as IComponent;
-                    var type = component?.GetType();
+                    var type = Container.ComponentType(component);
                     var groupKey = GroupKey(component);
                     if (!StringComparer.OrdinalIgnoreCase.Equals(previousGroup, groupKey))
                     {
@@ -256,6 +262,11 @@ namespace Anvelop.Components.Editor
                     var tooltip = type?.FullName ?? "Restore the component script or remove this entry.";
                     var group = new VisualElement();
                     group.AddToClassList("acmp-row");
+                    if (type != null)
+                    {
+                        ComponentsEditorUI.AddComponentMenu(group, type);
+                        ComponentsEditorUI.AddSharingMenu(group, serializedObject, path, type);
+                    }
                     var remove = ComponentsEditorUI.Button("−", () =>
                     {
                         if (serializedObject.targetObject == null) return;
@@ -452,7 +463,9 @@ namespace Anvelop.Components.Editor
             var foldoutLine = line;
             if (property.serializedObject.targetObject is ScriptableObject || property.serializedObject.targetObject is MonoBehaviour)
             {
-                foldoutLine.width -= 100;
+                foldoutLine.width -= 180;
+                if (GUI.Button(new Rect(line.xMax - 176, line.y, 76, line.height), "Validation"))
+                    ComponentRequirementsNavigation.OpenValidation(property.serializedObject.targetObjects, property.propertyPath);
                 if (GUI.Button(new Rect(line.xMax - 96, line.y, 96, line.height), "Requirement"))
                     ComponentRequirementsNavigation.OpenFor(property.serializedObject.targetObject, property.propertyPath);
             }
@@ -522,7 +535,7 @@ namespace Anvelop.Components.Editor
                     line.y += line.height + 4;
                     line.height = EditorGUI.GetPropertyHeight(element, true);
                     var content = new Rect(line.x, line.y, line.width - 26, line.height);
-                    var name = component?.GetType().Name ?? "Missing component";
+                    var name = Container.ComponentType(component)?.Name ?? "Missing component";
                     EditorGUI.PropertyField(content, element, new GUIContent(ObjectNames.NicifyVariableName(name)), true);
                     if (GUI.Button(new Rect(line.xMax - 22, line.y, 22, EditorGUIUtility.singleLineHeight), "−"))
                     {
