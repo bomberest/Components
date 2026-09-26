@@ -1,0 +1,443 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using UnityEditor;
+using UnityEditor.UIElements;
+using UnityEngine;
+using UnityEngine.UIElements;
+using Object = UnityEngine.Object;
+
+namespace Anvelop.Components.Editor
+{
+    public sealed partial class ComponentsTableWindow : EditorWindow
+    {
+        [SerializeField] private MonoScript _script;
+        [SerializeField] private string _containerPath;
+        [SerializeField] private string _query = "";
+        [SerializeField] private List<Object> _selected = new List<Object>();
+        private readonly List<Object> _assets = new List<Object>();
+        private readonly List<Object> _visible = new List<Object>();
+        private readonly HashSet<CellBinding> _cells = new HashSet<CellBinding>();
+        private MultiColumnListView _table;
+        private ScrollView _details;
+        private Label _summary;
+        private HelpBox _message;
+        private PopupField<string> _containers;
+        private SerializedObject _selectionObject;
+        private string _detailsKey;
+        private string _structureKey;
+        private bool _changingSelection;
+        private bool _queued;
+        private bool _rescan;
+        private Type AssetType => _script != null ? _script.GetClass() : null;
+
+        [MenuItem("Tools/Anvelop/Components/Asset Table")]
+        public static void OpenWindow()
+        {
+            var selected = Selection.objects.OfType<ScriptableObject>().Where(asset => ComponentContainerPaths.Find(asset.GetType()).Count > 0).ToArray();
+            if (selected.Length > 0) OpenFor(selected, ComponentContainerPaths.Find(selected[0].GetType())[0]);
+            else GetWindow<ComponentsTableWindow>("Components Table").Show();
+        }
+
+        internal static void OpenFor(Object[] owners, string path)
+        {
+            if (owners == null || !(owners.FirstOrDefault() is ScriptableObject first)) return;
+            var window = GetWindow<ComponentsTableWindow>("Components Table");
+            window._script = MonoScript.FromScriptableObject(first);
+            window._containerPath = path;
+            window._query = "";
+            window._cellMode = false;
+            window._selectedCells.Clear(); window._cellAnchor = null;
+            window._selected = owners.Where(owner => owner != null && owner.GetType() == first.GetType()).Distinct().ToList();
+            window.CreateGUI();
+            window.Show();
+        }
+
+        private void OnEnable()
+        {
+            minSize = new Vector2(800, 400);
+            EditorApplication.projectChanged += ProjectChanged;
+            Undo.undoRedoPerformed += ValuesChanged;
+            ObjectChangeEvents.changesPublished += ObjectsChanged;
+        }
+
+        private void OnDisable()
+        {
+            EditorApplication.projectChanged -= ProjectChanged;
+            Undo.undoRedoPerformed -= ValuesChanged;
+            ObjectChangeEvents.changesPublished -= ObjectsChanged;
+            ReleaseDetails();
+            ReleaseCells();
+        }
+
+        private void ProjectChanged() => QueueRefresh(true);
+        private void ValuesChanged() => QueueRefresh(false);
+        private void ObjectsChanged(ref ObjectChangeEventStream stream)
+        {
+            for (var i = 0; i < stream.length; i++)
+                if (stream.GetEventType(i) == ObjectChangeKind.ChangeAssetObjectProperties)
+                { QueueRefresh(false); return; }
+        }
+
+        private void QueueRefresh(bool rescan)
+        {
+            _rescan |= rescan;
+            if (_queued || _table == null) return;
+            _queued = true;
+            rootVisualElement.schedule.Execute(() =>
+            {
+                _queued = false;
+                var scan = _rescan; _rescan = false;
+                Refresh(scan);
+            }).ExecuteLater(120);
+        }
+
+        public void CreateGUI()
+        {
+            ReleaseDetails();
+            ReleaseCells();
+            _structureKey = null;
+            _queued = false;
+            var root = rootVisualElement;
+            root.Clear();
+            ComponentsEditorUI.ApplyTheme(root);
+            root.AddToClassList("acmp-table-window");
+            var toolbar = new VisualElement(); toolbar.AddToClassList("acmp-window-toolbar");
+            var script = new ObjectField("Asset type") { objectType = typeof(MonoScript), allowSceneObjects = false, value = _script, name = "assetType" };
+            script.AddToClassList("acmp-table-type");
+            toolbar.Add(script);
+            _containers = new PopupField<string>("Container", new List<string> { _containerPath ?? "" }, 0);
+            _containers.AddToClassList("acmp-table-container");
+            toolbar.Add(_containers);
+            toolbar.Add(ComponentsEditorUI.Button("Refresh", () => Refresh(true)));
+            root.Add(toolbar);
+            script.RegisterValueChangedCallback(evt =>
+            {
+                _script = evt.newValue as MonoScript;
+                _containerPath = null;
+                _selected.Clear(); _selectedCells.Clear(); _cellAnchor = null;
+                ConfigureContainers();
+                Refresh(true);
+            });
+            _containers.RegisterValueChangedCallback(evt =>
+            {
+                _containerPath = evt.newValue;
+                _selectedCells.Clear(); _cellAnchor = null;
+                _structureKey = null;
+                ReleaseDetails();
+                Refresh(false);
+            });
+            var filters = new VisualElement(); filters.AddToClassList("acmp-window-toolbar");
+            var search = new ToolbarSearchField { name = "assetFilter", value = _query, tooltip = "Filter assets by name or path. Space-separated words must all match." };
+            search.AddToClassList("acmp-search"); filters.Add(search);
+            _summary = ComponentsEditorUI.Text("", "acmp-muted"); filters.Add(_summary);
+            root.Add(filters);
+            search.RegisterValueChangedCallback(evt => { _query = evt.newValue; ApplyFilter(); });
+            var selectionBar = new VisualElement(); selectionBar.AddToClassList("acmp-window-toolbar");
+            void SelectionButton(string title, string name, Action click)
+            { var button = ComponentsEditorUI.Button(title, click); button.name = name; selectionBar.Add(button); }
+            selectionBar.Add(ComponentsEditorUI.Text("Selection", "acmp-muted"));
+            SelectionButton("All", "selectAll", () => SetSelection(_visible));
+            SelectionButton("None", "selectNone", () => SetSelection(Array.Empty<Object>()));
+            SelectionButton("Invert", "selectInvert", () => SetSelection(_visible.Where(asset => !_selected.Contains(asset)).ToArray()));
+            SelectionButton("Select in Project", "selectInProject", () => Selection.objects = _selected.ToArray());
+            root.Add(selectionBar);
+            ConfigureCellToolbar(selectionBar);
+            var hint = ComponentsEditorUI.Text("Cells edit one asset. The selection editor changes all selected assets together.", "acmp-muted");
+            hint.name = "tableHint";
+            hint.AddToClassList("acmp-table-hint"); root.Add(hint);
+            _message = new HelpBox("", HelpBoxMessageType.Info); root.Add(_message);
+            var split = new TwoPaneSplitView(1, 340, TwoPaneSplitViewOrientation.Horizontal);
+            split.AddToClassList("acmp-table-body");
+            _table = new MultiColumnListView
+            {
+                name = "assetTable", itemsSource = _visible, selectionType = SelectionType.Multiple,
+                fixedItemHeight = 32, showAlternatingRowBackgrounds = AlternatingRowBackground.ContentOnly
+            };
+            _table.AddToClassList("acmp-asset-table");
+            _table.selectionChanged += selection =>
+            {
+                if (_changingSelection) return;
+                _selected = selection.OfType<Object>().Where(asset => asset != null).ToList();
+                UpdateSummary(); ShowDetails();
+            };
+            split.Add(_table);
+            _details = new ScrollView(ScrollViewMode.Vertical) { name = "selectionEditor" };
+            _details.AddToClassList("acmp-table-details");
+            split.Add(_details);
+            root.Add(split);
+            ConfigureContainers();
+            Refresh(true);
+        }
+
+        private void ConfigureContainers()
+        {
+            var paths = ComponentContainerPaths.Find(AssetType).ToList();
+            _containerPath = ComponentContainerPaths.Resolve(AssetType, _containerPath) ?? paths.FirstOrDefault();
+            _containers.choices = paths.Count > 0 ? paths : new List<string> { "" };
+            _containers.SetValueWithoutNotify(_containerPath ?? "");
+            _containers.SetEnabled(paths.Count > 1);
+            _containers.EnableInClassList("acmp-hidden", paths.Count <= 1);
+        }
+
+        internal void Refresh(bool rescan)
+        {
+            if (_table == null) return;
+            var type = AssetType;
+            var valid = type != null && typeof(ScriptableObject).IsAssignableFrom(type) && !string.IsNullOrEmpty(_containerPath);
+            if (rescan || !valid)
+            {
+                _assets.Clear();
+                if (valid)
+                    foreach (var guid in AssetDatabase.FindAssets("t:" + type.Name, new[] { "Assets" }))
+                        foreach (var asset in AssetDatabase.LoadAllAssetsAtPath(AssetDatabase.GUIDToAssetPath(guid)))
+                            if (asset != null && asset.GetType() == type && !_assets.Contains(asset)) _assets.Add(asset);
+                _assets.Sort((a, b) =>
+                {
+                    var order = StringComparer.OrdinalIgnoreCase.Compare(a.name, b.name);
+                    return order != 0 ? order : StringComparer.Ordinal.Compare(AssetDatabase.GetAssetPath(a), AssetDatabase.GetAssetPath(b));
+                });
+            }
+            _assets.RemoveAll(asset => asset == null);
+            _message.text = !valid ? "Choose a ScriptableObject script containing a Components field."
+                : _assets.Count == 0 ? "No assets of this exact type were found under Assets." : "";
+            _message.EnableInClassList("acmp-hidden", _message.text.Length == 0);
+            var samples = new Dictionary<Type, IComponent>();
+            var signature = new StringBuilder(_containerPath);
+            foreach (var asset in _assets)
+            {
+                signature.Append(asset.GetInstanceID()).Append(asset.name);
+                using (var serialized = new SerializedObject(asset))
+                {
+                    var container = ComponentRequirementsValidator.FindContainer(serialized, _containerPath);
+                    if (container == null) continue;
+                    var list = ComponentEditorOperations.List(container);
+                    for (var i = 0; i < list.arraySize; i++)
+                    {
+                        var raw = list.GetArrayElementAtIndex(i).managedReferenceValue as IComponent;
+                        var componentType = Components.ComponentType(raw);
+                        var value = Components.Resolve(raw);
+                        signature.Append('|').Append(componentType?.AssemblyQualifiedName);
+                        if (raw is SharedComponentReference reference)
+                            signature.Append("shared:").Append(reference.Source != null ? reference.Source.GetInstanceID() : 0).Append(value == null);
+                        if (componentType != null && (!samples.ContainsKey(componentType) || samples[componentType] == null)) samples[componentType] = value;
+                    }
+                }
+            }
+            if (_structureKey != signature.ToString())
+            {
+                _structureKey = signature.ToString();
+                _changingSelection = true;
+                BuildColumns(samples);
+                ApplyFilter(true);
+            }
+            else
+            {
+                foreach (var cell in _cells.ToArray()) cell.Sync();
+                ApplyFilter(false);
+            }
+        }
+
+        private void BuildColumns(Dictionary<Type, IComponent> samples)
+        {
+            ReleaseCells();
+            _table.columns.Clear();
+            _table.columns.Add(new Column
+            {
+                name = "asset", title = "Asset", width = 200, minWidth = 120,
+                makeCell = () => { var label = new Label(); label.AddToClassList("acmp-table-asset-name"); return label; },
+                bindCell = (element, index) =>
+                { ((Label)element).text = _visible[index].name; element.tooltip = AssetDatabase.GetAssetPath(_visible[index]); }
+            });
+            var buffer = CreateInstance<ComponentEditBuffer>();
+            buffer.hideFlags = ComponentEditBuffer.BufferFlags;
+            try
+            {
+                foreach (var pair in samples.OrderBy(pair => pair.Key.Name, StringComparer.OrdinalIgnoreCase))
+                {
+                    if (pair.Value == null) { AddFieldColumn(pair.Key, "", "Status", true); continue; }
+                    buffer.value = pair.Value;
+                    using (var serialized = new SerializedObject(buffer))
+                    {
+                        var root = serialized.FindProperty("value");
+                        var cursor = root.Copy();
+                        var end = root.GetEndProperty();
+                        var enter = true;
+                        var count = 0;
+                        while (cursor.NextVisible(enter) && !SerializedProperty.EqualContents(cursor, end))
+                        {
+                            enter = cursor.propertyType == SerializedPropertyType.Generic && !cursor.isArray && cursor.hasVisibleChildren;
+                            if (enter) continue;
+                            var relative = cursor.propertyPath.Substring("value.".Length);
+                            var complex = cursor.isArray && cursor.propertyType != SerializedPropertyType.String
+                                || cursor.propertyType == SerializedPropertyType.ManagedReference || cursor.propertyType == SerializedPropertyType.Generic
+                                || cursor.propertyType == SerializedPropertyType.Bounds || cursor.propertyType == SerializedPropertyType.BoundsInt
+                                || cursor.propertyType == SerializedPropertyType.Rect || cursor.propertyType == SerializedPropertyType.RectInt
+                                || EditorGUI.GetPropertyHeight(cursor, GUIContent.none, true) > 26;
+                            AddFieldColumn(pair.Key, relative, ObjectNames.NicifyVariableName(relative.Replace('.', ' ')), complex);
+                            count++;
+                        }
+                        if (count == 0) AddFieldColumn(pair.Key, "", "", true);
+                    }
+                }
+            }
+            finally { buffer.value = null; DestroyImmediate(buffer); }
+        }
+
+        private void AddFieldColumn(Type type, string relativePath, string title, bool complex)
+        {
+            var key = type.FullName + ":" + relativePath;
+            _table.columns.Add(new Column
+            {
+                name = key, title = ObjectNames.NicifyVariableName(type.Name) + (title.Length > 0 ? " · " + title : ""),
+                width = 210, minWidth = 100,
+                makeCell = () => { var cell = new VisualElement(); cell.AddToClassList("acmp-table-cell"); return cell; },
+                bindCell = (cell, index) =>
+                {
+                    UnbindCell(cell);
+                    var binding = new CellBinding(this, cell, _visible[index], type, relativePath, complex);
+                    cell.userData = binding; _cells.Add(binding);
+                },
+                unbindCell = (cell, _) => UnbindCell(cell), destroyCell = UnbindCell
+            });
+        }
+
+        private void UnbindCell(VisualElement cell)
+        {
+            if (cell.userData is CellBinding binding) { _cells.Remove(binding); binding.Dispose(); }
+            cell.userData = null;
+        }
+
+        private void ReleaseCells()
+        {
+            foreach (var cell in _cells.ToArray()) cell.Dispose();
+            _cells.Clear();
+        }
+
+        private void ApplyFilter(bool rebuild = false)
+        {
+            var words = (_query ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            var filtered = _assets.Where(asset => words.All(word => (asset.name + " " + AssetDatabase.GetAssetPath(asset))
+                .IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0)).ToList();
+            var changed = !_visible.SequenceEqual(filtered);
+            _changingSelection = true;
+            if (changed || rebuild)
+            {
+                _visible.Clear(); _visible.AddRange(filtered);
+                _table.Rebuild();
+            }
+            _selected.RemoveAll(asset => asset == null || !_visible.Contains(asset));
+            var indices = _selected.Select(asset => _visible.IndexOf(asset)).OrderBy(index => index).ToArray();
+            // Reapplying an unchanged selection returns keyboard focus to the list itself.
+            if (changed || rebuild || !indices.SequenceEqual(_table.selectedIndices.OrderBy(index => index)))
+                _table.SetSelectionWithoutNotify(indices);
+            _changingSelection = false;
+            PruneCellSelection();
+            UpdateSummary(); ShowDetails();
+        }
+
+        private void SetSelection(IEnumerable<Object> assets)
+        {
+            _selected = assets.Where(asset => asset != null && _visible.Contains(asset)).Distinct().ToList();
+            _table.SetSelectionWithoutNotify(_selected.Select(asset => _visible.IndexOf(asset)));
+            UpdateSummary(); ShowDetails();
+        }
+
+        private void UpdateSummary() => _summary.text = $"{_visible.Count} / {_assets.Count} assets · {_selected.Count} selected";
+
+        private void ReleaseDetails()
+        {
+            _detailsKey = null;
+            _details?.Unbind(); _details?.Clear();
+            _selectionObject?.Dispose(); _selectionObject = null;
+            ReleaseCellDraft();
+        }
+
+        private void ShowDetails()
+        {
+            if (_cellMode) { ShowCellEditor(); return; }
+            var key = _containerPath + ":" + string.Join(",", _selected.Where(asset => asset != null).Select(asset => asset.GetInstanceID()));
+            if (_detailsKey == key) return;
+            ReleaseDetails(); _detailsKey = key;
+            _details.Add(ComponentsEditorUI.Text(_selected.Count == 0 ? "Select rows to edit together" : $"Edit selection · {_selected.Count} assets", "acmp-section-title"));
+            if (_selected.Count == 0) return;
+            _selectionObject = new SerializedObject(_selected.ToArray());
+            var property = ComponentRequirementsValidator.FindContainer(_selectionObject, _containerPath);
+            if (property == null) return;
+            property.isExpanded = true;
+            _details.Add(ComponentsMultiEditor.CreateGUI(property));
+        }
+
+        private void EditDetails(Object asset, Type type)
+        {
+            if (!_selected.Contains(asset)) SetSelection(new[] { asset });
+            _details.schedule.Execute(() =>
+            {
+                var row = _details.Query<VisualElement>(className: "acmp-row").ToList().FirstOrDefault(element => element.userData as Type == type);
+                if (row?.Q<Foldout>() is Foldout foldout) foldout.value = true;
+                if (row != null) _details.ScrollTo(row);
+            });
+        }
+
+        private sealed class CellBinding : IDisposable
+        {
+            private readonly VisualElement cell;
+            private ComponentMultiEditSession session;
+            private PropertyField field;
+            private readonly ComponentsTableWindow window;
+            internal readonly ComponentTableCell Target;
+            internal bool Selectable;
+            internal CellBinding(ComponentsTableWindow window, VisualElement cell, Object asset, Type type, string path, bool complex)
+            {
+                this.cell = cell;
+                cell.RemoveFromClassList("acmp-table-cell-selected");
+                this.window = window;
+                Target = new ComponentTableCell(asset, type, path);
+                cell.name = "cell:" + asset.GetInstanceID() + ":" + type.FullName + ":" + path;
+                using (var serialized = new SerializedObject(asset))
+                {
+                    var container = ComponentRequirementsValidator.FindContainer(serialized, window._containerPath);
+                    var entry = container == null ? null : ComponentEditorOperations.Find(container, type);
+                    var raw = entry?.managedReferenceValue as IComponent;
+                    if (raw == null || Components.Resolve(raw) == null)
+                    {
+                        cell.Add(ComponentsEditorUI.Text(raw is SharedComponentReference ? "Broken reference" : "—", "acmp-muted"));
+                        cell.tooltip = "Component missing. Use the selection editor to add or repair it.";
+                        return;
+                    }
+                    cell.tooltip = raw is SharedComponentReference reference ? $"Shared · Read only · {reference.Source.name}" : $"{asset.name} · {type.Name} · {path}";
+                }
+                if (complex)
+                {
+                    cell.Add(ComponentsEditorUI.Button(path.Length == 0 ? "Present" : "Edit…", () => window.EditDetails(asset, type)));
+                    return;
+                }
+                session = new ComponentMultiEditSession(new[] { asset }, window._containerPath, type);
+                var property = session.Property.FindPropertyRelative(path);
+                if (property == null) { cell.Add(ComponentsEditorUI.Text("—", "acmp-muted")); return; }
+                field = new PropertyField(property, "");
+                Selectable = !session.IsReadOnly && ComponentRequirementsValidator.CanEdit(asset) && ComponentTableCells.Supported(property);
+                UpdateSelection();
+                cell.Add(field); field.Bind(session.Serialized);
+                field.RegisterCallback<SerializedPropertyChangeEvent>(evt =>
+                {
+                    if (session == null || field.panel == null) return;
+                    session.Commit(evt.changedProperty.propertyPath);
+                    window.QueueRefresh(false);
+                });
+            }
+            internal void Sync() => session?.Sync();
+            internal void UpdateSelection()
+            {
+                cell.EnableInClassList("acmp-table-cell-selected", window._cellMode && window._selectedCells.Any(target => target.Key == Target.Key));
+                if (field != null) field.SetEnabled(!window._cellMode && !session.IsReadOnly && ComponentRequirementsValidator.CanEdit(Target.Owner));
+            }
+            public void Dispose()
+            {
+                cell.Unbind(); cell.Clear();
+                session?.Dispose(); session = null;
+            }
+        }
+    }
+}

@@ -674,3 +674,92 @@
     border-color: rgba(211, 128, 91, 0.5);
     background-color: rgba(211, 128, 91, 0.08);
 }
+
+.acmp-table-body,
+.acmp-asset-table {
+    flex-grow: 1;
+    min-width: 240px;
+}
+
+.acmp-table-details {
+    min-width: 290px;
+    padding: 10px;
+    border-left-width: 1px;
+    border-left-color: var(--acmp-border);
+}
+
+.acmp-table-hint {
+    margin: 4px 10px 8px;
+}
+
+.acmp-table-cell {
+    flex-grow: 1;
+    justify-content: center;
+    padding: 2px 6px;
+    min-width: 0;
+}
+
+.acmp-table-cell > .unity-property-field {
+    margin: 0;
+    min-width: 0;
+}
+
+.acmp-table-cell .unity-base-field {
+    margin: 0;
+    min-width: 0;
+}
+
+.acmp-table-cell > .unity-property-field > .unity-base-field > .unity-base-field__label {
+    display: none;
+}
+
+.acmp-table-asset-name {
+    flex-grow: 1;
+    padding-left: 8px;
+    -unity-text-align: middle-left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.acmp-table-type {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-width: 250px;
+    margin-right: 8px;
+}
+
+.acmp-table-type > .unity-base-field__label {
+    min-width: 70px;
+    width: 70px;
+}
+
+.acmp-table-container {
+    width: 260px;
+    margin-right: 8px;
+}
+
+.acmp-table-container > .unity-base-field__label {
+    min-width: 70px;
+    width: 70px;
+}
+
+.acmp-asset-table .unity-collection-view__item--selected .acmp-table-asset-name {
+    color: var(--acmp-accent);
+    -unity-font-style: bold;
+}
+
+.acmp-cell-mode {
+    margin-right: 14px;
+}
+
+.acmp-table-cell-selected {
+    background-color: var(--acmp-hover);
+    border-width: 1px;
+    border-color: var(--acmp-accent);
+    border-radius: 3px;
+}
+
+#cellBatchValue {
+    margin-top: 12px;
+    margin-bottom: 8px;
+}

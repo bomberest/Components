@@ -68,6 +68,16 @@ namespace Anvelop.Components.Editor
             return button;
         }
 
+        internal static void AddTableButton(VisualElement actions, SerializedObject serialized, string path)
+        {
+            if (!(serialized.targetObject is UnityEngine.ScriptableObject)) return;
+            var button = Button("Table", () => ComponentsTableWindow.OpenFor(serialized.targetObjects, path));
+            button.name = "openTable";
+            button.tooltip = "View assets of this type in a table and edit selected rows together";
+            button.AddToClassList("acmp-header-button");
+            actions.Add(button);
+        }
+
         internal static void AddSharingMenu(VisualElement row, SerializedObject serialized, string path, Type type)
         {
             row.AddManipulator(new ContextualMenuManipulator(evt =>

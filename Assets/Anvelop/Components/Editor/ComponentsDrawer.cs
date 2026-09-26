@@ -90,6 +90,7 @@ namespace Anvelop.Components.Editor
                 validation.AddToClassList("acmp-header-button");
                 actions.Add(validation);
             }
+            ComponentsEditorUI.AddTableButton(actions, serializedObject, path);
             var add = ComponentsEditorUI.Button("+ Add", () =>
             {
                 foldout.value = true;
@@ -463,7 +464,10 @@ namespace Anvelop.Components.Editor
             var foldoutLine = line;
             if (property.serializedObject.targetObject is ScriptableObject || property.serializedObject.targetObject is MonoBehaviour)
             {
-                foldoutLine.width -= 180;
+                var isAsset = property.serializedObject.targetObject is ScriptableObject;
+                foldoutLine.width -= isAsset ? 242 : 180;
+                if (isAsset && GUI.Button(new Rect(line.xMax - 240, line.y, 60, line.height), "Table"))
+                    ComponentsTableWindow.OpenFor(property.serializedObject.targetObjects, property.propertyPath);
                 if (GUI.Button(new Rect(line.xMax - 176, line.y, 76, line.height), "Validation"))
                     ComponentRequirementsNavigation.OpenValidation(property.serializedObject.targetObjects, property.propertyPath);
                 if (GUI.Button(new Rect(line.xMax - 96, line.y, 96, line.height), "Requirement"))

@@ -144,6 +144,7 @@ namespace Anvelop.Components.Editor
                 validation.AddToClassList("acmp-header-button");
                 actions.Add(validation);
             }
+            ComponentsEditorUI.AddTableButton(actions, serialized, path);
             var add = ComponentsEditorUI.Button("+ Add", () =>
             {
                 foldout.value = true;
@@ -418,7 +419,10 @@ namespace Anvelop.Components.Editor
             var selection = new Selection(property);
             var line = new Rect(position.x, position.y, position.width, EditorGUIUtility.singleLineHeight);
             var header = line;
-            header.width -= 180;
+            var isAsset = property.serializedObject.targetObject is ScriptableObject;
+            header.width -= isAsset ? 242 : 180;
+            if (isAsset && GUI.Button(new Rect(line.xMax - 240, line.y, 60, line.height), "Table"))
+                ComponentsTableWindow.OpenFor(property.serializedObject.targetObjects, property.propertyPath);
             property.isExpanded = EditorGUI.Foldout(header, property.isExpanded,
                 $"{label.text} ({selection.Owners.Length} objects)", true);
             if (GUI.Button(new Rect(line.xMax - 176, line.y, 76, line.height), "Validation"))

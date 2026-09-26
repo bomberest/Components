@@ -74,3 +74,21 @@ Inspected 2026-09-25, starting commit `7825bcd`.
   replace broken links with local defaults. Undo and prefab overrides use the same
   serialized operations as local components. Runtime consumers receive shared
   instances, not immutable objects; injection also visits resolved shared values.
+- ComponentsTableWindow provides a UI Toolkit MultiColumnListView for exact
+  ScriptableObject types under Assets, including sub-assets. Components toolbars
+  expose Table for SO owners in UITK and IMGUI. Column discovery reads serialized
+  component fields; cells use single-owner ComponentMultiEditSession buffers and
+  are recycled/disposed with the virtualized view. Complex values route to the
+  existing ComponentsMultiEditor in the selection pane. Cell edits affect one
+  asset; selection-pane edits affect selected owners only. Name/path filter and
+  All/None/Invert operate on visible rows. Stable value refresh preserves cells;
+  structural changes rebuild them. Shared-reference fields stay read-only.
+- Table cell-selection mode stores owner/component-type/relative-field keys,
+  independent of virtualized visuals and row selection. Root pointer capture handles
+  Ctrl/Cmd toggles and same-column Shift ranges without starting inline edits.
+  ComponentTableCells resolves properties afresh, requires exact serialized/CLR
+  types, rejects shared/missing/read-only targets and validates Min/Range before
+  applying scalar boxed values. Several fields on one owner share a SerializedObject;
+  all selected writes and sorting form one Undo group. A separate temporary buffer
+  stages the common value until explicit Apply. Filtering prunes hidden cell keys;
+  draft buffers are unbound and disposed on selection changes and window close.

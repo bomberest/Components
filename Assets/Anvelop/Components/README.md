@@ -258,3 +258,55 @@ at runtime. Each entry reserves its concrete type, even if its source breaks;
 `Count` includes broken entries and resolved enumeration returns null for them.
 Read-only is an editor rule, not C# immutability: runtime code receives the shared
 instance, so use shared components for configuration rather than per-object state.
+
+## Asset table
+
+Open **Table** from the Components toolbar on a ScriptableObject (single or
+multiple selection), or **Tools → Anvelop → Components → Asset Table**. The window
+selects the current script and Components field automatically. The **Asset type**
+script picker switches types; **Container** chooses between multiple fields.
+The table includes assets and sub-assets of that exact type under `Assets`.
+
+Rows are assets; columns are serialized component fields. Available columns are
+combined across the type's assets, so a missing component appears as **—**.
+Columns can be resized and hidden with the native column header controls. Use
+horizontal scrolling for wide tables. The asset-name tooltip shows its path.
+The filter matches name and path, ignores case, and requires every space-separated
+search word to match. **All / None / Invert** operate only on visible results.
+Filtering removes hidden objects from the selection; clearing a filter does not
+silently select them again. **Select in Project** transfers the selection to Unity.
+
+Edit simple fields directly in cells to change that individual asset. Select rows
+with Ctrl/Cmd-click or Shift-click to edit multiple objects in the **Edit selection**
+panel on the right. Its component fields show mixed values and apply changes to
+all selected objects that contain that component; missing components can be added
+there. **Edit…** cells open complex fields, arrays and managed references in that
+same panel, preserving an existing selection when the clicked row belongs to it.
+These operations use the normal Components editor, including defaults, requirements,
+shared references, per-field edits and Undo/Redo. Shared values remain read-only.
+
+The table virtualizes cells and releases their temporary edit buffers when recycled
+or closed. Value refreshes preserve the current cell and keyboard focus; structural
+changes rebuild columns. The filter and selected assets survive window UI reloads.
+
+### Selecting individual cells
+
+Enable **Select cells** in the table toolbar. Click to select one editable cell,
+**Ctrl/Cmd-click** to add/remove arbitrary cells, or **Shift-click** to select a
+range in the same column. **Select column** selects that field across the filtered
+assets. **Clear cells** clears the cell selection. Blue borders mark selected cells;
+selection is independent of row selection and survives virtualization/scrolling.
+
+The right panel shows a **Value** field and **Apply to N cells**. This can update
+fields with different names and from different component types, including several
+fields on the same asset. Selected fields must have the same serialized and declared
+C# type; mixed int/string selections are explained and cannot be applied. Supported
+scalar values include integers, floating-point numbers, strings, booleans, enums,
+colors, vectors and object references. Complex fields continue to use Edit… in row
+editing mode. Shared references and missing components cannot be selected.
+
+Apply preflights every target, including read-only state, type compatibility and
+Min/Range constraints, before writing. Only selected field values change; all writes
+are grouped into one Undo action. Filtering drops hidden cells from the selection.
+Switch off Select cells to resume inline editing and the existing row-selection
+editor. Changing the asset type or Components field clears the cell selection.

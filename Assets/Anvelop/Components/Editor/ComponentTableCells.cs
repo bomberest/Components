@@ -1,0 +1,133 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using UnityEditor;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace Anvelop.Components.Editor
+{
+    [Serializable]
+    internal sealed class ComponentTableCell
+    {
+        [SerializeField] internal Object Owner;
+        [SerializeField] private string componentType;
+        [SerializeField] internal string Path;
+        internal Type ComponentType => Type.GetType(componentType ?? "", false);
+        internal string ColumnKey => ComponentType?.FullName + ":" + Path;
+        internal string Key => (Owner != null ? Owner.GetInstanceID() : 0) + ":" + componentType + ":" + Path;
+        internal ComponentTableCell(Object owner, Type type, string path)
+        { Owner = owner; componentType = type.AssemblyQualifiedName; Path = path; }
+    }
+
+    internal static class ComponentTableCells
+    {
+        internal static SerializedProperty Find(SerializedObject serialized, string containerPath, ComponentTableCell cell)
+        {
+            var container = ComponentRequirementsValidator.FindContainer(serialized, containerPath);
+            var component = container == null ? null : ComponentEditorOperations.Find(container, cell.ComponentType);
+            if (component == null || component.managedReferenceValue is SharedComponentReference || string.IsNullOrEmpty(cell.Path)) return null;
+            return component.FindPropertyRelative(cell.Path);
+        }
+
+        internal static bool Supported(SerializedProperty property)
+        {
+            if (property == null || !property.editable) return false;
+            switch (property.propertyType)
+            {
+                case SerializedPropertyType.Integer: case SerializedPropertyType.Float:
+                case SerializedPropertyType.String: case SerializedPropertyType.Boolean:
+                case SerializedPropertyType.Enum: case SerializedPropertyType.Color:
+                case SerializedPropertyType.ObjectReference: case SerializedPropertyType.LayerMask:
+                case SerializedPropertyType.Vector2: case SerializedPropertyType.Vector3:
+                case SerializedPropertyType.Vector4: case SerializedPropertyType.Quaternion:
+                case SerializedPropertyType.Vector2Int: case SerializedPropertyType.Vector3Int:
+                case SerializedPropertyType.Character: case SerializedPropertyType.Hash128: return true;
+                default: return false;
+            }
+        }
+
+        internal static bool CanSelect(ComponentTableCell cell, string containerPath)
+        {
+            if (cell?.Owner == null || !ComponentRequirementsValidator.CanEdit(cell.Owner)) return false;
+            using (var serialized = new SerializedObject(cell.Owner)) return Supported(Find(serialized, containerPath, cell));
+        }
+
+        private static FieldInfo Field(ComponentTableCell cell)
+        {
+            var type = cell.ComponentType;
+            FieldInfo field = null;
+            foreach (var part in cell.Path.Split('.'))
+            {
+                field = null;
+                for (var current = type; current != null && field == null; current = current.BaseType)
+                    field = current.GetField(part, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+                if (field == null) return null;
+                type = field.FieldType;
+            }
+            return field;
+        }
+
+        internal static string Compatibility(ComponentTableCell cell, SerializedProperty property) =>
+            property.propertyType + ":" + property.type + ":" + Field(cell)?.FieldType.AssemblyQualifiedName;
+
+        // Resolve each path afresh: sorting, Undo, filtering and shared-source changes
+        // must never redirect an edit to a different component or write through a link.
+        internal static string Apply(IReadOnlyList<ComponentTableCell> cells, string containerPath,
+            ComponentTableCell origin, SerializedProperty value)
+        {
+            if (cells.Count == 0) return "Select editable cells first.";
+            var expected = Compatibility(origin, value);
+            var desired = value.boxedValue;
+            var owners = new Dictionary<Object, SerializedObject>();
+            var fields = new List<SerializedProperty>();
+            try
+            {
+                foreach (var cell in cells)
+                {
+                    if (cell.Owner == null || !ComponentRequirementsValidator.CanEdit(cell.Owner)) return "A selected asset is unavailable or read-only. Select the cells again.";
+                    if (!owners.TryGetValue(cell.Owner, out var serialized)) owners[cell.Owner] = serialized = new SerializedObject(cell.Owner);
+                    var target = Find(serialized, containerPath, cell);
+                    if (!Supported(target)) return "A selected field is missing or read-only. No changes were applied.";
+                    if (Compatibility(cell, target) != expected) return "Select fields of the same type. No changes were applied.";
+                    if (target.propertyType == SerializedPropertyType.Integer || target.propertyType == SerializedPropertyType.Float)
+                    {
+                        var number = Convert.ToDouble(desired);
+                        var attributes = Field(cell)?.GetCustomAttributes(true) ?? Array.Empty<object>();
+                        foreach (var attribute in attributes)
+                        {
+                            if (attribute is MinAttribute min && number < min.min)
+                                return $"{cell.Owner.name} / {target.displayName} requires a value of at least {min.min}.";
+                            if (attribute is RangeAttribute range && (number < range.min || number > range.max))
+                                return $"{cell.Owner.name} / {target.displayName} requires {range.min}–{range.max}.";
+                        }
+                    }
+                    fields.Add(target);
+                }
+                Undo.IncrementCurrentGroup();
+                var group = Undo.GetCurrentGroup();
+                Undo.SetCurrentGroupName($"Edit {cells.Count} component cells");
+                try
+                {
+                    foreach (var field in fields) field.boxedValue = desired;
+                    foreach (var serialized in owners.Values)
+                    {
+                        serialized.ApplyModifiedProperties();
+                        var container = ComponentRequirementsValidator.FindContainer(serialized, containerPath);
+                        ComponentEditorOperations.Sort(ComponentEditorOperations.List(container));
+                        serialized.ApplyModifiedProperties();
+                    }
+                    Undo.CollapseUndoOperations(group);
+                }
+                catch
+                {
+                    Undo.RevertAllDownToGroup(group);
+                    throw;
+                }
+                return null;
+            }
+            finally { foreach (var serialized in owners.Values) serialized.Dispose(); }
+        }
+    }
+}
