@@ -10,10 +10,15 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4b85f518ea7034f709e24b48f8266a62, type: 3}
-  m_Name: Components
+  m_Name: Weapon Default
   m_EditorClassIdentifier: 
   _components:
-    _components: []
+    _components:
+    - rid: 3785708195592011883
   references:
     version: 2
-    RefIds: []
+    RefIds:
+    - rid: 3785708195592011883
+      type: {class: Cost, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
+      data:
+        _amount: 20
