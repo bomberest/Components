@@ -14,11 +14,26 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _components:
     _components:
-    - rid: 3785708157033512968
+    - rid: 3785708197574083138
+    - rid: 3785708197574083385
+    - rid: 3785708204141838417
+    - rid: 3785708204141838459
   references:
     version: 2
     RefIds:
-    - rid: 3785708157033512968
+    - rid: 3785708197574083138
       type: {class: TitleLocalization, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
       data:
-        _key: hello
+        _key: key
+    - rid: 3785708197574083385
+      type: {class: Ammo, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
+      data:
+        _amount: 0
+    - rid: 3785708204141838417
+      type: {class: Power, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
+      data:
+        _amount: 20
+    - rid: 3785708204141838459
+      type: {class: Speed, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
+      data:
+        _amount: 10

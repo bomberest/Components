@@ -14,18 +14,33 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _components:
     _components:
-    - rid: 3785708157033512968
+    - rid: 3785708197574083333
+    - rid: 3785708197574083384
     - rid: 3785708195592011903
+    - rid: 3785708204141838416
+    - rid: 3785708204141838458
   references:
     version: 2
     RefIds:
-    - rid: 3785708157033512968
-      type: {class: TitleLocalization, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
-      data:
-        _key: hello
     - rid: 3785708195592011903
       type: {class: SharedComponentReference, ns: Anvelop.Components, asm: Anvelop.Components}
       data:
         _source: {fileID: 11400000, guid: e99681acbfdfe4c4992bfac6366d98cd, type: 2}
         _typeName: Anvelop.Components.Samples.Cost, Anvelop.Components.Samples, Version=0.0.0.0,
           Culture=neutral, PublicKeyToken=null
+    - rid: 3785708197574083333
+      type: {class: TitleLocalization, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
+      data:
+        _key: hello
+    - rid: 3785708197574083384
+      type: {class: Ammo, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
+      data:
+        _amount: 0
+    - rid: 3785708204141838416
+      type: {class: Power, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
+      data:
+        _amount: 20
+    - rid: 3785708204141838458
+      type: {class: Speed, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
+      data:
+        _amount: 10

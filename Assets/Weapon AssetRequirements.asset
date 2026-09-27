@@ -15,6 +15,10 @@ MonoBehaviour:
   _assetScript: {fileID: 11500000, guid: a1424f93892e04136a093f6c1583072e, type: 3}
   _containerPath: _components
   _requiredTypes:
-  - Anvelop.Components.Samples.Cost, Anvelop.Components.Samples, Version=0.0.0.0,
+  - Anvelop.Components.Samples.Speed, Anvelop.Components.Samples, Version=0.0.0.0,
+    Culture=neutral, PublicKeyToken=null
+  - Anvelop.Components.Samples.Power, Anvelop.Components.Samples, Version=0.0.0.0,
+    Culture=neutral, PublicKeyToken=null
+  - Anvelop.Components.Samples.Ammo, Anvelop.Components.Samples, Version=0.0.0.0,
     Culture=neutral, PublicKeyToken=null
   _parent: {fileID: 11400000, guid: afed55558bb314e96861d9934cb9d933, type: 2}
