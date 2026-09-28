@@ -77,15 +77,25 @@ namespace Anvelop.Components.Editor
         internal static string Apply(IReadOnlyList<ComponentTableCell> cells, string containerPath,
             ComponentTableCell origin, SerializedProperty value)
         {
+            return ApplyValues(cells, containerPath,
+                Enumerable.Repeat(value.boxedValue, cells.Count).ToArray(),
+                Enumerable.Repeat(Compatibility(origin, value), cells.Count).ToArray());
+        }
+
+        internal static string ApplyValues(IReadOnlyList<ComponentTableCell> cells, string containerPath,
+            IReadOnlyList<object> values, IReadOnlyList<string> types)
+        {
             if (cells.Count == 0) return "Select editable cells first.";
-            var expected = Compatibility(origin, value);
-            var desired = value.boxedValue;
+            if (cells.Count != values.Count || cells.Count != types.Count) return "Clipboard dimensions do not match the selection.";
             var owners = new Dictionary<Object, SerializedObject>();
             var fields = new List<SerializedProperty>();
             try
             {
-                foreach (var cell in cells)
+                for (var i = 0; i < cells.Count; i++)
                 {
+                    var cell = cells[i];
+                    var desired = values[i];
+                    var expected = types[i];
                     if (cell.Owner == null || !ComponentRequirementsValidator.CanEdit(cell.Owner)) return "A selected asset is unavailable or read-only. Select the cells again.";
                     if (!owners.TryGetValue(cell.Owner, out var serialized)) owners[cell.Owner] = serialized = new SerializedObject(cell.Owner);
                     var target = Find(serialized, containerPath, cell);
@@ -110,7 +120,7 @@ namespace Anvelop.Components.Editor
                 Undo.SetCurrentGroupName($"Edit {cells.Count} component cells");
                 try
                 {
-                    foreach (var field in fields) field.boxedValue = desired;
+                    for (var i = 0; i < fields.Count; i++) fields[i].boxedValue = values[i];
                     foreach (var serialized in owners.Values)
                     {
                         serialized.ApplyModifiedProperties();

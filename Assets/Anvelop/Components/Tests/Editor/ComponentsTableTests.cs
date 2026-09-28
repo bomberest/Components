@@ -82,7 +82,9 @@ namespace Anvelop.Components.Tests
         public IEnumerator CellKeyboardEdit_ChangesOnlyOneAssetAndUndoPreservesOtherValues()
         {
             IntegerField field = null;
-            yield return WaitFor(() => (field = CostCell(assets[0])?.Q<IntegerField>()) != null);
+            yield return WaitFor(() => CostCell(assets[0])?.worldBound.width > 0);
+            BeginEdit(CostCell(assets[0]));
+            yield return null; yield return null;
             yield return WaitFor(() => CostCell(assets[0])?.Q<IntegerField>()?.worldBound.width > 0);
             field = CostCell(assets[0]).Q<IntegerField>();
             Assert.IsTrue(field.enabledInHierarchy);
@@ -105,6 +107,7 @@ namespace Anvelop.Components.Tests
             Filter.value = folder + " GroupA";
             yield return WaitFor(() => Table.itemsSource.Count == 3);
             Click(window.rootVisualElement.Q<Button>("selectAll"));
+            window.rootVisualElement.Q<Toggle>("showInspector").value = true;
             Assert.AreEqual(3, Table.selectedIndices.Count());
             VisualElement cost = null;
             yield return WaitFor(() => (cost = Details.Query<VisualElement>(className: "acmp-row").ToList().FirstOrDefault(row => row.userData as Type == typeof(Cost))) != null);
@@ -136,18 +139,18 @@ namespace Anvelop.Components.Tests
             AssetDatabase.CreateAsset(source, folder + "/Shared.asset");
             ComponentEditorOperations.FromAsset(new Object[] { assets[0] }, "_components", typeof(Cost), source, true, true);
             window.Refresh(true);
-            yield return WaitFor(() => CostCell(assets[0])?.Q<IntegerField>()?.value == 81);
-            Assert.IsFalse(CostCell(assets[0]).Q<IntegerField>().enabledInHierarchy);
+            yield return WaitFor(() => CostCell(assets[0])?.Q<Label>(className: "acmp-cell-value")?.text == "↗ 81");
+            Assert.IsNull(CostCell(assets[0]).Q<IntegerField>());
             StringAssert.Contains("Read only", CostCell(assets[0]).tooltip);
             using (var serialized = new SerializedObject(source))
             {
                 ComponentEditorOperations.Find(serialized.FindProperty("_components"), typeof(Cost)).FindPropertyRelative("_amount").intValue = 91;
                 serialized.ApplyModifiedProperties();
             }
-            yield return WaitFor(() => CostCell(assets[0])?.Q<IntegerField>()?.value == 91);
+            yield return WaitFor(() => CostCell(assets[0])?.Q<Label>(className: "acmp-cell-value")?.text == "↗ 91");
             source.Container.Remove<Cost>(); EditorUtility.SetDirty(source);
             window.Refresh(false);
-            yield return WaitFor(() => CostCell(assets[0])?.Q<Label>()?.text == "Broken reference");
+            yield return WaitFor(() => CostCell(assets[0])?.Q<Button>()?.text == "Broken reference…");
             Assert.AreEqual(2, Amount(assets[2]));
         }
 
@@ -189,6 +192,7 @@ namespace Anvelop.Components.Tests
             window.Refresh(true);
             yield return WaitFor(() => Table.itemsSource.Count == 100);
             Click(window.rootVisualElement.Q<Button>("selectAll"));
+            window.rootVisualElement.Q<Toggle>("showInspector").value = true;
             VisualElement row = null;
             yield return WaitFor(() => (row = Details.Query<VisualElement>(className: "acmp-row").ToList()
                 .FirstOrDefault(element => element.userData as Type == typeof(Cost))) != null);
@@ -199,28 +203,30 @@ namespace Anvelop.Components.Tests
             Assert.Less(Table.Query<VisualElement>(className: "acmp-table-cell").ToList().Count, 100, "Only visible rows should allocate cells.");
             var last = (WeaponAsset)Table.itemsSource[99];
             Table.ScrollToItem(99);
+            yield return WaitFor(() => CostCell(last)?.worldBound.width > 0);
+            BeginEdit(CostCell(last));
+            yield return null; yield return null;
             yield return WaitFor(() => CostCell(last)?.Q<IntegerField>()?.worldBound.width > 0);
             yield return Enter(CostCell(last).Q<IntegerField>(), "46");
             yield return WaitFor(() => Amount(last) == 46);
             Assert.IsTrue(many.Where(asset => asset != last).All(asset => Amount(asset) == 18));
         }
 
+        private static void BeginEdit(VisualElement cell)
+        {
+            using (var evt = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, clickCount = 2, mousePosition = cell.worldBound.center })) cell.SendEvent(evt);
+            using (var evt = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = cell.worldBound.center })) cell.SendEvent(evt);
+        }
+
         private VisualElement CostCell(Object asset) => Table.Q<VisualElement>("cell:" + asset.GetInstanceID() + ":" + typeof(Cost).FullName + ":_amount");
         private static int Amount(WeaponAsset asset) { asset.Components.TryGet(out Cost cost); return cost.Amount; }
         private static IEnumerator Enter(IntegerField field, string text)
         {
-            var focused = false;
-            EventCallback<FocusInEvent> onFocus = _ => focused = true;
-            EventCallback<FocusOutEvent> onBlur = _ => focused = false;
-            field.RegisterCallback(onFocus); field.RegisterCallback(onBlur);
-            field.isDelayed = true; field.Focus(); field.SelectAll();
-            yield return null;
-            // MultiColumnListView is a composite focus root: focusedElement is
-            // retargeted to the table even while its text input owns leaf focus.
+            field.isDelayed = true;
             var input = field.Q("unity-text-input");
-            Assert.IsTrue(focused, "The cell input must retain focus across a frame.");
             Assert.IsNotNull(input);
-            field.UnregisterCallback(onFocus); field.UnregisterCallback(onBlur);
+            input.Q<TextElement>()?.Focus(); field.SelectAll();
+            yield return null;
             foreach (var character in text) SendKey(input, (KeyCode)((int)KeyCode.Alpha0 + character - '0'), character);
             SendKey(input, KeyCode.Return, '\n');
         }

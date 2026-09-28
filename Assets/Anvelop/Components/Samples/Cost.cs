@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace Anvelop.Components.Samples
 {
@@ -15,20 +16,30 @@ namespace Anvelop.Components.Samples
         }
         int IComponentOrder.Order => 10;
     }
-    
+
     [Serializable]
     public sealed class Power : IComponent, IComponentOrder
     {
+        [FormerlySerializedAs("_amount")]
         [SerializeField, Min(0)]
-        private int _amount;
-        public int Amount
+        private int _min;
+        public int Min
         {
-            get => _amount;
-            set => _amount = Mathf.Max(0, value);
+            get => _min;
+            set => _min = Mathf.Max(0, value);
         }
+
+        [SerializeField, Min(0)]
+        private int _max;
+        public int Max
+        {
+            get => _max;
+            set => _max = Mathf.Max(0, value);
+        }
+
         int IComponentOrder.Order => 10;
     }
-    
+
     [Serializable]
     public sealed class Ammo : IComponent, IComponentOrder
     {
@@ -41,7 +52,7 @@ namespace Anvelop.Components.Samples
         }
         int IComponentOrder.Order => 10;
     }
-    
+
     [Serializable]
     public sealed class Speed : IComponent, IComponentOrder
     {

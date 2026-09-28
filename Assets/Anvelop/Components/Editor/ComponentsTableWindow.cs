@@ -21,6 +21,11 @@ namespace Anvelop.Components.Editor
         private readonly HashSet<CellBinding> _cells = new HashSet<CellBinding>();
         private MultiColumnListView _table;
         private ScrollView _details;
+        private VisualElement _cellEditor;
+        private VisualElement _tableFeedback;
+        private TwoPaneSplitView _split;
+        private Toggle _inspectorToggle;
+        private readonly Dictionary<string, ComponentTableCell> _columnFields = new Dictionary<string, ComponentTableCell>();
         private Label _summary;
         private HelpBox _message;
         private PopupField<string> _containers;
@@ -47,7 +52,6 @@ namespace Anvelop.Components.Editor
             window._script = MonoScript.FromScriptableObject(first);
             window._containerPath = path;
             window._query = "";
-            window._cellMode = false;
             window._selectedCells.Clear(); window._cellAnchor = null;
             window._selected = owners.Where(owner => owner != null && owner.GetType() == first.GetType()).Distinct().ToList();
             window.CreateGUI();
@@ -68,6 +72,7 @@ namespace Anvelop.Components.Editor
             Undo.undoRedoPerformed -= ValuesChanged;
             ObjectChangeEvents.changesPublished -= ObjectsChanged;
             ReleaseDetails();
+            ReleaseCellDraft();
             ReleaseCells();
         }
 
@@ -96,6 +101,7 @@ namespace Anvelop.Components.Editor
         public void CreateGUI()
         {
             ReleaseDetails();
+            ReleaseCellDraft();
             ReleaseCells();
             _structureKey = null;
             _queued = false;
@@ -137,36 +143,51 @@ namespace Anvelop.Components.Editor
             var selectionBar = new VisualElement(); selectionBar.AddToClassList("acmp-window-toolbar");
             void SelectionButton(string title, string name, Action click)
             { var button = ComponentsEditorUI.Button(title, click); button.name = name; selectionBar.Add(button); }
-            selectionBar.Add(ComponentsEditorUI.Text("Selection", "acmp-muted"));
+            selectionBar.Add(ComponentsEditorUI.Text("Assets", "acmp-muted"));
             SelectionButton("All", "selectAll", () => SetSelection(_visible));
             SelectionButton("None", "selectNone", () => SetSelection(Array.Empty<Object>()));
             SelectionButton("Invert", "selectInvert", () => SetSelection(_visible.Where(asset => !_selected.Contains(asset)).ToArray()));
             SelectionButton("Select in Project", "selectInProject", () => Selection.objects = _selected.ToArray());
             root.Add(selectionBar);
+            _inspectorToggle = new Toggle("Inspector") { name = "showInspector" };
+            selectionBar.Add(_inspectorToggle);
+            _inspectorToggle.RegisterValueChangedCallback(evt =>
+            {
+                if (evt.newValue) _split.UnCollapse(); else _split.CollapseChild(1);
+                ShowDetails();
+            });
             ConfigureCellToolbar(selectionBar);
-            var hint = ComponentsEditorUI.Text("Cells edit one asset. The selection editor changes all selected assets together.", "acmp-muted");
+            _cellEditor = new VisualElement { name = "cellEditor" };
+            _cellEditor.AddToClassList("acmp-cell-editor"); root.Add(_cellEditor);
+            var hint = ComponentsEditorUI.Text("Click: select · Shift / drag: range · Ctrl/Cmd: add · F2: edit · Ctrl/Cmd+C / V: copy / paste", "acmp-muted");
             hint.name = "tableHint";
             hint.AddToClassList("acmp-table-hint"); root.Add(hint);
             _message = new HelpBox("", HelpBoxMessageType.Info); root.Add(_message);
-            var split = new TwoPaneSplitView(1, 340, TwoPaneSplitViewOrientation.Horizontal);
+            var split = _split = new TwoPaneSplitView(1, 340, TwoPaneSplitViewOrientation.Horizontal);
             split.AddToClassList("acmp-table-body");
             _table = new MultiColumnListView
             {
                 name = "assetTable", itemsSource = _visible, selectionType = SelectionType.Multiple,
                 fixedItemHeight = 32, showAlternatingRowBackgrounds = AlternatingRowBackground.ContentOnly
             };
+            _table.columns.reorderable = false;
             _table.AddToClassList("acmp-asset-table");
+            _table.RegisterCallback<KeyDownEvent>(CellKeyDown, TrickleDown.TrickleDown);
             _table.selectionChanged += selection =>
             {
                 if (_changingSelection) return;
                 _selected = selection.OfType<Object>().Where(asset => asset != null).ToList();
-                UpdateSummary(); ShowDetails();
+                _selectedCells.Clear(); _activeCell = null; _cellAnchor = null;
+                PruneCellSelection(); UpdateSummary(); ShowDetails();
             };
             split.Add(_table);
             _details = new ScrollView(ScrollViewMode.Vertical) { name = "selectionEditor" };
             _details.AddToClassList("acmp-table-details");
             split.Add(_details);
             root.Add(split);
+            _tableFeedback = new VisualElement { name = "tableFeedback" };
+            _tableFeedback.AddToClassList("acmp-table-feedback"); root.Add(_tableFeedback);
+            split.CollapseChild(1);
             ConfigureContainers();
             Refresh(true);
         }
@@ -241,8 +262,10 @@ namespace Anvelop.Components.Editor
 
         private void BuildColumns(Dictionary<Type, IComponent> samples)
         {
+            var preferences = _table.columns.ToDictionary(column => column.name, column => (column.width, column.visible));
             ReleaseCells();
             _table.columns.Clear();
+            _columnFields.Clear();
             _table.columns.Add(new Column
             {
                 name = "asset", title = "Asset", width = 200, minWidth = 120,
@@ -283,13 +306,30 @@ namespace Anvelop.Components.Editor
                 }
             }
             finally { buffer.value = null; DestroyImmediate(buffer); }
+            foreach (var column in _table.columns)
+                if (preferences.TryGetValue(column.name, out var preference))
+                { column.width = preference.width; column.visible = preference.visible; }
         }
 
         private void AddFieldColumn(Type type, string relativePath, string title, bool complex)
         {
             var key = type.FullName + ":" + relativePath;
+            _columnFields[key] = new ComponentTableCell(null, type, relativePath);
             _table.columns.Add(new Column
             {
+                makeHeader = () =>
+                {
+                    var header = new VisualElement { name = "header:" + key }; header.AddToClassList("acmp-field-header");
+                    header.Add(ComponentsEditorUI.Text(ObjectNames.NicifyVariableName(type.Name), "acmp-muted"));
+                    header.Add(new Label(title.Length > 0 ? title : "Status"));
+                    header.RegisterCallback<PointerDownEvent>(evt =>
+                    {
+                        if (evt.button != 0 || complex) return;
+                        SelectColumn(type, relativePath, evt.ctrlKey || evt.commandKey);
+                        evt.StopPropagation();
+                    });
+                    return header;
+                },
                 name = key, title = ObjectNames.NicifyVariableName(type.Name) + (title.Length > 0 ? " · " + title : ""),
                 width = 210, minWidth = 100,
                 makeCell = () => { var cell = new VisualElement(); cell.AddToClassList("acmp-table-cell"); return cell; },
@@ -339,6 +379,8 @@ namespace Anvelop.Components.Editor
 
         private void SetSelection(IEnumerable<Object> assets)
         {
+            _selectedCells.Clear(); _activeCell = null; _cellAnchor = null;
+            PruneCellSelection();
             _selected = assets.Where(asset => asset != null && _visible.Contains(asset)).Distinct().ToList();
             _table.SetSelectionWithoutNotify(_selected.Select(asset => _visible.IndexOf(asset)));
             UpdateSummary(); ShowDetails();
@@ -351,12 +393,13 @@ namespace Anvelop.Components.Editor
             _detailsKey = null;
             _details?.Unbind(); _details?.Clear();
             _selectionObject?.Dispose(); _selectionObject = null;
-            ReleaseCellDraft();
+
         }
 
         private void ShowDetails()
         {
-            if (_cellMode) { ShowCellEditor(); return; }
+            ShowCellEditor();
+            if (_inspectorToggle == null || !_inspectorToggle.value) return;
             var key = _containerPath + ":" + string.Join(",", _selected.Where(asset => asset != null).Select(asset => asset.GetInstanceID()));
             if (_detailsKey == key) return;
             ReleaseDetails(); _detailsKey = key;
@@ -372,6 +415,8 @@ namespace Anvelop.Components.Editor
         private void EditDetails(Object asset, Type type)
         {
             if (!_selected.Contains(asset)) SetSelection(new[] { asset });
+            _inspectorToggle.value = true;
+            ShowDetails();
             _details.schedule.Execute(() =>
             {
                 var row = _details.Query<VisualElement>(className: "acmp-row").ToList().FirstOrDefault(element => element.userData as Type == type);
@@ -385,6 +430,8 @@ namespace Anvelop.Components.Editor
             private readonly VisualElement cell;
             private ComponentMultiEditSession session;
             private PropertyField field;
+            private Label display;
+            internal bool Editing;
             private readonly ComponentsTableWindow window;
             internal readonly ComponentTableCell Target;
             internal bool Selectable;
@@ -402,7 +449,11 @@ namespace Anvelop.Components.Editor
                     var raw = entry?.managedReferenceValue as IComponent;
                     if (raw == null || Components.Resolve(raw) == null)
                     {
-                        cell.Add(ComponentsEditorUI.Text(raw is SharedComponentReference ? "Broken reference" : "—", "acmp-muted"));
+                        cell.Add(ComponentsEditorUI.Button(raw is SharedComponentReference ? "Broken reference…" : "＋ Add component", () =>
+                        {
+                            if (raw is SharedComponentReference) window.EditDetails(asset, type);
+                            else { ComponentEditorOperations.Add(new[] { asset }, window._containerPath, type); window.QueueRefresh(false); }
+                        }));
                         cell.tooltip = "Component missing. Use the selection editor to add or repair it.";
                         return;
                     }
@@ -416,22 +467,68 @@ namespace Anvelop.Components.Editor
                 session = new ComponentMultiEditSession(new[] { asset }, window._containerPath, type);
                 var property = session.Property.FindPropertyRelative(path);
                 if (property == null) { cell.Add(ComponentsEditorUI.Text("—", "acmp-muted")); return; }
-                field = new PropertyField(property, "");
                 Selectable = !session.IsReadOnly && ComponentRequirementsValidator.CanEdit(asset) && ComponentTableCells.Supported(property);
-                UpdateSelection();
-                cell.Add(field); field.Bind(session.Serialized);
+                display = new Label(); display.AddToClassList("acmp-cell-value"); cell.Add(display);
+                UpdateSelection(); UpdateDisplay();
+            }
+            private void CreateInput()
+            {
+                if (field != null) return;
+                var property = session.Property.FindPropertyRelative(Target.Path);
+                field = new PropertyField(property, ""); cell.Add(field); field.Bind(session.Serialized);
+                field.RegisterCallback<KeyUpEvent>(evt =>
+                {
+                    if (evt.keyCode == KeyCode.Return || evt.keyCode == KeyCode.Escape)
+                        field.schedule.Execute(() => { EndEdit(); window._table.Focus(); });
+                });
                 field.RegisterCallback<SerializedPropertyChangeEvent>(evt =>
                 {
                     if (session == null || field.panel == null) return;
                     session.Commit(evt.changedProperty.propertyPath);
-                    window.QueueRefresh(false);
+                    UpdateDisplay(); window.QueueRefresh(false);
                 });
             }
-            internal void Sync() => session?.Sync();
+            internal void Sync() { session?.Sync(); UpdateDisplay(); }
+            private void UpdateDisplay()
+            {
+                if (display == null || session == null) return;
+                var value = session.Property.FindPropertyRelative(Target.Path);
+                display.text = (session.IsReadOnly ? "↗ " : "") + Format(value);
+            }
+            private static string Format(SerializedProperty value)
+            {
+                if (value == null) return "—";
+                if (value.propertyType == SerializedPropertyType.Boolean) return value.boolValue ? "True" : "False";
+                if (value.propertyType == SerializedPropertyType.ObjectReference) return value.objectReferenceValue != null ? value.objectReferenceValue.name : "None";
+                if (value.propertyType == SerializedPropertyType.Enum && value.enumValueIndex >= 0 && value.enumValueIndex < value.enumDisplayNames.Length) return value.enumDisplayNames[value.enumValueIndex];
+                return Convert.ToString(value.boxedValue, System.Globalization.CultureInfo.InvariantCulture);
+            }
+            internal void EndEdit() { Editing = false; UpdateSelection(); UpdateDisplay(); }
+            internal void BeginEdit()
+            {
+                if (!Selectable) return;
+                CreateInput();
+                Editing = true; UpdateSelection();
+                var focused = false;
+                field.schedule.Execute(() =>
+                {
+                    var text = field.Q("unity-text-input")?.Q<TextElement>();
+                    var input = (VisualElement)text ?? field.Q<VisualElement>(className: "unity-base-field");
+                    if (input == null || input.worldBound.width <= 0) return;
+                    input.Focus();
+                    field.Q<IntegerField>()?.SelectAll(); field.Q<FloatField>()?.SelectAll(); field.Q<TextField>()?.SelectAll();
+                    focused = true;
+                }).Every(1).Until(() => focused || !Editing);
+            }
             internal void UpdateSelection()
             {
-                cell.EnableInClassList("acmp-table-cell-selected", window._cellMode && window._selectedCells.Any(target => target.Key == Target.Key));
-                if (field != null) field.SetEnabled(!window._cellMode && !session.IsReadOnly && ComponentRequirementsValidator.CanEdit(Target.Owner));
+                cell.EnableInClassList("acmp-table-cell-selected", window._selectedCells.Any(target => target.Key == Target.Key));
+                if (display != null) display.EnableInClassList("acmp-hidden", Editing);
+                if (field != null)
+                {
+                    field.EnableInClassList("acmp-hidden", !Editing);
+                    field.SetEnabled(!session.IsReadOnly && ComponentRequirementsValidator.CanEdit(Target.Owner));
+                }
             }
             public void Dispose()
             {

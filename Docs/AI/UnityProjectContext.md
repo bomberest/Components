@@ -79,16 +79,19 @@ Inspected 2026-09-25, starting commit `7825bcd`.
   expose Table for SO owners in UITK and IMGUI. Column discovery reads serialized
   component fields; cells use single-owner ComponentMultiEditSession buffers and
   are recycled/disposed with the virtualized view. Complex values route to the
-  existing ComponentsMultiEditor in the selection pane. Cell edits affect one
+  existing ComponentsMultiEditor in the optional inspector. Cell edits affect one
   asset; selection-pane edits affect selected owners only. Name/path filter and
   All/None/Invert operate on visible rows. Stable value refresh preserves cells;
   structural changes rebuild them. Shared-reference fields stay read-only.
-- Table cell-selection mode stores owner/component-type/relative-field keys,
-  independent of virtualized visuals and row selection. Root pointer capture handles
-  Ctrl/Cmd toggles and same-column Shift ranges without starting inline edits.
-  ComponentTableCells resolves properties afresh, requires exact serialized/CLR
-  types, rejects shared/missing/read-only targets and validates Min/Range before
-  applying scalar boxed values. Several fields on one owner share a SerializedObject;
-  all selected writes and sorting form one Undo group. A separate temporary buffer
-  stages the common value until explicit Apply. Filtering prunes hidden cell keys;
-  draft buffers are unbound and disposed on selection changes and window close.
+- Table cell selection is always active and stores owner/type/field identities.
+  Ctrl/Cmd toggles arbitrary cells; Shift/drag selects rectangles over visible
+  columns. Field headers select columns; arrows/Tab navigate, F2/double-click opens
+  inline input, Enter focuses the common-value bar. Cells normally render as labels.
+  The full component inspector is optional; complex fields open it on demand.
+  ComponentTableCells resolves targets afresh and preflights exact types, editability
+  and Min/Range before applying a batch with one Undo group. Shared values are never
+  written through. Each owner uses one SerializedObject, including multiple fields.
+  The top value bar stages edits in a temporary buffer. Clipboard TSV supports
+  rectangles and scalar fills for numeric/string/bool/enum fields with quoted text;
+  parsing and validation complete before writes. Filtering prunes hidden cell keys.
+  UI tests exercise keyboard editing, selection, clipboard atomicity and disposal.

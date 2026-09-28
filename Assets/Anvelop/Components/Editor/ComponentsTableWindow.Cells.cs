@@ -10,61 +10,139 @@ namespace Anvelop.Components.Editor
 {
     public sealed partial class ComponentsTableWindow
     {
-        [SerializeField] private bool _cellMode;
         [SerializeField] private List<ComponentTableCell> _selectedCells = new List<ComponentTableCell>();
         private ComponentTableCell _cellAnchor;
         private ComponentEditBuffer _cellDraft;
         private SerializedObject _cellDraftSerialized;
         private Label _cellCount;
+        private string _cellEditorKey;
+        private bool _draggingCells;
+        private bool _cellPointerCaptured;
+        private Vector2 _dragStart;
+        private ComponentTableCell _activeCell;
 
         private void ConfigureCellToolbar(VisualElement toolbar)
         {
-            var rowActions = toolbar.Children().ToArray();
-            var mode = new Toggle("Select cells") { name = "selectCellsMode", value = _cellMode };
-            mode.AddToClassList("acmp-cell-mode"); toolbar.Insert(0, mode);
             _cellCount = ComponentsEditorUI.Text("", "acmp-muted"); toolbar.Add(_cellCount);
-            var column = ComponentsEditorUI.Button("Select column", SelectCellColumn); column.name = "selectCellColumn"; toolbar.Add(column);
+            var column = ComponentsEditorUI.Button("Column", SelectCellColumn); column.name = "selectCellColumn"; toolbar.Add(column);
             var clear = ComponentsEditorUI.Button("Clear cells", () => { _selectedCells.Clear(); UpdateCellSelection(); });
             clear.name = "clearCells"; toolbar.Add(clear);
-            void UpdateMode()
-            {
-                foreach (var element in rowActions) element.EnableInClassList("acmp-hidden", _cellMode);
-                foreach (var element in new VisualElement[] { _cellCount, column, clear }) element.EnableInClassList("acmp-hidden", !_cellMode);
-                var hint = rootVisualElement.Q<Label>("tableHint");
-                if (hint != null) hint.text = _cellMode
-                    ? "Click a cell; Ctrl/Cmd-click adds cells. Shift-click selects a range in one column. Enter a value on the right and Apply."
-                    : "Cells edit one asset. The selection editor changes all selected assets together.";
-                foreach (var cell in _cells) cell.UpdateSelection();
-                if (_details != null) { _detailsKey = null; ShowDetails(); }
-            }
-            mode.RegisterValueChangedCallback(evt => { _cellMode = evt.newValue; UpdateMode(); });
             rootVisualElement.UnregisterCallback<PointerDownEvent>(CellPointerDown, TrickleDown.TrickleDown);
             rootVisualElement.RegisterCallback<PointerDownEvent>(CellPointerDown, TrickleDown.TrickleDown);
-            rootVisualElement.schedule.Execute(UpdateMode);
+            rootVisualElement.UnregisterCallback<PointerMoveEvent>(CellPointerMove);
+            rootVisualElement.RegisterCallback<PointerMoveEvent>(CellPointerMove);
+            rootVisualElement.UnregisterCallback<PointerUpEvent>(CellPointerUp, TrickleDown.TrickleDown);
+            rootVisualElement.RegisterCallback<PointerUpEvent>(CellPointerUp, TrickleDown.TrickleDown);
         }
 
         private void CellPointerDown(PointerDownEvent evt)
         {
-            if (!_cellMode || evt.button != 0) return;
+            _draggingCells = false; _cellPointerCaptured = false;
+            if (evt.button != 0) return;
             var element = evt.target as VisualElement;
             while (element != null && !(element.userData is CellBinding)) element = element.parent;
-            if (!(element?.userData is CellBinding binding)) return;
-            // Capture before the list and its input fields: cell selection must not
-            // change the row selection or start an inline edit.
+            var binding = element?.userData as CellBinding;
+            foreach (var editing in _cells.Where(cell => cell.Editing && cell != binding).ToArray()) editing.EndEdit();
+            if (binding == null || !binding.Selectable || binding.Editing) return;
+            _cellPointerCaptured = true;
             evt.StopImmediatePropagation(); evt.PreventDefault();
-            if (!binding.Selectable) return;
             SelectCell(binding.Target, evt.ctrlKey || evt.commandKey, evt.shiftKey);
+            _table.Focus();
+            if (evt.clickCount == 2) { binding.BeginEdit(); return; }
+            _dragStart = evt.position;
+            _draggingCells = !evt.ctrlKey && !evt.commandKey;
+        }
+
+        private void CellPointerMove(PointerMoveEvent evt)
+        {
+            if (!_draggingCells || evt.pressedButtons != 1 || Vector2.Distance(_dragStart, evt.position) < 5) return;
+            var element = rootVisualElement.panel.Pick(evt.position);
+            while (element != null && !(element.userData is CellBinding)) element = element.parent;
+            if (element?.userData is CellBinding binding && binding.Selectable && binding.Target.Key != _activeCell?.Key)
+                SelectCell(binding.Target, false, true);
+        }
+
+        private void CellPointerUp(PointerUpEvent evt)
+        {
+            _draggingCells = false;
+            if (!_cellPointerCaptured) return;
+            // The native list also selects rows on release. Consume the matching
+            // release so it cannot replace a cell selection with an asset selection.
+            _cellPointerCaptured = false;
+            evt.StopImmediatePropagation(); evt.PreventDefault();
+        }
+
+        private void CellKeyDown(KeyDownEvent evt)
+        {
+            if (_cells.Any(cell => cell.Editing)) return;
+            var current = _activeCell ?? _selectedCells.LastOrDefault();
+            if (current == null) return;
+            if (evt.keyCode == KeyCode.F2)
+                _cells.FirstOrDefault(cell => cell.Target.Key == current.Key)?.BeginEdit();
+            else if (evt.keyCode == KeyCode.Return)
+                _cellEditor.Q("unity-text-input")?.Q<TextElement>()?.Focus();
+            else if (evt.keyCode == KeyCode.Escape)
+            { _selectedCells.Clear(); UpdateCellSelection(); }
+            else if ((evt.ctrlKey || evt.commandKey) && evt.keyCode == KeyCode.C) CopyCells();
+            else if ((evt.ctrlKey || evt.commandKey) && evt.keyCode == KeyCode.V) PasteCells();
+            else
+            {
+                var columns = VisibleFields();
+                var x = columns.FindIndex(column => column.ColumnKey == current.ColumnKey);
+                var y = _visible.IndexOf(current.Owner);
+                switch (evt.keyCode)
+                {
+                    case KeyCode.LeftArrow: x--; break;
+                    case KeyCode.RightArrow: x++; break;
+                    case KeyCode.UpArrow: y--; break;
+                    case KeyCode.DownArrow: y++; break;
+                    case KeyCode.Tab: x += evt.shiftKey ? -1 : 1; break;
+                    default: return;
+                }
+                if (x >= 0 && x < columns.Count && y >= 0 && y < _visible.Count)
+                {
+                    var column = columns[x];
+                    SelectCell(new ComponentTableCell(_visible[y], column.ComponentType, column.Path), false, evt.shiftKey && evt.keyCode != KeyCode.Tab);
+                    if (!_cells.Any(cell => cell.Target.Key == _activeCell?.Key)) _table.ScrollToItem(y);
+                }
+            }
+            evt.StopPropagation(); evt.PreventDefault();
+        }
+
+        private List<ComponentTableCell> VisibleFields() => _table.columns
+            .Where(column => column.visible && _columnFields.ContainsKey(column.name))
+            .Select(column => _columnFields[column.name]).ToList();
+
+        private void SelectColumn(Type type, string path, bool additive)
+        {
+            ClearAssetSelection();
+            if (!additive) _selectedCells.Clear();
+            foreach (var owner in _visible) AddCell(new ComponentTableCell(owner, type, path));
+            _cellAnchor = _selectedCells.FirstOrDefault();
+            _activeCell = _cellAnchor;
+            UpdateCellSelection(); _table.Focus();
+        }
+
+        private void ClearAssetSelection()
+        {
+            _selected.Clear(); _table.SetSelectionWithoutNotify(Array.Empty<int>()); UpdateSummary();
         }
 
         private void SelectCell(ComponentTableCell target, bool additive, bool range)
         {
             if (!ComponentTableCells.CanSelect(target, _containerPath)) return;
-            if (range && _cellAnchor != null && _cellAnchor.ColumnKey == target.ColumnKey && _visible.Contains(_cellAnchor.Owner))
+            ClearAssetSelection();
+            _activeCell = target;
+            if (range && _cellAnchor != null && _visible.Contains(_cellAnchor.Owner))
             {
                 if (!additive) _selectedCells.Clear();
                 var from = _visible.IndexOf(_cellAnchor.Owner); var to = _visible.IndexOf(target.Owner);
+                var columns = VisibleFields();
+                var left = columns.FindIndex(column => column.ColumnKey == _cellAnchor.ColumnKey);
+                var right = columns.FindIndex(column => column.ColumnKey == target.ColumnKey);
                 foreach (var owner in _visible.Skip(Math.Min(from, to)).Take(Math.Abs(to - from) + 1))
-                    AddCell(new ComponentTableCell(owner, target.ComponentType, target.Path));
+                    foreach (var column in columns.Skip(Math.Min(left, right)).Take(Math.Abs(right - left) + 1))
+                        AddCell(new ComponentTableCell(owner, column.ComponentType, column.Path));
             }
             else
             {
@@ -98,6 +176,7 @@ namespace Anvelop.Components.Editor
         {
             _selectedCells.RemoveAll(cell => !CellVisible(cell) || !ComponentTableCells.CanSelect(cell, _containerPath));
             if (_cellAnchor != null && !CellVisible(_cellAnchor)) _cellAnchor = null;
+            if (_activeCell != null && !CellVisible(_activeCell)) _activeCell = null;
             foreach (var cell in _cells) cell.UpdateSelection();
             if (_cellCount != null) _cellCount.text = $"{_selectedCells.Count} cells selected";
         }
@@ -110,6 +189,8 @@ namespace Anvelop.Components.Editor
 
         private void ReleaseCellDraft()
         {
+            _cellEditorKey = null;
+            _cellEditor?.Unbind(); _cellEditor?.Clear();
             _cellDraftSerialized?.Dispose(); _cellDraftSerialized = null;
             if (_cellDraft != null)
             {
@@ -121,12 +202,13 @@ namespace Anvelop.Components.Editor
         private void ShowCellEditor()
         {
             var key = "cells:" + _containerPath + ":" + string.Join("|", _selectedCells.Select(cell => cell.Key));
-            if (_detailsKey == key) return;
-            ReleaseDetails(); _detailsKey = key;
-            _details.Add(ComponentsEditorUI.Text($"Edit cells · {_selectedCells.Count}", "acmp-section-title"));
+            if (_cellEditor == null || _cellEditorKey == key) return;
+            ReleaseCellDraft(); _cellEditorKey = key;
+            var line = new VisualElement(); line.AddToClassList("acmp-cell-edit-line"); _cellEditor.Add(line);
+            line.Add(ComponentsEditorUI.Text(_selectedCells.Count == 0 ? "Value" : $"{_selectedCells.Count} cells", "acmp-section-title"));
             if (_selectedCells.Count == 0)
             {
-                _details.Add(ComponentsEditorUI.Text("Select editable cells in the table. Shared and missing values cannot be selected.", "acmp-muted"));
+                line.Add(ComponentsEditorUI.Text("Select cells to edit a common value. Linked values are read-only.", "acmp-muted"));
                 return;
             }
             var origin = _selectedCells[0];
@@ -142,7 +224,7 @@ namespace Anvelop.Components.Editor
                     if (compatibility == null) { compatibility = kind; firstValue = property.boxedValue; }
                     else if (compatibility != kind)
                     {
-                        _details.Add(new HelpBox("Select fields of the same type, for example only int or only string. No automatic type conversion is performed.", HelpBoxMessageType.Info));
+                        line.Add(new HelpBox("Select fields of the same type, for example only int or only string. No automatic type conversion is performed.", HelpBoxMessageType.Info));
                         return;
                     }
                     else mixed |= !Equals(firstValue, property.boxedValue);
@@ -157,9 +239,10 @@ namespace Anvelop.Components.Editor
             }
             _cellDraftSerialized = new SerializedObject(_cellDraft);
             var value = _cellDraftSerialized.FindProperty("value").FindPropertyRelative(origin.Path);
-            _details.Add(ComponentsEditorUI.Text(mixed ? "Current values differ. Apply replaces every selected field." : "Apply assigns this value to every selected field.", "acmp-muted"));
+            line.Add(ComponentsEditorUI.Text(mixed ? "Mixed values" : origin.Owner.name, "acmp-muted"));
+            line.Add(ComponentsEditorUI.Text("Value", "acmp-muted"));
             var input = new PropertyField(value, "Value") { name = "cellBatchValue" };
-            _details.Add(input); input.Bind(_cellDraftSerialized);
+            line.Add(input); input.Bind(_cellDraftSerialized);
             var feedback = new HelpBox("", HelpBoxMessageType.Info) { name = "cellBatchFeedback" };
             feedback.AddToClassList("acmp-hidden");
             var apply = ComponentsEditorUI.Button($"Apply to {_selectedCells.Count} cells", () =>
@@ -176,7 +259,7 @@ namespace Anvelop.Components.Editor
                 QueueRefresh(false);
             }, true);
             apply.name = "applyCellValue";
-            _details.Add(apply); _details.Add(feedback);
+            line.Add(apply); _tableFeedback.Clear(); _tableFeedback.Add(feedback);
         }
     }
 }

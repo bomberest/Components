@@ -26,15 +26,17 @@ namespace Anvelop.Components.Tests
     public sealed class ComponentTableCellTests
     {
         private string folder;
+        private string previousClipboard;
         private WeaponAsset[] assets;
         private ComponentsTableWindow window;
         private MultiColumnListView Table => window.rootVisualElement.Q<MultiColumnListView>();
-        private ScrollView Details => window.rootVisualElement.Q<ScrollView>("selectionEditor");
+        private VisualElement Details => window.rootVisualElement.Q("cellEditor");
 
         [SetUp]
         public void SetUp()
         {
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) Assert.Ignore("Requires graphics");
+            previousClipboard = EditorGUIUtility.systemCopyBuffer;
             folder = "Assets/CellTest_" + Guid.NewGuid().ToString("N");
             AssetDatabase.CreateFolder("Assets", folder.Substring(7));
             assets = Enumerable.Range(0, 4).Select(i =>
@@ -50,12 +52,12 @@ namespace Anvelop.Components.Tests
             window = EditorWindow.GetWindow<ComponentsTableWindow>();
             window.position = new Rect(80, 80, 1300, 700);
             window.rootVisualElement.Q<ToolbarSearchField>("assetFilter").value = folder;
-            window.rootVisualElement.Q<Toggle>("selectCellsMode").value = true;
         }
 
         [TearDown]
         public void TearDown()
         {
+            EditorGUIUtility.systemCopyBuffer = previousClipboard;
             if (window != null) window.Close();
             AssetDatabase.DeleteAsset(folder);
         }
@@ -125,7 +127,7 @@ namespace Anvelop.Components.Tests
             Assert.AreEqual(10, Cost(0)); Assert.AreEqual(11, Cost(1)); Assert.AreEqual(13, Cost(3));
             window.CreateGUI();
             yield return WaitFor(() => Details.Q<Button>("applyCellValue") != null);
-            Assert.IsTrue(window.rootVisualElement.Q<Toggle>("selectCellsMode").value);
+            Assert.IsNull(window.rootVisualElement.Q<Toggle>("selectCellsMode"));
             yield return WaitFor(() => window.rootVisualElement.Q<Button>("clearCells").worldBound.width > 0);
             Click(window.rootVisualElement.Q<Button>("clearCells"));
             Assert.IsNull(Details.Q<Button>("applyCellValue"));
@@ -180,33 +182,119 @@ namespace Anvelop.Components.Tests
             finally { buffer.value = null; Object.DestroyImmediate(buffer); }
         }
 
+        [UnityTest]
+        public IEnumerator RectangleCopyPaste_UsesVisibleColumnsAndOneUndo()
+        {
+            Columns(typeof(Cost).FullName + ":_amount", typeof(TableCellValues).FullName + ":amount");
+            yield return Ready(assets[0], typeof(Cost), "_amount");
+            Pick(assets[0], typeof(Cost), "_amount");
+            Pick(assets[1], typeof(TableCellValues), "amount", EventModifiers.Shift);
+            Assert.AreEqual(4, Table.Query<VisualElement>(className: "acmp-table-cell-selected").ToList().Count);
+            Key(Table, KeyCode.C, '\0', EventModifiers.Command);
+            Assert.AreEqual("10\t100\n11\t101", EditorGUIUtility.systemCopyBuffer);
+            Pick(assets[2], typeof(Cost), "_amount");
+            Key(Table, KeyCode.V, '\0', EventModifiers.Command);
+            yield return WaitFor(() => Cost(2) == 10 && Values(2).amount == 100 && Cost(3) == 11 && Values(3).amount == 101);
+            Undo.FlushUndoRecordObjects(); Undo.PerformUndo();
+            yield return WaitFor(() => Cost(2) == 12 && Values(2).amount == 102 && Cost(3) == 13);
+            Pick(assets[0], typeof(Cost), "_amount");
+            EditorGUIUtility.systemCopyBuffer = "99\tinvalid";
+            Key(Table, KeyCode.V, '\0', EventModifiers.Command);
+            Assert.AreEqual(10, Cost(0)); Assert.AreEqual(100, Values(0).amount);
+            StringAssert.Contains("No changes", window.rootVisualElement.Q<HelpBox>("clipboardFeedback").text);
+        }
+
+        [UnityTest]
+        public IEnumerator NavigationAndHeaderSelection_WorkWithoutSelectionMode()
+        {
+            Columns(typeof(Cost).FullName + ":_amount", typeof(TableCellValues).FullName + ":amount");
+            yield return Ready(assets[0], typeof(Cost), "_amount");
+            Pick(assets[0], typeof(Cost), "_amount");
+            Key(Table, KeyCode.RightArrow, '\0');
+            Assert.IsTrue(Cell(assets[0], typeof(TableCellValues), "amount").ClassListContains("acmp-table-cell-selected"));
+            Key(Table, KeyCode.DownArrow, '\0', EventModifiers.Shift);
+            Assert.AreEqual(2, Table.Query<VisualElement>(className: "acmp-table-cell-selected").ToList().Count);
+            Key(Table, KeyCode.F2, '\0');
+            yield return null; yield return null;
+            yield return WaitFor(() => Cell(assets[1], typeof(TableCellValues), "amount").Q<IntegerField>()?.worldBound.width > 0);
+            yield return new WaitForSecondsRealtime(.1f);
+            yield return TypeValue(Cell(assets[1], typeof(TableCellValues), "amount").Q<IntegerField>(), "77", false);
+            yield return WaitFor(() => Values(1).amount == 77);
+            Assert.AreEqual(100, Values(0).amount);
+        }
+
+        [UnityTest]
+        public IEnumerator DragHeaderAndMissingComponent_WorkInTheGrid()
+        {
+            Columns(typeof(Cost).FullName + ":_amount", typeof(TableCellValues).FullName + ":amount");
+            yield return Ready(assets[0], typeof(Cost), "_amount");
+            var first = Cell(assets[0], typeof(Cost), "_amount");
+            var last = Cell(assets[1], typeof(TableCellValues), "amount");
+            using (var evt = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = first.worldBound.center })) first.SendEvent(evt);
+            using (var evt = PointerMoveEvent.GetPooled(new Event { type = EventType.MouseDrag, button = 0, mousePosition = last.worldBound.center })) last.SendEvent(evt);
+            using (var evt = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = last.worldBound.center })) last.SendEvent(evt);
+            Assert.AreEqual(4, Table.Query<VisualElement>(className: "acmp-table-cell-selected").ToList().Count);
+            var header = Table.Q("header:" + typeof(Cost).FullName + ":_amount");
+            using (var evt = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = header.worldBound.center })) header.SendEvent(evt);
+            using (var evt = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = header.worldBound.center })) header.SendEvent(evt);
+            Assert.AreEqual(4, Table.Query<VisualElement>(className: "acmp-table-cell-selected").ToList().Count);
+            Assert.IsTrue(Cell(assets[3], typeof(Cost), "_amount").ClassListContains("acmp-table-cell-selected"));
+            assets[2].Components.Remove<Cost>(); EditorUtility.SetDirty(assets[2]); window.Refresh(false);
+            yield return null; yield return null;
+            yield return WaitFor(() => Cell(assets[2], typeof(Cost), "_amount")?.Q<Button>()?.worldBound.width > 0);
+            Click(Cell(assets[2], typeof(Cost), "_amount").Q<Button>());
+            yield return WaitFor(() => assets[2].Components.Components.OfType<Cost>().Any());
+            Assert.IsFalse(Table.columns.First(column => column.name.EndsWith(":text")).visible, "Structural refresh preserves hidden columns.");
+        }
+
+        [Test]
+        public void ClipboardParser_PreservesQuotedStringsAndRejectsUnevenRows()
+        {
+            var parsed = ComponentsTableWindow.ParseCells("\"hello\tworld\"\t\"line1\nline2\"\r\n\"a\"\"b\"\tx\r\n");
+            CollectionAssert.AreEqual(new[] { "hello\tworld", "line1\nline2" }, parsed[0]);
+            CollectionAssert.AreEqual(new[] { "a\"b", "x" }, parsed[1]);
+            Assert.Throws<FormatException>(() => ComponentsTableWindow.ParseCells("a\tb\nc"));
+        }
+
         private int Cost(int index) { assets[index].Components.TryGet(out Cost cost); return cost.Amount; }
         private TableCellValues Values(int index) { assets[index].Components.TryGet(out TableCellValues values); return values; }
         private VisualElement Cell(Object owner, Type type, string path) => Table.Q<VisualElement>("cell:" + owner.GetInstanceID() + ":" + type.FullName + ":" + path);
         private void Columns(params string[] names) { foreach (var column in Table.columns) column.visible = column.name == "asset" || names.Contains(column.name); }
-        private IEnumerator Ready(Object owner, Type type, string path) => WaitFor(() => Cell(owner, type, path)?.worldBound.width > 0);
+        private IEnumerator Ready(Object owner, Type type, string path)
+        {
+            yield return null; yield return null;
+            yield return WaitFor(() =>
+            {
+                var cell = Cell(owner, type, path);
+                if (cell == null || cell.worldBound.width <= 0) return false;
+                var hit = cell.panel.Pick(cell.worldBound.center);
+                return hit == cell || cell.Contains(hit);
+            });
+        }
         private void Pick(Object owner, Type type, string path, EventModifiers modifiers = EventModifiers.None)
         {
             var cell = Cell(owner, type, path); Assert.IsNotNull(cell);
             using (var evt = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = cell.worldBound.center, modifiers = modifiers })) cell.SendEvent(evt);
             using (var evt = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = cell.worldBound.center, modifiers = modifiers })) cell.SendEvent(evt);
         }
-        private static IEnumerator TypeValue(IntegerField field, string text)
+        private static IEnumerator TypeValue(IntegerField field, string text, bool focus = true)
         {
-            field.isDelayed = true; field.Focus(); field.SelectAll(); yield return null;
+            field.isDelayed = true;
+            if (focus) field.Q("unity-text-input")?.Q<TextElement>()?.Focus();
+            field.SelectAll(); yield return null;
             foreach (var ch in text) Key(field.Q("unity-text-input"), (KeyCode)((int)KeyCode.Alpha0 + ch - '0'), ch);
             Key(field.Q("unity-text-input"), KeyCode.Return, '\n'); yield return null;
         }
         private static IEnumerator TypeText(TextField field, string text)
         {
-            field.isDelayed = true; field.Focus(); field.SelectAll(); yield return null;
+            field.isDelayed = true; field.Q("unity-text-input")?.Q<TextElement>()?.Focus(); field.SelectAll(); yield return null;
             foreach (var ch in text) Key(field.Q("unity-text-input"), KeyCode.None, ch);
             Key(field.Q("unity-text-input"), KeyCode.Return, '\n'); yield return null;
         }
-        private static void Key(VisualElement input, KeyCode code, char ch)
+        private static void Key(VisualElement input, KeyCode code, char ch, EventModifiers modifiers = EventModifiers.None)
         {
-            using (var evt = KeyDownEvent.GetPooled(new Event { type = EventType.KeyDown, keyCode = code, character = ch })) input.SendEvent(evt);
-            using (var evt = KeyUpEvent.GetPooled(new Event { type = EventType.KeyUp, keyCode = code, character = ch })) input.SendEvent(evt);
+            using (var evt = KeyDownEvent.GetPooled(new Event { type = EventType.KeyDown, keyCode = code, character = ch, modifiers = modifiers })) input.SendEvent(evt);
+            using (var evt = KeyUpEvent.GetPooled(new Event { type = EventType.KeyUp, keyCode = code, character = ch, modifiers = modifiers })) input.SendEvent(evt);
         }
         private static void Click(Button button)
         {
