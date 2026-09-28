@@ -21,6 +21,9 @@ namespace Anvelop.Components.Editor
         private readonly HashSet<CellBinding> _cells = new HashSet<CellBinding>();
         private MultiColumnListView _table;
         private ScrollView _details;
+        private VisualElement _componentGroups;
+        private readonly Dictionary<Type, Label> _groupLabels = new Dictionary<Type, Label>();
+        private bool _groupLayoutQueued;
         private VisualElement _cellEditor;
         private VisualElement _tableFeedback;
         private TwoPaneSplitView _split;
@@ -104,9 +107,11 @@ namespace Anvelop.Components.Editor
             ReleaseCellDraft();
             ReleaseCells();
             _structureKey = null;
+            _componentGroups = null;
             _queued = false;
             var root = rootVisualElement;
             root.Clear();
+            _groupLayoutQueued = false;
             ComponentsEditorUI.ApplyTheme(root);
             root.AddToClassList("acmp-table-window");
             var toolbar = new VisualElement(); toolbar.AddToClassList("acmp-window-toolbar");
@@ -180,7 +185,16 @@ namespace Anvelop.Components.Editor
                 _selectedCells.Clear(); _activeCell = null; _cellAnchor = null;
                 PruneCellSelection(); UpdateSummary(); ShowDetails();
             };
-            split.Add(_table);
+            var grid = new VisualElement(); grid.AddToClassList("acmp-table-grid");
+            _componentGroups = new VisualElement { name = "componentGroups" };
+            _componentGroups.AddToClassList("acmp-table-groups");
+            _componentGroups.RegisterCallback<GeometryChangedEvent>(_ => QueueGroupLayout());
+            grid.Add(_componentGroups);
+            grid.Add(_table);
+            var tableScroll = _table.Q<ScrollView>();
+            tableScroll.horizontalScroller.valueChanged += _ => QueueGroupLayout();
+            tableScroll.contentViewport.RegisterCallback<GeometryChangedEvent>(_ => QueueGroupLayout());
+            split.Add(grid);
             _details = new ScrollView(ScrollViewMode.Vertical) { name = "selectionEditor" };
             _details.AddToClassList("acmp-table-details");
             split.Add(_details);
@@ -266,6 +280,8 @@ namespace Anvelop.Components.Editor
             ReleaseCells();
             _table.columns.Clear();
             _columnFields.Clear();
+            _groupLabels.Clear();
+            _componentGroups.Clear();
             _table.columns.Add(new Column
             {
                 name = "asset", title = "Asset", width = 200, minWidth = 120,
@@ -279,6 +295,12 @@ namespace Anvelop.Components.Editor
             {
                 foreach (var pair in samples.OrderBy(pair => pair.Key.Name, StringComparer.OrdinalIgnoreCase))
                 {
+                    var group = new Label(ObjectNames.NicifyVariableName(pair.Key.Name))
+                    { name = "group:" + pair.Key.FullName, tooltip = pair.Key.FullName };
+                    group.AddToClassList("acmp-table-group");
+                    group.EnableInClassList("acmp-table-group-alternate", _groupLabels.Count % 2 != 0);
+                    _groupLabels.Add(pair.Key, group);
+                    _componentGroups.Add(group);
                     if (pair.Value == null) { AddFieldColumn(pair.Key, "", "Status", true); continue; }
                     buffer.value = pair.Value;
                     using (var serialized = new SerializedObject(buffer))
@@ -309,6 +331,49 @@ namespace Anvelop.Components.Editor
             foreach (var column in _table.columns)
                 if (preferences.TryGetValue(column.name, out var preference))
                 { column.width = preference.width; column.visible = preference.visible; }
+            QueueGroupLayout();
+        }
+
+        private void QueueGroupLayout()
+        {
+            if (_groupLayoutQueued || _componentGroups == null) return;
+            _groupLayoutQueued = true;
+            _componentGroups.schedule.Execute(() =>
+            {
+                _groupLayoutQueued = false;
+                LayoutComponentGroups();
+            });
+        }
+
+        private void LayoutComponentGroups()
+        {
+            var headers = _table.Query<VisualElement>(className: "unity-multi-column-header__column").ToList();
+            var viewport = _table.Q<ScrollView>().contentViewport;
+            _componentGroups.style.width = viewport.layout.width;
+            foreach (var pair in _groupLabels)
+            {
+                var columns = headers.Where(header => _columnFields.TryGetValue(header.name, out var field)
+                    && field.ComponentType == pair.Key && header.resolvedStyle.display != DisplayStyle.None && header.layout.width > 0).ToList();
+                pair.Value.EnableInClassList("acmp-hidden", columns.Count == 0);
+                if (columns.Count == 0) continue;
+                var left = columns.Min(header => header.worldBound.xMin) - _componentGroups.worldBound.xMin;
+                var right = columns.Max(header => header.worldBound.xMax) - _componentGroups.worldBound.xMin;
+                pair.Value.EnableInClassList("acmp-hidden", right <= 0 || left >= viewport.layout.width);
+                pair.Value.style.left = Mathf.Max(0, left);
+                pair.Value.style.width = Mathf.Max(0, right - Mathf.Max(0, left));
+                foreach (var header in columns) StyleComponentColumn(header, header.name, pair.Key);
+            }
+            foreach (var cell in _cells)
+                cell.UpdateGroupStyle();
+        }
+
+        private void StyleComponentColumn(VisualElement element, string key, Type type)
+        {
+            var first = _table.columns.FirstOrDefault(column => column.visible
+                && _columnFields.TryGetValue(column.name, out var field) && field.ComponentType == type);
+            element.EnableInClassList("acmp-table-group-start", first?.name == key);
+            element.EnableInClassList("acmp-table-group-alternate", _groupLabels.TryGetValue(type, out var group)
+                && group.ClassListContains("acmp-table-group-alternate"));
         }
 
         private void AddFieldColumn(Type type, string relativePath, string title, bool complex)
@@ -320,8 +385,20 @@ namespace Anvelop.Components.Editor
                 makeHeader = () =>
                 {
                     var header = new VisualElement { name = "header:" + key }; header.AddToClassList("acmp-field-header");
-                    header.Add(ComponentsEditorUI.Text(ObjectNames.NicifyVariableName(type.Name), "acmp-muted"));
                     header.Add(new Label(title.Length > 0 ? title : "Status"));
+                    header.tooltip = ObjectNames.NicifyVariableName(type.Name) + " · " + title;
+                    header.RegisterCallback<AttachToPanelEvent>(_ =>
+                    {
+                        var column = header.parent;
+                        while (column != null && !column.ClassListContains("unity-multi-column-header__column")) column = column.parent;
+                        if (column != null)
+                        {
+                            column.UnregisterCallback<GeometryChangedEvent>(GroupColumnGeometryChanged);
+                            column.RegisterCallback<GeometryChangedEvent>(GroupColumnGeometryChanged);
+                        }
+                        QueueGroupLayout();
+                    });
+                    header.RegisterCallback<DetachFromPanelEvent>(_ => QueueGroupLayout());
                     header.RegisterCallback<PointerDownEvent>(evt =>
                     {
                         if (evt.button != 0 || complex) return;
@@ -336,12 +413,15 @@ namespace Anvelop.Components.Editor
                 bindCell = (cell, index) =>
                 {
                     UnbindCell(cell);
+                    StyleComponentColumn(cell, key, type);
                     var binding = new CellBinding(this, cell, _visible[index], type, relativePath, complex);
                     cell.userData = binding; _cells.Add(binding);
                 },
                 unbindCell = (cell, _) => UnbindCell(cell), destroyCell = UnbindCell
             });
         }
+
+        private void GroupColumnGeometryChanged(GeometryChangedEvent evt) => QueueGroupLayout();
 
         private void UnbindCell(VisualElement cell)
         {
@@ -498,6 +578,7 @@ namespace Anvelop.Components.Editor
                     window.QueueRefresh(false);
                 });
             }
+            internal void UpdateGroupStyle() => window.StyleComponentColumn(cell, Target.ColumnKey, Target.ComponentType);
             internal void Sync() => session?.Sync();
             internal void EndEdit() { Editing = false; UpdateSelection(); }
             internal void BeginEdit()
