@@ -26,6 +26,7 @@ namespace Anvelop.Components.Editor
         private Button add;
         private string requirementsSignature;
         private string inheritanceError;
+        private bool FixedReference => !string.IsNullOrEmpty(replaceType);
 
         internal static void Show(SerializedObject serializedObject, string path)
         {
@@ -60,10 +61,11 @@ namespace Anvelop.Components.Editor
 
         private static void ShowPicker(ComponentPickerWindow window)
         {
-            window.titleContent = new GUIContent(window.requirementsMode ? "Add Requirement" : "Add Component");
-            window.minSize = new Vector2(300, 260);
+            window.titleContent = new GUIContent(window.requirementsMode ? "Add Requirement" : window.FixedReference ? "Choose Shared Source" : "Add Component");
+            window.minSize = window.FixedReference ? new Vector2(340, 180) : new Vector2(300, 260);
             var main = EditorGUIUtility.GetMainWindowPosition();
-            window.position = new Rect(main.center.x - 200, main.center.y - 230, 400, 460);
+            var height = window.FixedReference ? 190 : 460;
+            window.position = new Rect(main.center.x - 200, main.center.y - height / 2f, 400, height);
             window.ShowUtility();
         }
 
@@ -93,31 +95,42 @@ namespace Anvelop.Components.Editor
             header.AddToClassList("acmp-picker-header");
             var targetName = ComponentsEditorUI.Text(owners?.Length > 1 ? $"{owners.Length} selected objects"
                 : owner != null ? owner.name : "Object unavailable", "acmp-muted");
-            targetName.tooltip = requirementsMode ? "Required types will be added to this profile" : "Adds to selected objects where this component is absent";
+            targetName.tooltip = requirementsMode ? "Required types will be added to this profile"
+                : FixedReference ? "Changes the shared source for this component on the selected objects"
+                : "Adds to selected objects where this component is absent";
             header.Add(targetName);
             if (!requirementsMode)
             {
-                var defaults = new ObjectField("Project defaults") { objectType = typeof(ComponentsAsset), allowSceneObjects = false, value = ComponentDefaults.instance.Preset };
-                defaults.tooltip = "Copies initial values when adding a new component. Missing types use their constructor defaults.";
-                defaults.RegisterValueChangedCallback(evt => ComponentDefaults.instance.SetPreset(evt.newValue as ComponentsAsset));
-                header.Add(defaults);
-                var modeField = new PopupField<string>("Mode", new List<string> { "New component", "Copy from asset", "Shared reference" }, mode);
-                modeField.SetEnabled(string.IsNullOrEmpty(replaceType));
-                header.Add(modeField);
+                if (FixedReference)
+                {
+                    var type = ComponentRequirementsProfile.ResolveType(replaceType);
+                    header.Add(ComponentsEditorUI.Text(type != null ? ObjectNames.NicifyVariableName(type.Name) : "Component unavailable", "acmp-picker-name"));
+                }
                 var source = new ObjectField("Source asset") { objectType = typeof(ComponentsAsset), allowSceneObjects = false, value = sourceAsset };
                 source.style.display = mode == "New component" ? DisplayStyle.None : DisplayStyle.Flex;
                 source.RegisterValueChangedCallback(evt => { sourceAsset = evt.newValue as ComponentsAsset; ApplyFilter(); });
-                header.Add(source);
-                modeField.RegisterValueChangedCallback(evt =>
+                if (!FixedReference)
                 {
-                    mode = evt.newValue;
-                    source.style.display = mode == "New component" ? DisplayStyle.None : DisplayStyle.Flex;
-                    ApplyFilter();
-                });
+                    var modeField = new PopupField<string>("Mode", new List<string> { "New component", "Copy from asset", "Shared reference" }, mode);
+                    header.Add(modeField);
+                    var defaults = new ObjectField("Project defaults") { objectType = typeof(ComponentsAsset), allowSceneObjects = false, value = ComponentDefaults.instance.Preset };
+                    defaults.tooltip = "Copies initial values when adding a new component. Missing types use their constructor defaults.";
+                    defaults.style.display = mode == "New component" ? DisplayStyle.Flex : DisplayStyle.None;
+                    defaults.RegisterValueChangedCallback(evt => ComponentDefaults.instance.SetPreset(evt.newValue as ComponentsAsset));
+                    header.Add(defaults);
+                    modeField.RegisterValueChangedCallback(evt =>
+                    {
+                        mode = evt.newValue;
+                        defaults.style.display = mode == "New component" ? DisplayStyle.Flex : DisplayStyle.None;
+                        source.style.display = mode == "New component" ? DisplayStyle.None : DisplayStyle.Flex;
+                        ApplyFilter();
+                    });
+                }
+                header.Add(source);
             }
             search = new ToolbarSearchField { tooltip = "Search component names and namespaces" };
             search.AddToClassList("acmp-picker-search");
-            header.Add(search);
+            if (!FixedReference) header.Add(search);
             root.Add(header);
 
             list = new ListView(filteredTypes, 44, MakeRow, BindRow)
@@ -127,7 +140,7 @@ namespace Anvelop.Components.Editor
             list.AddToClassList("acmp-picker-list");
             list.selectionChanged += _ => UpdateAddButton();
             list.itemsChosen += _ => AddSelected();
-            root.Add(list);
+            if (!FixedReference) root.Add(list);
             empty = ComponentsEditorUI.Text("", "acmp-picker-empty");
             root.Add(empty);
             error = new HelpBox("", HelpBoxMessageType.Error);
@@ -157,7 +170,7 @@ namespace Anvelop.Components.Editor
                 evt.PreventDefault();
             }, TrickleDown.TrickleDown);
             RefreshTypes();
-            root.schedule.Execute(() => search.Focus());
+            if (!FixedReference) root.schedule.Execute(() => search.Focus());
             if (requirementsMode) root.schedule.Execute(RefreshTypes).Every(300);
         }
 
@@ -259,12 +272,19 @@ namespace Anvelop.Components.Editor
             var selected = previous == null ? -1 : filteredTypes.IndexOf(previous);
             if (selected < 0) selected = filteredTypes.FindIndex(type => (!addedTypes.Contains(type) || !string.IsNullOrEmpty(replaceType)));
             list.selectedIndex = selected;
-            if (selected >= 0) list.ScrollToItem(selected);
+            if (selected >= 0 && !FixedReference) list.ScrollToItem(selected);
             empty.text = !requirementsMode && mode != "New component" && sourceAsset == null
                 ? "Choose a Components Asset to see its components."
                 : ComponentEditorOperations.Types.Count == 0
                 ? "No serializable component types found."
                 : "No matching components. Try another search.";
+            if (FixedReference)
+            {
+                var type = ComponentRequirementsProfile.ResolveType(replaceType);
+                var title = type != null ? ObjectNames.NicifyVariableName(type.Name) : "required";
+                empty.text = sourceAsset == null ? $"Choose a Components Asset containing {title}."
+                    : $"The selected asset has no local {title} component.";
+            }
             empty.EnableInClassList("acmp-hidden", filteredTypes.Count > 0);
             UpdateAddButton();
         }
