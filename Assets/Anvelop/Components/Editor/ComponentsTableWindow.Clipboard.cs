@@ -19,6 +19,27 @@ namespace Anvelop.Components.Editor
 
         private void CopyCells()
         {
+            var origin = _activeCell ?? _selectedCells.FirstOrDefault();
+            if (_selectedCells.Any(cell => !ComponentTableCells.CanSelect(cell, _containerPath)
+                && ComponentTableClipboard.Source(cell, _containerPath) != null))
+            {
+                if (origin != null && _selectedCells.All(cell => cell.Owner == origin.Owner && cell.ComponentType == origin.ComponentType)) CopyComponent(origin, true);
+                else ClipboardMessage("Select one shared component to copy its reference, or explicitly use Copy → Field values for this block.");
+                return;
+            }
+            CopyCellValues();
+        }
+
+        private void PasteCells()
+        {
+            var payload = ComponentTableClipboard.Decode(EditorGUIUtility.systemCopyBuffer);
+            var origin = _activeCell ?? _selectedCells.FirstOrDefault();
+            if (payload != null && origin != null) PasteComponent(origin, payload.shared);
+            else PasteCellValues();
+        }
+
+        private void CopyCellValues()
+        {
             if (_selectedCells.Count == 0) return;
             var columns = VisibleFields();
             var rows = _selectedCells.Select(cell => _visible.IndexOf(cell.Owner)).ToArray();
@@ -33,19 +54,16 @@ namespace Anvelop.Components.Editor
                     var cell = new ComponentTableCell(_visible[row], field.ComponentType, field.Path);
                     if (_selectedCells.All(selected => selected.Key != cell.Key))
                     { ClipboardMessage("Copy requires a rectangular selection without gaps."); return; }
-                    using (var serialized = new SerializedObject(cell.Owner))
+                    var value = ComponentTableCells.Read(cell, _containerPath, property =>
                     {
-                        var property = ComponentTableCells.Find(serialized, _containerPath, cell);
-                        if (property == null || !ClipboardScalar(property))
-                        { ClipboardMessage("Copy supports numbers, strings, booleans and enums."); return; }
-                        if (property.propertyType == SerializedPropertyType.Enum && (property.enumValueIndex < 0 || property.enumValueIndex >= property.enumNames.Length))
-                        { ClipboardMessage("Copy requires a named enum value; combined flags are not supported."); return; }
-                        var value = property.propertyType == SerializedPropertyType.Enum
-                            ? property.enumNames[property.enumValueIndex]
-                            : Convert.ToString(property.boxedValue, CultureInfo.InvariantCulture);
-                        if (col > cols.Min()) text.Append('\t');
-                        text.Append(EscapeCell(value ?? ""));
-                    }
+                        if (property == null || !ClipboardScalar(property)) return null;
+                        if (property.propertyType == SerializedPropertyType.Enum)
+                            return property.enumValueIndex >= 0 && property.enumValueIndex < property.enumNames.Length ? property.enumNames[property.enumValueIndex] : null;
+                        return Convert.ToString(property.boxedValue, CultureInfo.InvariantCulture) ?? "";
+                    });
+                    if (value == null) { ClipboardMessage("Field-value copy supports numbers, strings, booleans and named enum values. Use Copy component for other types."); return; }
+                    if (col > cols.Min()) text.Append('\t');
+                    text.Append(EscapeCell(value));
                 }
             }
             EditorGUIUtility.systemCopyBuffer = text.ToString();
@@ -57,7 +75,7 @@ namespace Anvelop.Components.Editor
             || property.propertyType == SerializedPropertyType.String || property.propertyType == SerializedPropertyType.Boolean
             || property.propertyType == SerializedPropertyType.Enum;
 
-        private void PasteCells()
+        private void PasteCellValues()
         {
             if (_selectedCells.Count == 0) return;
             try

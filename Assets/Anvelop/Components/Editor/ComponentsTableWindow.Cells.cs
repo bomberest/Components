@@ -40,10 +40,17 @@ namespace Anvelop.Components.Editor
             _draggingCells = false; _cellPointerCaptured = false;
             if (evt.button != 0) return;
             var element = evt.target as VisualElement;
-            while (element != null && !(element.userData is CellBinding)) element = element.parent;
+            while (element != null && !(element.userData is CellBinding))
+            {
+                if (element.name == "sharedSource") return;
+                element = element.parent;
+            }
             var binding = element?.userData as CellBinding;
             foreach (var editing in _cells.Where(cell => cell.Editing && cell != binding).ToArray()) editing.EndEdit();
             if (binding == null || !binding.Selectable || binding.Editing) return;
+            if (!evt.ctrlKey && !evt.commandKey && !evt.shiftKey && _selectedCells.Count == 1
+                && _selectedCells[0].Key == binding.Target.Key && ComponentTableCells.CanSelect(binding.Target, _containerPath))
+            { binding.BeginEdit(); return; }
             _cellPointerCaptured = true;
             evt.StopImmediatePropagation(); evt.PreventDefault();
             SelectCell(binding.Target, evt.ctrlKey || evt.commandKey, evt.shiftKey);
@@ -74,17 +81,30 @@ namespace Anvelop.Components.Editor
 
         private void CellKeyDown(KeyDownEvent evt)
         {
-            if (_cells.Any(cell => cell.Editing)) return;
             var current = _activeCell ?? _selectedCells.LastOrDefault();
             if (current == null) return;
+            if ((evt.ctrlKey || evt.commandKey) && evt.shiftKey && (evt.keyCode == KeyCode.C || evt.keyCode == KeyCode.V))
+            {
+                if (evt.keyCode == KeyCode.C) CopyComponent(current, true); else ShowPasteMenu(current);
+                evt.StopPropagation(); evt.PreventDefault(); return;
+            }
+            if ((evt.ctrlKey || evt.commandKey) && evt.keyCode == KeyCode.V)
+            {
+                var payload = ComponentTableClipboard.Decode(EditorGUIUtility.systemCopyBuffer);
+                if (payload != null)
+                { PasteComponent(current, payload.shared); evt.StopPropagation(); evt.PreventDefault(); return; }
+            }
+            if (_cells.Any(cell => cell.Editing)) return;
             if (evt.keyCode == KeyCode.F2)
                 _cells.FirstOrDefault(cell => cell.Target.Key == current.Key)?.BeginEdit();
             else if (evt.keyCode == KeyCode.Return)
                 _cellEditor.Q("unity-text-input")?.Q<TextElement>()?.Focus();
             else if (evt.keyCode == KeyCode.Escape)
             { _selectedCells.Clear(); UpdateCellSelection(); }
-            else if ((evt.ctrlKey || evt.commandKey) && evt.keyCode == KeyCode.C) CopyCells();
-            else if ((evt.ctrlKey || evt.commandKey) && evt.keyCode == KeyCode.V) PasteCells();
+            else if ((evt.ctrlKey || evt.commandKey) && evt.keyCode == KeyCode.C)
+            { if (evt.shiftKey) CopyComponent(current, true); else CopyCells(); }
+            else if ((evt.ctrlKey || evt.commandKey) && evt.keyCode == KeyCode.V)
+            { if (evt.shiftKey) ShowPasteMenu(current); else PasteCells(); }
             else
             {
                 var columns = VisibleFields();
@@ -130,7 +150,7 @@ namespace Anvelop.Components.Editor
 
         private void SelectCell(ComponentTableCell target, bool additive, bool range)
         {
-            if (!ComponentTableCells.CanSelect(target, _containerPath)) return;
+            if (!ComponentTableCells.CanRead(target, _containerPath)) return;
             ClearAssetSelection();
             _activeCell = target;
             if (range && _cellAnchor != null && _visible.Contains(_cellAnchor.Owner))
@@ -157,7 +177,7 @@ namespace Anvelop.Components.Editor
 
         private void AddCell(ComponentTableCell target)
         {
-            if (_selectedCells.All(cell => cell.Key != target.Key) && ComponentTableCells.CanSelect(target, _containerPath)) _selectedCells.Add(target);
+            if (_selectedCells.All(cell => cell.Key != target.Key) && ComponentTableCells.CanRead(target, _containerPath)) _selectedCells.Add(target);
         }
 
         private void SelectCellColumn()
@@ -174,7 +194,7 @@ namespace Anvelop.Components.Editor
 
         private void PruneCellSelection()
         {
-            _selectedCells.RemoveAll(cell => !CellVisible(cell) || !ComponentTableCells.CanSelect(cell, _containerPath));
+            _selectedCells.RemoveAll(cell => !CellVisible(cell) || !ComponentTableCells.CanRead(cell, _containerPath));
             if (_cellAnchor != null && !CellVisible(_cellAnchor)) _cellAnchor = null;
             if (_activeCell != null && !CellVisible(_activeCell)) _activeCell = null;
             foreach (var cell in _cells) cell.UpdateSelection();
@@ -209,6 +229,11 @@ namespace Anvelop.Components.Editor
             if (_selectedCells.Count == 0)
             {
                 line.Add(ComponentsEditorUI.Text("Select cells to edit a common value. Linked values are read-only.", "acmp-muted"));
+                return;
+            }
+            if (_selectedCells.Any(cell => !ComponentTableCells.CanSelect(cell, _containerPath)))
+            {
+                line.Add(ComponentsEditorUI.Text("Includes shared or read-only fields · right-click to change source or make a local copy.", "acmp-muted"));
                 return;
             }
             var origin = _selectedCells[0];

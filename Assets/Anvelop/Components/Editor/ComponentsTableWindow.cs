@@ -430,7 +430,7 @@ namespace Anvelop.Components.Editor
             private readonly VisualElement cell;
             private ComponentMultiEditSession session;
             private PropertyField field;
-            private Label display;
+            private ContextualMenuManipulator contextMenu;
             internal bool Editing;
             private readonly ComponentsTableWindow window;
             internal readonly ComponentTableCell Target;
@@ -439,8 +439,11 @@ namespace Anvelop.Components.Editor
             {
                 this.cell = cell;
                 cell.RemoveFromClassList("acmp-table-cell-selected");
+                cell.RemoveFromClassList("acmp-table-cell-shared");
                 this.window = window;
                 Target = new ComponentTableCell(asset, type, path);
+                contextMenu = new ContextualMenuManipulator(evt => window.BuildCellMenu(evt.menu, Target));
+                cell.AddManipulator(contextMenu);
                 cell.name = "cell:" + asset.GetInstanceID() + ":" + type.FullName + ":" + path;
                 using (var serialized = new SerializedObject(asset))
                 {
@@ -467,9 +470,16 @@ namespace Anvelop.Components.Editor
                 session = new ComponentMultiEditSession(new[] { asset }, window._containerPath, type);
                 var property = session.Property.FindPropertyRelative(path);
                 if (property == null) { cell.Add(ComponentsEditorUI.Text("—", "acmp-muted")); return; }
-                Selectable = !session.IsReadOnly && ComponentRequirementsValidator.CanEdit(asset) && ComponentTableCells.Supported(property);
-                display = new Label(); display.AddToClassList("acmp-cell-value"); cell.Add(display);
-                UpdateSelection(); UpdateDisplay();
+                Selectable = ComponentTableCells.Supported(property);
+                CreateInput(); UpdateSelection();
+                if (session.IsReadOnly)
+                {
+                    cell.AddToClassList("acmp-table-cell-shared");
+                    var source = ComponentTableClipboard.Source(Target, window._containerPath);
+                    var open = ComponentsEditorUI.Button("↗", () => { if (source != null) { Selection.activeObject = source; EditorGUIUtility.PingObject(source); } });
+                    open.name = "sharedSource"; open.tooltip = "Shared component · read only. Open source; right-click for sharing and copy/paste actions.";
+                    open.AddToClassList("acmp-table-shared-source"); cell.Add(open);
+                }
             }
             private void CreateInput()
             {
@@ -485,28 +495,14 @@ namespace Anvelop.Components.Editor
                 {
                     if (session == null || field.panel == null) return;
                     session.Commit(evt.changedProperty.propertyPath);
-                    UpdateDisplay(); window.QueueRefresh(false);
+                    window.QueueRefresh(false);
                 });
             }
-            internal void Sync() { session?.Sync(); UpdateDisplay(); }
-            private void UpdateDisplay()
-            {
-                if (display == null || session == null) return;
-                var value = session.Property.FindPropertyRelative(Target.Path);
-                display.text = (session.IsReadOnly ? "↗ " : "") + Format(value);
-            }
-            private static string Format(SerializedProperty value)
-            {
-                if (value == null) return "—";
-                if (value.propertyType == SerializedPropertyType.Boolean) return value.boolValue ? "True" : "False";
-                if (value.propertyType == SerializedPropertyType.ObjectReference) return value.objectReferenceValue != null ? value.objectReferenceValue.name : "None";
-                if (value.propertyType == SerializedPropertyType.Enum && value.enumValueIndex >= 0 && value.enumValueIndex < value.enumDisplayNames.Length) return value.enumDisplayNames[value.enumValueIndex];
-                return Convert.ToString(value.boxedValue, System.Globalization.CultureInfo.InvariantCulture);
-            }
-            internal void EndEdit() { Editing = false; UpdateSelection(); UpdateDisplay(); }
+            internal void Sync() => session?.Sync();
+            internal void EndEdit() { Editing = false; UpdateSelection(); }
             internal void BeginEdit()
             {
-                if (!Selectable) return;
+                if (!Selectable || session.IsReadOnly || !ComponentRequirementsValidator.CanEdit(Target.Owner)) return;
                 CreateInput();
                 Editing = true; UpdateSelection();
                 var focused = false;
@@ -523,15 +519,14 @@ namespace Anvelop.Components.Editor
             internal void UpdateSelection()
             {
                 cell.EnableInClassList("acmp-table-cell-selected", window._selectedCells.Any(target => target.Key == Target.Key));
-                if (display != null) display.EnableInClassList("acmp-hidden", Editing);
                 if (field != null)
                 {
-                    field.EnableInClassList("acmp-hidden", !Editing);
                     field.SetEnabled(!session.IsReadOnly && ComponentRequirementsValidator.CanEdit(Target.Owner));
                 }
             }
             public void Dispose()
             {
+                if (contextMenu != null) cell.RemoveManipulator(contextMenu);
                 cell.Unbind(); cell.Clear();
                 session?.Dispose(); session = null;
             }

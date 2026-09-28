@@ -139,15 +139,15 @@ namespace Anvelop.Components.Tests
             AssetDatabase.CreateAsset(source, folder + "/Shared.asset");
             ComponentEditorOperations.FromAsset(new Object[] { assets[0] }, "_components", typeof(Cost), source, true, true);
             window.Refresh(true);
-            yield return WaitFor(() => CostCell(assets[0])?.Q<Label>(className: "acmp-cell-value")?.text == "↗ 81");
-            Assert.IsNull(CostCell(assets[0]).Q<IntegerField>());
+            yield return WaitFor(() => CostCell(assets[0])?.Q<IntegerField>()?.value == 81);
+            Assert.IsFalse(CostCell(assets[0]).Q<IntegerField>().enabledInHierarchy);
             StringAssert.Contains("Read only", CostCell(assets[0]).tooltip);
             using (var serialized = new SerializedObject(source))
             {
                 ComponentEditorOperations.Find(serialized.FindProperty("_components"), typeof(Cost)).FindPropertyRelative("_amount").intValue = 91;
                 serialized.ApplyModifiedProperties();
             }
-            yield return WaitFor(() => CostCell(assets[0])?.Q<Label>(className: "acmp-cell-value")?.text == "↗ 91");
+            yield return WaitFor(() => CostCell(assets[0])?.Q<IntegerField>()?.value == 91);
             source.Container.Remove<Cost>(); EditorUtility.SetDirty(source);
             window.Refresh(false);
             yield return WaitFor(() => CostCell(assets[0])?.Q<Button>()?.text == "Broken reference…");

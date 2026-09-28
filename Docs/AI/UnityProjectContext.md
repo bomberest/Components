@@ -86,7 +86,7 @@ Inspected 2026-09-25, starting commit `7825bcd`.
 - Table cell selection is always active and stores owner/type/field identities.
   Ctrl/Cmd toggles arbitrary cells; Shift/drag selects rectangles over visible
   columns. Field headers select columns; arrows/Tab navigate, F2/double-click opens
-  inline input, Enter focuses the common-value bar. Cells normally render as labels.
+  inline input, Enter focuses the common-value bar. Cells render bound native Unity fields, including ColorField and ObjectField.
   The full component inspector is optional; complex fields open it on demand.
   ComponentTableCells resolves targets afresh and preflights exact types, editability
   and Min/Range before applying a batch with one Undo group. Shared values are never
@@ -95,3 +95,12 @@ Inspected 2026-09-25, starting commit `7825bcd`.
   rectangles and scalar fills for numeric/string/bool/enum fields with quoted text;
   parsing and validation complete before writes. Filtering prunes hidden cell keys.
   UI tests exercise keyboard editing, selection, clipboard atomicity and disposal.
+
+- Table context menus manage shared sources and local copies for selected owners.
+  Readable shared cells can be selected/copied but never enable value writes.
+  ComponentTableClipboard uses an explicit versioned JSON clipboard envelope with
+  a component snapshot and GlobalObjectId for its source. It supports local/reference
+  paste with exact-type validation, no reference chains/self-links and grouped Undo.
+  Plain field-value copying remains TSV. Ctrl/Cmd+Shift+C copies a component link;
+  Ctrl/Cmd+Shift+V exposes Paste Special. Default copy/paste of a shared cell preserves
+  its link. Component-level operations are explicitly labelled as whole-component.

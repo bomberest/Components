@@ -75,6 +75,8 @@ namespace Anvelop.Components.Tests
                 yield return null;
                 Assert.IsTrue(weapon.Components.Has<Cost>());
                 Assert.AreEqual(2, weapon.Components.Count, "Repeated clicks must not add duplicate components.");
+                var repairDeadline = EditorApplication.timeSinceStartup + 2;
+                while (drawer.Q("missingRequirements") != null && EditorApplication.timeSinceStartup < repairDeadline) yield return null;
                 Assert.IsNull(drawer.Q("missingRequirements"));
                 Assert.IsTrue(warning.ClassListContains("acmp-hidden"));
                 Undo.PerformUndo();

@@ -15,6 +15,7 @@ MonoBehaviour:
   _components:
     _components:
     - rid: 3785708197574083138
+    - rid: 3785708225892450338
     - rid: 3785708197574083385
     - rid: 3785708204141838417
     - rid: 3785708204141838459
@@ -32,8 +33,13 @@ MonoBehaviour:
     - rid: 3785708204141838417
       type: {class: Power, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
       data:
-        _amount: 20
+        _min: 20
+        _max: 0
     - rid: 3785708204141838459
       type: {class: Speed, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
       data:
         _amount: 10
+    - rid: 3785708225892450338
+      type: {class: BulletPrefabComponent, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
+      data:
+        _prefab: {fileID: 8468337390038938953, guid: 59d78b532de894ac98bd06d867f894bd, type: 3}

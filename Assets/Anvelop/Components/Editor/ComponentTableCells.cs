@@ -54,6 +54,28 @@ namespace Anvelop.Components.Editor
             using (var serialized = new SerializedObject(cell.Owner)) return Supported(Find(serialized, containerPath, cell));
         }
 
+        internal static T Read<T>(ComponentTableCell cell, string containerPath, Func<SerializedProperty, T> read)
+        {
+            if (cell?.Owner == null) return read(null);
+            using (var owner = new SerializedObject(cell.Owner))
+            {
+                var container = ComponentRequirementsValidator.FindContainer(owner, containerPath);
+                var component = container == null ? null : ComponentEditorOperations.Find(container, cell.ComponentType);
+                if (component?.managedReferenceValue is SharedComponentReference reference)
+                {
+                    if (reference.Source == null || reference.Value == null) return read(null);
+                    using (var source = new SerializedObject(reference.Source))
+                    {
+                        var local = ComponentEditorOperations.Find(source.FindProperty("_components"), cell.ComponentType);
+                        return read(string.IsNullOrEmpty(cell.Path) ? null : local?.FindPropertyRelative(cell.Path));
+                    }
+                }
+                return read(string.IsNullOrEmpty(cell.Path) ? null : component?.FindPropertyRelative(cell.Path));
+            }
+        }
+
+        internal static bool CanRead(ComponentTableCell cell, string path) => Read(cell, path, Supported);
+
         private static FieldInfo Field(ComponentTableCell cell)
         {
             var type = cell.ComponentType;

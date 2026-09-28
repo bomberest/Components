@@ -20,6 +20,8 @@ namespace Anvelop.Components.Tests
         public string text;
         public bool enabled;
         public float weight;
+        public Color tint = Color.red;
+        public UnityEngine.Object asset;
         [UnityEngine.Range(1, 5)] public int limited = 2;
     }
 
@@ -136,7 +138,7 @@ namespace Anvelop.Components.Tests
         }
 
         [UnityTest]
-        public IEnumerator SharedCells_CannotBeSelectedOrWrittenThrough()
+        public IEnumerator SharedCells_CanBeSelectedForCopyButCannotBeWrittenThrough()
         {
             var source = ScriptableObject.CreateInstance<ComponentsAsset>(); source.Container.Add<Cost>().Amount = 90;
             AssetDatabase.CreateAsset(source, folder + "/Shared.asset");
@@ -145,8 +147,14 @@ namespace Anvelop.Components.Tests
             yield return Ready(assets[0], typeof(Cost), "_amount");
             Pick(assets[0], typeof(Cost), "_amount");
             Pick(assets[1], typeof(Cost), "_amount", EventModifiers.Control);
-            Assert.AreEqual(1, Table.Query<VisualElement>(className: "acmp-table-cell-selected").ToList().Count);
+            Assert.AreEqual(2, Table.Query<VisualElement>(className: "acmp-table-cell-selected").ToList().Count);
+            Assert.IsNull(Details.Q<Button>("applyCellValue"), "Shared selection must not enable bulk writes.");
+            EditorGUIUtility.systemCopyBuffer = "keep clipboard";
+            Key(Table, KeyCode.C, '\0', EventModifiers.Command);
+            Assert.AreEqual("keep clipboard", EditorGUIUtility.systemCopyBuffer, "A mixed block must not silently discard shared references.");
             Click(window.rootVisualElement.Q<Button>("selectCellColumn"));
+            Assert.AreEqual(4, Table.Query<VisualElement>(className: "acmp-table-cell-selected").ToList().Count);
+            Pick(assets[1], typeof(Cost), "_amount", EventModifiers.Control);
             Assert.AreEqual(3, Table.Query<VisualElement>(className: "acmp-table-cell-selected").ToList().Count);
             yield return WaitFor(() => Details.Q<IntegerField>() != null);
             yield return TypeValue(Details.Q<IntegerField>(), "29");
@@ -245,6 +253,78 @@ namespace Anvelop.Components.Tests
             Click(Cell(assets[2], typeof(Cost), "_amount").Q<Button>());
             yield return WaitFor(() => assets[2].Components.Components.OfType<Cost>().Any());
             Assert.IsFalse(Table.columns.First(column => column.name.EndsWith(":text")).visible, "Structural refresh preserves hidden columns.");
+        }
+
+        [UnityTest]
+        public IEnumerator NativeFieldsAndSharedClipboard_KeepPresentationAndReferenceChoices()
+        {
+            Columns(typeof(TableCellValues).FullName + ":tint", typeof(TableCellValues).FullName + ":asset", typeof(Cost).FullName + ":_amount");
+            yield return Ready(assets[0], typeof(TableCellValues), "tint");
+            Assert.IsNotNull(Cell(assets[0], typeof(TableCellValues), "tint").Q<ColorField>());
+            Assert.AreEqual(Color.red, Cell(assets[0], typeof(TableCellValues), "tint").Q<ColorField>().value);
+            Assert.IsNotNull(Cell(assets[0], typeof(TableCellValues), "asset").Q<ObjectField>());
+            var source = ScriptableObject.CreateInstance<ComponentsAsset>(); source.Container.Add<Cost>().Amount = 90;
+            AssetDatabase.CreateAsset(source, folder + "/Shared.asset");
+            ComponentEditorOperations.FromAsset(new Object[] { assets[0] }, "_components", typeof(Cost), source, true, true);
+            window.Refresh(false);
+            yield return Ready(assets[0], typeof(Cost), "_amount");
+            Assert.IsFalse(Cell(assets[0], typeof(Cost), "_amount").Q<IntegerField>().enabledInHierarchy);
+            Pick(assets[0], typeof(Cost), "_amount");
+            Key(Table, KeyCode.C, '\0', EventModifiers.Command);
+            Assert.IsTrue(ComponentTableClipboard.Decode(EditorGUIUtility.systemCopyBuffer).shared);
+            var copyMenu = new DropdownMenu(); window.BuildCellMenu(copyMenu, new ComponentTableCell(assets[0], typeof(Cost), "_amount"));
+            copyMenu.MenuItems().OfType<DropdownMenuAction>().Single(action => action.name == "Copy/Field values").Execute();
+            Assert.AreEqual("90", EditorGUIUtility.systemCopyBuffer);
+            Key(Table, KeyCode.C, '\0', EventModifiers.Command | EventModifiers.Shift);
+            Assert.IsTrue(ComponentTableClipboard.Decode(EditorGUIUtility.systemCopyBuffer).shared);
+            Pick(assets[2], typeof(Cost), "_amount");
+            Key(Table, KeyCode.F2, '\0');
+            yield return new WaitForSecondsRealtime(.1f);
+            Key(Table, KeyCode.V, '\0', EventModifiers.Command);
+            yield return WaitFor(() => IsShared(assets[2]));
+            Assert.AreSame(source, ComponentTableClipboard.Source(new ComponentTableCell(assets[2], typeof(Cost), "_amount"), "_components"));
+            var local = new ComponentTableCell(assets[3], typeof(Cost), "_amount");
+            var menu = new DropdownMenu(); window.BuildCellMenu(menu, local);
+            menu.MenuItems().OfType<DropdownMenuAction>().Single(action => action.name == "Paste/Whole component as local copy").Execute();
+            Assert.IsFalse(IsShared(assets[3])); Assert.AreEqual(90, Cost(3));
+            using (var serialized = new SerializedObject(source))
+            {
+                ComponentEditorOperations.Find(serialized.FindProperty("_components"), typeof(Cost)).FindPropertyRelative("_amount").intValue = 110;
+                serialized.ApplyModifiedProperties();
+            }
+            Assert.AreEqual(110, Cost(2)); Assert.AreEqual(90, Cost(3));
+            var shared = new ComponentTableCell(assets[2], typeof(Cost), "_amount");
+            menu = new DropdownMenu(); window.BuildCellMenu(menu, shared);
+            menu.MenuItems().OfType<DropdownMenuAction>().Single(action => action.name == "Sharing/Make local copy").Execute();
+            Assert.IsFalse(IsShared(assets[2])); Assert.AreEqual(110, Cost(2));
+            Undo.FlushUndoRecordObjects(); Undo.PerformUndo();
+            yield return WaitFor(() => IsShared(assets[2]));
+        }
+
+        [Test]
+        public void ComponentClipboard_PreservesSnapshotAndRejectsSelfReferencesAtomically()
+        {
+            var source = ScriptableObject.CreateInstance<ComponentsAsset>(); source.Container.Add<Cost>().Amount = 70;
+            AssetDatabase.CreateAsset(source, folder + "/ClipboardSource.asset");
+            var payload = ComponentTableClipboard.Capture(new ComponentTableCell(source, typeof(Cost), "_amount"), "_components", true);
+            payload = ComponentTableClipboard.Decode(payload.Encode());
+            Assert.IsNotNull(payload.Paste(new Object[] { assets[0], source }, "_components", typeof(Cost), true));
+            Assert.AreEqual(10, Cost(0));
+            Assert.IsNotNull(payload.Paste(new Object[] { assets[0] }, "_components", typeof(TitleLocalization), true));
+            Assert.IsNull(payload.Paste(new Object[] { assets[0], assets[1] }, "_components", typeof(Cost), true));
+            Assert.IsTrue(IsShared(assets[0])); Assert.IsTrue(IsShared(assets[1]));
+            Undo.FlushUndoRecordObjects(); Undo.PerformUndo();
+            Assert.AreEqual(10, Cost(0)); Assert.AreEqual(11, Cost(1));
+            source.Container.Remove<Cost>();
+            Assert.IsNotNull(payload.Paste(new Object[] { assets[0] }, "_components", typeof(Cost), true));
+            Assert.IsNull(payload.Paste(new Object[] { assets[0] }, "_components", typeof(Cost), false));
+            Assert.AreEqual(70, Cost(0)); Assert.IsFalse(IsShared(assets[0]));
+        }
+
+        private static bool IsShared(Object owner)
+        {
+            using (var serialized = new SerializedObject(owner))
+                return ComponentEditorOperations.Find(serialized.FindProperty("_components"), typeof(Cost)).managedReferenceValue is SharedComponentReference;
         }
 
         [Test]

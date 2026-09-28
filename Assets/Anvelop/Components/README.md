@@ -280,7 +280,8 @@ transfers them to Unity. Hidden rows are removed from both kinds of selection.
 - **Shift-click** or drag selects a rectangle across visible rows and columns.
 - Click a field header or **Column** to select that field across visible assets.
 - Arrows and **Tab** move between cells; Shift+arrows extend the selection.
-- **Double-click / F2** opens an individual cell for editing.
+- **Double-click / F2** edits an individual cell. Cells show native Unity fields,
+  including color previews, object pickers, checkboxes and enum menus.
 - **Enter** focuses the common-value input above the table. **Apply to N cells**
   assigns that value to all selected fields. **Clear cells / Escape** clears selection.
 
@@ -314,3 +315,31 @@ The table virtualizes rows and releases temporary edit buffers when recycled or
 closed. Value refreshes preserve cells; structural changes rebuild columns. The
 filter, selected assets and selected cell identities survive window UI reloads.
 Changing the asset type or Components field clears cell selection.
+
+### Shared components in the table
+
+Right-click any component cell for **Sharing → Use shared source / Change source**,
+**Open source** or **Make local copy**. These actions work on selected assets/cells
+of that component type. The small **↗** button also opens a shared source. Shared
+values use the usual Unity controls in read-only mode; selecting them never enables
+bulk writes to their source.
+
+Copy and paste offer distinct operations:
+
+- **Ctrl/Cmd+C** on a shared cell copies its component reference; normal cells use
+  field-value copying. **Copy → Field values** explicitly copies resolved scalar
+  values as TSV, including values from shared components.
+- **Ctrl/Cmd+Shift+C** or **Copy → Component as shared reference** copies a live
+  reference to a saved ComponentsAsset. Local components on other owner types can
+  be copied as local snapshots or assigned a shared source first.
+- **Copy → Component as local copy** captures a complete component snapshot.
+- **Ctrl/Cmd+V** preserves the copied component mode. **Ctrl/Cmd+Shift+V** opens
+  Paste Special; the context menu also offers **Whole component as local copy**
+  and **Whole component as shared reference**.
+
+A shared reference applies to the **whole component**, not an individual field.
+Component paste replaces that component on each selected target; other components
+are preserved. Local paste uses the captured snapshot; reference paste reads the
+source's current values. The operation preflights all targets, rejects self-links
+and invalid sources, and has one Undo step. These explicit component clipboard
+payloads are intended for Unity; use Field values for Excel/TSV exchange.
