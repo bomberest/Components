@@ -44,7 +44,7 @@ namespace Anvelop.Components.Editor
         private void ShowTableHelp()
         {
             EditorUtility.DisplayDialog("Table controls",
-                "SELECTION\nClick a cell to select it. Shift-click or drag selects a range. Ctrl / Cmd-click adds or removes cells. Click a field header to select its column. Use Select for asset rows.\n\n" +
+                "SELECTION\nClick a cell to select it. Shift-click or drag selects a range. Ctrl / Cmd-click adds or removes cells. Click a field header to select its column. Use Select for asset rows. Double-click an asset name to open that asset alone in the Inspector pane.\n\n" +
                 "EDITING\nClick a selected cell again, double-click, or press F2 to edit. Enter focuses the common-value bar. Arrows / Tab move between cells; Escape clears selection.\n\n" +
                 "CLIPBOARD\nCtrl / Cmd+C and V copy and paste. Add Shift to copy a component link or open Paste Special. Right-click a cell for more actions.\n\n" +
                 "LAYOUT\nUse the pin in any header to keep that column on the left. Shift + mouse wheel or a horizontal trackpad gesture scrolls columns. The right-hand Inspector tab opens the selection editor; drag its divider to resize.", "Got it");

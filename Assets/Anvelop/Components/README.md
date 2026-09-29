@@ -269,7 +269,8 @@ The table includes assets and sub-assets of that exact type under `Assets`.
 
 Rows are assets; columns are serialized component fields, with two-line headers
 showing component and field names. Resize or hide columns using the native header
-controls; wide tables scroll horizontally. Hover an asset name to see its path.
+controls; wide tables scroll horizontally. Hover an asset name to see its path;
+double-click an asset name to open that asset alone in the Inspector pane.
 The filter matches name/path, ignores case, and requires every space-separated
 word to match. The **Select** menu contains **All assets / No assets / Invert assets** and **Select in Project**, which
 transfers selected assets to Unity. Hidden rows are removed from both kinds of selection.
@@ -312,7 +313,8 @@ and Min/Range constraints, before writing. Each operation is one Undo action.
 ### Components and complex fields
 
 The table uses the full width by default. Click the narrow **Inspector** tab on the right to open the regular
-Components editor for selected assets. Click asset names with Ctrl/Cmd or Shift,
+Components editor for selected assets, or double-click an asset name to open that
+single asset there. Click asset names with Ctrl/Cmd or Shift,
 or use the Select menu, to edit those assets together in the inspector.
 **Edit…** opens complex fields and arrays in that panel while preserving a selected
 group when the clicked asset belongs to it. Missing components have an **Add

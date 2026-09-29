@@ -212,6 +212,47 @@ namespace Anvelop.Components.Tests
             Assert.IsTrue(many.Where(asset => asset != last).All(asset => Amount(asset) == 18));
         }
 
+        [UnityTest]
+        public IEnumerator AssetNameDoubleClick_OpensInspectorForThatAssetAlone()
+        {
+            SelectMenu("All assets");
+            Assert.AreEqual(6, Table.selectedIndices.Count());
+            yield return WaitFor(() => AssetName(assets[3])?.worldBound.width > 0);
+            DoubleClick(AssetName(assets[3]));
+            CollectionAssert.AreEqual(new[] { assets[3] }, Table.selectedItems,
+                "Double-clicking an asset name must leave only that asset selected.");
+            var toggle = window.rootVisualElement.Q<Button>("showInspector");
+            Assert.IsTrue(toggle.ClassListContains("acmp-inspector-open"), "The Inspector pane must open.");
+            IntegerField amount = null;
+            yield return WaitFor(() =>
+            {
+                var row = Details.Query<VisualElement>(className: "acmp-row").ToList()
+                    .FirstOrDefault(element => element.userData as Type == typeof(Cost));
+                if (row?.Q<Foldout>() is Foldout foldout) foldout.value = true;
+                return (amount = row?.Q<IntegerField>()) != null;
+            });
+            yield return WaitFor(() => amount.value == 3);
+            Assert.IsFalse(amount.showMixedValue, "The Inspector must show the double-clicked asset only, not the previous group.");
+            var scroll = Table.Q<ScrollView>();
+            scroll.horizontalScroller.value = 450;
+            var pinned = window.rootVisualElement.Q("pinnedAssetNames");
+            yield return WaitFor(() => !pinned.ClassListContains("acmp-hidden"));
+            yield return null; yield return null;
+            var pinnedName = pinned.Query<Label>().ToList().First(label => label.text == assets[1].name);
+            DoubleClick(pinnedName);
+            CollectionAssert.AreEqual(new[] { assets[1] }, Table.selectedItems,
+                "Pinned asset names must forward the double-click to the table row.");
+        }
+
+        private Label AssetName(Object asset) => Table.Query<Label>(className: "acmp-table-asset-name").ToList()
+            .FirstOrDefault(label => ReferenceEquals(label.userData, asset));
+
+        private static void DoubleClick(VisualElement element)
+        {
+            using (var evt = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, clickCount = 2, mousePosition = element.worldBound.center })) element.SendEvent(evt);
+            using (var evt = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = element.worldBound.center })) element.SendEvent(evt);
+        }
+
         private static void BeginEdit(VisualElement cell)
         {
             using (var evt = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, clickCount = 2, mousePosition = cell.worldBound.center })) cell.SendEvent(evt);

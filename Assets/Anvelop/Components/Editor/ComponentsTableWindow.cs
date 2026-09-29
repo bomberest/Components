@@ -402,6 +402,7 @@ namespace Anvelop.Components.Editor
             var pinned = new Label(); pinned.AddToClassList("acmp-pinned-name");
             _pinnedRows.Add(label, pinned); _pinnedNames.Add(pinned);
             label.RegisterCallback<GeometryChangedEvent>(_ => UpdatePinnedNames());
+            label.RegisterCallback<PointerDownEvent>(evt => AssetNamePointerDown(evt, label));
             pinned.RegisterCallback<PointerDownEvent>(evt =>
             {
                 using (var forwarded = PointerDownEvent.GetPooled(evt))
@@ -415,6 +416,25 @@ namespace Anvelop.Components.Editor
                 evt.StopPropagation();
             });
             return label;
+        }
+
+        private void AssetNamePointerDown(PointerDownEvent evt, Label label)
+        {
+            if (evt.button != 0 || evt.clickCount != 2 || !(label.userData is Object asset)) return;
+            OpenInspector(asset);
+            evt.StopPropagation();
+        }
+
+        private void OpenInspector(Object asset)
+        {
+            if (asset == null) return;
+            var key = _detailsKey;
+            SetSelection(new[] { asset });
+            SetInspectorVisible(true);
+            ShowDetails();
+            // Only a pane that changed its content should jump back to the top.
+            if (_detailsKey == key) return;
+            _details?.schedule.Execute(() => { if (_details != null) _details.scrollOffset = Vector2.zero; });
         }
 
         private void UpdatePinnedNames()
