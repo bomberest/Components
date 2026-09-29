@@ -54,15 +54,41 @@ namespace Anvelop.Components.Editor
             if (binding != null) SelectInspectorTab(InspectorTab.Rows);
             if (binding == null || !binding.Selectable || binding.Editing) return;
             if (!evt.ctrlKey && !evt.commandKey && !evt.shiftKey && _selectedCells.Count == 1
-                && _selectedCells[0].Key == binding.Target.Key && ComponentTableCells.CanSelect(binding.Target, _containerPath))
-            { binding.BeginEdit(); return; }
+                && _selectedCells[0].Key == binding.Target.Key
+                && (ComponentTableCells.CanSelect(binding.Target, _containerPath) || binding.Shared))
+            {
+                // A shared cell opens its source, and that pane must survive the row
+                // selection the list would otherwise perform on release.
+                if (binding.Shared)
+                {
+                    _cellPointerCaptured = true;
+                    evt.StopImmediatePropagation(); evt.PreventDefault();
+                    _table.Focus();
+                }
+                ActivateCell(binding);
+                return;
+            }
             _cellPointerCaptured = true;
             evt.StopImmediatePropagation(); evt.PreventDefault();
             SelectCell(binding.Target, evt.ctrlKey || evt.commandKey, evt.shiftKey);
             _table.Focus();
-            if (evt.clickCount == 2) { binding.BeginEdit(); return; }
+            if (evt.clickCount == 2) { ActivateCell(binding); return; }
             _dragStart = evt.position;
             _draggingCells = !evt.ctrlKey && !evt.commandKey;
+        }
+
+        /// <summary>
+        /// Double-click (or clicking a selected cell again) on a shared value opens its
+        /// source in the Inspector pane, because that cell has nothing to edit.
+        /// </summary>
+        private void ActivateCell(CellBinding binding)
+        {
+            if (binding.Shared && ComponentTableClipboard.Source(binding.Target, _containerPath) is ComponentsAsset source)
+            {
+                ShowSharedSource(source, binding.Target.ComponentType);
+                return;
+            }
+            binding.BeginEdit();
         }
 
         private void CellPointerMove(PointerMoveEvent evt)

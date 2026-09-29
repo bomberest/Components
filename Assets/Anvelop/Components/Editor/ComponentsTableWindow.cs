@@ -767,6 +767,8 @@ namespace Anvelop.Components.Editor
             private PropertyField field;
             private ContextualMenuManipulator contextMenu;
             internal bool Editing;
+            /// <summary>True for a cell that renders a shared value, which cannot be edited.</summary>
+            internal bool Shared => session != null && session.IsReadOnly;
             internal bool VisiblePinned => cell.ClassListContains("acmp-pinned-cell")
                 && cell.parent != null && !cell.parent.ClassListContains("acmp-hidden");
             private readonly ComponentsTableWindow window;
@@ -823,7 +825,9 @@ namespace Anvelop.Components.Editor
                         cell.tooltip = "Component missing. Use the selection editor to add or repair it.";
                         return;
                     }
-                    cell.tooltip = raw is SharedComponentReference reference ? $"Shared · Read only · {reference.Source.name}" : $"{asset.name} · {type.Name} · {path}";
+                    cell.tooltip = raw is SharedComponentReference reference
+                        ? $"Shared · Read only · {reference.Source.name}\nDouble-click to open the source in the Inspector pane."
+                        : $"{asset.name} · {type.Name} · {path}";
                 }
                 if (complex)
                 {

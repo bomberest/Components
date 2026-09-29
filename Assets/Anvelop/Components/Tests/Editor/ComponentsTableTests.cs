@@ -508,6 +508,32 @@ namespace Anvelop.Components.Tests
                 .Any(label => label.text.StartsWith("Edit selection")));
         }
 
+        [UnityTest]
+        public IEnumerator SharedCellDoubleClick_OpensTheSharedInspector()
+        {
+            var source = ScriptableObject.CreateInstance<ComponentsAsset>();
+            source.Container.Add<Cost>().Amount = 81;
+            AssetDatabase.CreateAsset(source, folder + "/Shared.asset");
+            ComponentEditorOperations.FromAsset(new Object[] { assets[0] }, "_components", typeof(Cost), source, true, true);
+            window.Refresh(true);
+            var sharedTab = window.rootVisualElement.Q<Button>("sharedInspectorTab");
+            yield return WaitFor(() => CostCell(assets[0])?.Q<IntegerField>()?.worldBound.width > 0);
+            var cell = CostCell(assets[0]);
+            using (var down = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, clickCount = 2, mousePosition = cell.worldBound.center })) cell.SendEvent(down);
+            using (var up = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = cell.worldBound.center })) cell.SendEvent(up);
+            yield return WaitFor(() => sharedTab.ClassListContains("acmp-inspector-tab-active"));
+            Assert.IsTrue(window.rootVisualElement.Q<Button>("showInspector").ClassListContains("acmp-inspector-open"),
+                "A shared cell opens the pane even when it was collapsed.");
+            yield return WaitFor(() => Details.Query<Label>(className: "acmp-section-title").ToList()
+                .Any(label => label.text.Contains(source.name)));
+            // The cell is selected now, so clicking it again must keep the source pane.
+            using (var down = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, clickCount = 1, mousePosition = cell.worldBound.center })) cell.SendEvent(down);
+            using (var up = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = cell.worldBound.center })) cell.SendEvent(up);
+            yield return null;
+            Assert.IsTrue(sharedTab.ClassListContains("acmp-inspector-tab-active"),
+                "Activating the selected shared cell keeps the shared inspector.");
+        }
+
         private static bool Highlighted(VisualElement popup, int index) =>
             popup.Children().ElementAt(index).ClassListContains("acmp-filter-option-selected");
 

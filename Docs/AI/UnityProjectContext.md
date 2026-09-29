@@ -120,7 +120,9 @@ Inspected 2026-09-25, starting commit `7825bcd`.
   editor. Picking rows or pressing Edit… selects the row tab; the cell arrow,
   Sharing / Open source in the cell menu and Open source in a shared row menu call
   ShowSharedSource, which remembers the source and component type, selects and pings
-  the asset, forces the pane open, and reveals the linked component.
+  the asset, forces the pane open, and reveals the linked component. ActivateCell
+  routes the double-click (and the click on an already selected cell) of a read-only
+  shared cell to the same method, while editable cells keep starting an inline edit.
   ComponentsEditorUI.SharedMenu routes its Open source action through an optional
   openSource callback, so normal inspectors, the requirements window and the IMGUI
   drawer keep selecting the source in Unity.
