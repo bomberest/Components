@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Linq;
+using UnityEditor.UIElements;
 using UnityEditor;
 using UnityEngine.UIElements;
 
@@ -76,6 +78,23 @@ namespace Anvelop.Components.Editor
             button.tooltip = "View assets of this type in a table and edit selected rows together";
             button.AddToClassList("acmp-header-button");
             actions.Add(button);
+        }
+
+        internal static ToolbarMenu SharedMenu(SerializedObject serialized, string path, Type type,
+            ComponentsAsset[] sources, bool mixed = false)
+        {
+            var unique = sources.Where(source => source != null).Distinct().ToArray();
+            var menu = new ToolbarMenu { text = mixed ? "Mixed" : "Shared", name = "sharedActions" };
+            menu.AddToClassList("acmp-shared-menu");
+            menu.tooltip = (mixed ? "Includes shared values · Read only" : "Shared · Read only")
+                + "\n" + (unique.Length > 0 ? string.Join("\n", unique.Select(source => source.name)) : "Missing source");
+            foreach (var source in unique)
+                menu.menu.AppendAction(unique.Length == 1 ? "Open source" : "Open source/" + source.name,
+                    _ => { Selection.activeObject = source; EditorGUIUtility.PingObject(source); });
+            var status = type != null && path != null ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled;
+            menu.menu.AppendAction("Change source…", _ => ComponentPickerWindow.ShowReference(serialized, path, type), status);
+            menu.menu.AppendAction("Make local copy", _ => ComponentEditorOperations.MakeLocal(serialized.targetObjects, path, type), status);
+            return menu;
         }
 
         internal static void AddSharingMenu(VisualElement row, SerializedObject serialized, string path, Type type)

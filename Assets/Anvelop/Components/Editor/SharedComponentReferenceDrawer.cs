@@ -11,34 +11,9 @@ namespace Anvelop.Components.Editor
         public override VisualElement CreatePropertyGUI(SerializedProperty property)
         {
             var root = new VisualElement();
-            var source = new ObjectField("Shared source") { objectType = typeof(ComponentsAsset), allowSceneObjects = false };
-            source.style.marginRight = 26;
-            source.SetEnabled(false);
-            root.Add(source);
-            var actions = new VisualElement();
-            actions.AddToClassList("acmp-actions");
-            actions.Add(ComponentsEditorUI.Text("Shared · Read only", "acmp-badge"));
-            actions.Add(ComponentsEditorUI.Button("Open", () =>
-            {
-                if (property.managedReferenceValue is SharedComponentReference reference && reference.Source != null)
-                { Selection.activeObject = reference.Source; EditorGUIUtility.PingObject(reference.Source); }
-            }));
             var marker = property.propertyPath.LastIndexOf("._components.Array.data[", System.StringComparison.Ordinal);
-            if (marker >= 0)
-            {
-                var containerPath = property.propertyPath.Substring(0, marker);
-                actions.Add(ComponentsEditorUI.Button("Change source", () =>
-                {
-                    var type = (property.managedReferenceValue as SharedComponentReference)?.ComponentType;
-                    if (type != null) ComponentPickerWindow.ShowReference(property.serializedObject, containerPath, type);
-                }));
-                actions.Add(ComponentsEditorUI.Button("Make local copy", () =>
-                {
-                    var type = (property.managedReferenceValue as SharedComponentReference)?.ComponentType;
-                    if (type != null) ComponentEditorOperations.MakeLocal(property.serializedObject.targetObjects, containerPath, type);
-                }));
-            }
-            root.Add(actions);
+            var containerPath = marker >= 0 ? property.propertyPath.Substring(0, marker) : null;
+            ToolbarMenu actions = null;
             var preview = new VisualElement();
             root.Add(preview);
             ComponentEditBuffer buffer = null;
@@ -55,14 +30,22 @@ namespace Anvelop.Components.Editor
             {
                 if (property.serializedObject.targetObject == null) return;
                 var reference = property.managedReferenceValue as SharedComponentReference;
-                source.SetValueWithoutNotify(reference?.Source);
                 var value = reference?.Value;
                 var json = value == null ? "missing" : ComponentEditBuffer.Serialize(value);
-                if (snapshot == json) return;
-                snapshot = json;
+                var key = (reference?.Source != null ? reference.Source.GetInstanceID().ToString() : "none") + json;
+                if (snapshot == key) return;
+                snapshot = key;
+                actions?.RemoveFromHierarchy();
+                actions = ComponentsEditorUI.SharedMenu(property.serializedObject, containerPath, reference?.ComponentType,
+                    new[] { reference?.Source });
+                root.Add(actions);
                 Release();
                 if (value == null)
                 {
+                    var title = ComponentsEditorUI.Text(reference?.ComponentType != null
+                        ? ObjectNames.NicifyVariableName(reference.ComponentType.Name) : "Shared component", "acmp-row-title");
+                    title.AddToClassList("acmp-shared-missing-title");
+                    preview.Add(title);
                     preview.Add(new HelpBox("The source asset or its local component is missing. Choose another source or remove this reference.", HelpBoxMessageType.Error));
                     return;
                 }
@@ -74,6 +57,7 @@ namespace Anvelop.Components.Editor
                 field.isExpanded = true;
                 var display = new PropertyField(field, ObjectNames.NicifyVariableName(value.GetType().Name));
                 display.AddToClassList("acmp-component-field");
+                display.AddToClassList("acmp-shared-preview");
                 display.SetEnabled(false);
                 preview.Add(display);
                 display.Bind(serialized);

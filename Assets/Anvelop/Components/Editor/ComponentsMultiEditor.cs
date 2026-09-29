@@ -300,26 +300,8 @@ namespace Anvelop.Components.Editor
                                 var sourceElement = ComponentEditorOperations.Find(sourceContainer, item.Type);
                                 if (sourceElement?.managedReferenceValue is SharedComponentReference reference) sources.Add(reference.Source);
                             }
-                        foreach (var sourceGroup in sources.GroupBy(source => source))
-                        {
-                            var sourceAsset = sourceGroup.Key;
-                            var sourceField = new ObjectField(sources.Count == 1 ? "Shared source" : $"Source ({sourceGroup.Count()} objects)")
-                            { objectType = typeof(ComponentsAsset), value = sourceAsset, allowSceneObjects = false };
-                            sourceField.style.marginRight = 26;
-                            sourceField.SetEnabled(false);
-                            row.Add(sourceField);
-                        }
-                        var sharedActions = new VisualElement();
-                        sharedActions.AddToClassList("acmp-actions");
-                        sharedActions.Add(ComponentsEditorUI.Text(sources.Count < present.Length ? "Includes shared values · Read only" : "Shared · Read only", "acmp-badge"));
-                        var uniqueSources = sources.Where(source => source != null).Distinct().ToArray();
-                        foreach (var sourceAsset in uniqueSources)
-                            sharedActions.Add(ComponentsEditorUI.Button(uniqueSources.Length == 1 ? "Open" : "Open " + sourceAsset.name,
-                                () => UnityEditor.Selection.activeObject = sourceAsset));
-                        sharedActions.Add(ComponentsEditorUI.Button("Change source", () => ComponentPickerWindow.ShowReference(serialized, path, item.Type)));
-                        sharedActions.Add(ComponentsEditorUI.Button("Make local copy", () =>
-                        { ComponentEditorOperations.MakeLocal(present, path, item.Type); QueueRefresh(); }));
-                        row.Add(sharedActions);
+                        field.AddToClassList("acmp-shared-preview");
+                        fields.Add(ComponentsEditorUI.SharedMenu(serialized, path, item.Type, sources.ToArray(), sources.Count < present.Length));
                     }
                     row.Add(fields);
                     if (present.Length < selection.Owners.Length)

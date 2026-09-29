@@ -199,7 +199,10 @@ namespace Anvelop.Components.Tests
                     }
                     yield return WaitFor(() => a.Q<IntegerField>()?.value == 74 && b.Q<IntegerField>()?.value == 74);
                     Assert.AreEqual(74, Amount(first));
-                    Click(a.Query<Button>().ToList().Single(button => button.text == "Make local copy"));
+                    var menu = a.Q<UnityEditor.UIElements.ToolbarMenu>("sharedActions");
+                    Assert.IsNotNull(menu);
+                    Assert.IsNotNull(b.Q<UnityEditor.UIElements.ToolbarMenu>("sharedActions"));
+                    menu.menu.MenuItems().OfType<DropdownMenuAction>().Single(action => action.name == "Make local copy").Execute();
                     yield return WaitFor(() => a.Q<IntegerField>() != null && a.Q<IntegerField>().enabledInHierarchy);
                     first.Components.TryGet(out Cost detached);
                     Assert.AreNotSame(source.Container.FindLocal(typeof(Cost)), detached);
