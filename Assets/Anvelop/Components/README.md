@@ -335,18 +335,20 @@ single asset there. Click asset names with Ctrl/Cmd or Shift,
 or use the Select menu, to edit those assets together in the inspector.
 **Edit…** opens complex fields and arrays in that panel while preserving a selected
 group when the clicked asset belongs to it. Missing components have an **Add
-component** button, using the normal defaults and Undo. Linked values show **↗**
-and their source in the tooltip and remain read-only. The panel keeps the
+component** button, using the normal defaults and Undo. Linked values show **⇄**
+in the cell and their source in the tooltip and remain read-only. The panel keeps the
 Requirement, Validation and Add actions but not the **Table** button, because the
 panel already is the table.
 
 The panel has two tabs. **Row inspector** edits the selected assets, exactly as
-before, and any row selection or **Edit…** moves back to it. **Shared value** shows
-the source asset a shared component points at, with the same components editor, and
-**↗** on a read-only shared cell, a double-click on that cell, **Sharing → Open
-source** in its context menu, or **Open source** in a shared row's menu switches to
-it; that also opens the panel when it is collapsed, selects the source in Unity and
-reveals the linked component.
+before, and any row selection or **Edit…** moves back to it. **Shared Inspector** shows
+the source asset a shared component points at, with the same components editor. A
+double-click on a read-only shared cell, **Sharing → Open source** in its context
+menu, or **Open source** in a shared row's menu switches to it; that also opens the
+panel when it is collapsed, selects the source in Unity and reveals the linked
+component. The **⇄** button in a shared cell does the other half of the job and
+opens **Choose Shared Source**, so the source can be replaced without leaving the
+table.
 The last tab and source survive a window reload, and a deleted source falls back to
 the selected rows.
 
@@ -359,7 +361,8 @@ Changing the asset type or Components field clears cell selection.
 
 Right-click any component cell for **Sharing → Use shared source / Change source**,
 **Open source** or **Make local copy**. These actions work on selected assets/cells
-of that component type. The small **↗** button also opens a shared source. Shared
+of that component type. The **⇄** button in a shared cell opens **Choose Shared
+Source**, the same picker as **Change source**. Shared
 values use the usual Unity controls in read-only mode; selecting them never enables
 bulk writes to their source.
 

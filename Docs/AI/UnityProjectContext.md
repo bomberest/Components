@@ -114,18 +114,20 @@ Inspected 2026-09-25, starting commit `7825bcd`.
   range selection, navigation and clipboard use that display order. Frozen field
   views reuse CellBinding with independent disposable edit sessions and follow the
   virtualized native rows. Pin and inspector state are serialized on the window.
-  The Inspector pane has Row inspector and Shared value tabs
+  The Inspector pane has Row inspector and Shared Inspector tabs
   (ComponentsTableWindow.Inspector.cs): rows are the selected assets, and the shared
   tab inspects the ComponentsAsset a shared component points at through the same
   editor. Picking rows or pressing Edit… selects the row tab; the cell arrow,
   Sharing / Open source in the cell menu and Open source in a shared row menu call
-  ShowSharedSource, which remembers the source and component type, selects and pings
+  double-clicking a shared cell or Sharing / Open source calls ShowSharedSource, which
+  remembers the source and component type, selects and pings
   the asset, forces the pane open, and reveals the linked component. ActivateCell
   routes the double-click (and the click on an already selected cell) of a read-only
   shared cell to the same method, while editable cells keep starting an inline edit.
   ComponentsEditorUI.SharedMenu routes its Open source action through an optional
   openSource callback, so normal inspectors, the requirements window and the IMGUI
-  drawer keep selecting the source in Unity.
+  drawer keep selecting the source in Unity. The shared cell button is ChooseSharedSource
+  (⇄), which opens ComponentPickerWindow.ShowReference for that cell's targets.
 
 - The table search accepts value conditions beside plain words: amount > 20,
   cost.amount <= 3, title ~ gun, prefab = Gun. ComponentTableFilter compiles the

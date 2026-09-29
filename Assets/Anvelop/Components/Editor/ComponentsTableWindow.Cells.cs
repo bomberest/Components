@@ -45,7 +45,7 @@ namespace Anvelop.Components.Editor
             var element = evt.target as VisualElement;
             while (element != null && !(element.userData is CellBinding))
             {
-                if (element.name == "sharedSource") return;
+                if (element.name == "sharedSourcePicker") return;
                 element = element.parent;
             }
             var binding = element?.userData as CellBinding;

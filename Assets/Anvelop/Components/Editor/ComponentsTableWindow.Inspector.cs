@@ -47,7 +47,7 @@ namespace Anvelop.Components.Editor
             _sharedTab.SetEnabled(_sharedSource != null);
             _sharedTab.text = _sharedSource == null ? "Shared Inspector" : "Shared Inspector · " + _sharedSource.name;
             _sharedTab.tooltip = _sharedSource == null
-                ? "Open the source of a shared value with ↗ or Sharing / Open source first"
+                ? "Double-click a shared cell, or use Sharing / Open source in its menu, to inspect a source"
                 : AssetDatabase.GetAssetPath(_sharedSource);
             _rowTab.tooltip = "Components of the selected assets";
         }

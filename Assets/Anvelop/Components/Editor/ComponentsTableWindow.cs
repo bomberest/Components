@@ -842,10 +842,11 @@ namespace Anvelop.Components.Editor
                 if (session.IsReadOnly)
                 {
                     cell.AddToClassList("acmp-table-cell-shared");
-                    var source = ComponentTableClipboard.Source(Target, window._containerPath);
-                    var open = ComponentsEditorUI.Button("↗", () => window.ShowSharedSource(source, type));
-                    open.name = "sharedSource"; open.tooltip = "Shared component · read only. Open the source in the Inspector tab; right-click for sharing and copy/paste actions.";
-                    open.AddToClassList("acmp-table-shared-source"); cell.Add(open);
+                    var choose = ComponentsEditorUI.Button("⇄", () => window.ChooseSharedSource(Target));
+                    choose.name = "sharedSourcePicker";
+                    choose.tooltip = "Shared · Read only. Choose the shared source…; double-click the cell to inspect the current source.";
+                    choose.SetEnabled(ComponentRequirementsValidator.CanEdit(asset));
+                    choose.AddToClassList("acmp-table-shared-source"); cell.Add(choose);
                 }
             }
             private void CreateInput()

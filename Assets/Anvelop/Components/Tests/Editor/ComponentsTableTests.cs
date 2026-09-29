@@ -479,7 +479,7 @@ namespace Anvelop.Components.Tests
         }
 
         [UnityTest]
-        public IEnumerator SharedSourceButton_ShowsTheSourceInTheInspectorPane()
+        public IEnumerator SharedSourceMenu_ShowsTheSourceInTheInspectorPane()
         {
             var source = ScriptableObject.CreateInstance<ComponentsAsset>();
             source.Container.Add<Cost>().Amount = 81;
@@ -491,8 +491,11 @@ namespace Anvelop.Components.Tests
             Assert.IsNotNull(sharedTab, "The pane offers a shared value tab.");
             Assert.IsNotNull(rowTab, "The pane offers a row tab.");
             Assert.IsFalse(sharedTab.enabledSelf, "The shared tab needs a source before it can show one.");
-            yield return WaitFor(() => CostCell(assets[0])?.Q<Button>("sharedSource")?.worldBound.width > 0);
-            Click(CostCell(assets[0]).Q<Button>("sharedSource"));
+            yield return WaitFor(() => CostCell(assets[0])?.Q<IntegerField>()?.worldBound.width > 0);
+            // Sharing / Open source is the menu path into the shared inspector.
+            var menu = new DropdownMenu();
+            window.BuildCellMenu(menu, new ComponentTableCell(assets[0], typeof(Cost), "_amount"));
+            menu.MenuItems().OfType<DropdownMenuAction>().Single(action => action.name == "Sharing/Open source").Execute();
             yield return WaitFor(() => sharedTab.ClassListContains("acmp-inspector-tab-active"));
             Assert.IsTrue(window.rootVisualElement.Q<Button>("showInspector").ClassListContains("acmp-inspector-open"),
                 "Open source forces the Inspector pane open.");
@@ -506,6 +509,34 @@ namespace Anvelop.Components.Tests
             Assert.IsFalse(sharedTab.ClassListContains("acmp-inspector-tab-active"));
             yield return WaitFor(() => Details.Query<Label>(className: "acmp-section-title").ToList()
                 .Any(label => label.text.StartsWith("Edit selection")));
+        }
+
+        [UnityTest]
+        public IEnumerator SharedCellButton_OpensTheChooseSharedSourceWindow()
+        {
+            var source = ScriptableObject.CreateInstance<ComponentsAsset>();
+            source.Container.Add<Cost>().Amount = 81;
+            AssetDatabase.CreateAsset(source, folder + "/Shared.asset");
+            ComponentEditorOperations.FromAsset(new Object[] { assets[0] }, "_components", typeof(Cost), source, true, true);
+            window.Refresh(true);
+            EditorWindow picker = null;
+            try
+            {
+                yield return WaitFor(() => CostCell(assets[0])?.Q<Button>("sharedSourcePicker")?.worldBound.width > 0);
+                Click(CostCell(assets[0]).Q<Button>("sharedSourcePicker"));
+                yield return null;
+                yield return null;
+                picker = Resources.FindObjectsOfTypeAll<EditorWindow>()
+                    .FirstOrDefault(item => item.titleContent != null && item.titleContent.text == "Choose Shared Source");
+                Assert.IsNotNull(picker, "The cell button opens the Choose Shared Source window.");
+                Assert.IsTrue(picker.rootVisualElement.Query<Button>().ToList()
+                        .Any(button => button.text == "Use shared reference"),
+                    "The picker replaces the shared source rather than adding a component.");
+            }
+            finally
+            {
+                if (picker != null) picker.Close();
+            }
         }
 
         [UnityTest]

@@ -16,6 +16,17 @@ namespace Anvelop.Components.Editor
             return _selected.Contains(cell.Owner) ? _selected.ToArray() : new[] { cell.Owner };
         }
 
+        /// <summary>
+        /// Opens the Choose Shared Source window for the component a cell shows, so the
+        /// source can be replaced without leaving the table.
+        /// </summary>
+        internal void ChooseSharedSource(ComponentTableCell cell)
+        {
+            if (cell?.ComponentType == null) return;
+            using (var serialized = new SerializedObject(ComponentTargets(cell)))
+                ComponentPickerWindow.ShowReference(serialized, _containerPath, cell.ComponentType);
+        }
+
         internal void BuildCellMenu(DropdownMenu menu, ComponentTableCell cell)
         {
             var source = ComponentTableClipboard.Source(cell, _containerPath);
