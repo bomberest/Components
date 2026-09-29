@@ -14,11 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _components:
     _components:
-    - rid: 3785708197574083138
     - rid: 3785708225892450338
     - rid: 3785708197574083385
     - rid: 3785708204141838417
     - rid: 3785708204141838459
+    - rid: 3785708197574083138
+    - rid: 3785708241235739253
   references:
     version: 2
     RefIds:
@@ -43,3 +44,7 @@ MonoBehaviour:
       type: {class: BulletPrefabComponent, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
       data:
         _prefab: {fileID: 8468337390038938953, guid: 59d78b532de894ac98bd06d867f894bd, type: 3}
+    - rid: 3785708241235739253
+      type: {class: Cost, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
+      data:
+        _amount: 20

@@ -18,7 +18,7 @@ namespace Anvelop.Components.Samples
     }
 
     [Serializable]
-    public sealed class Power : IComponent, IComponentOrder
+    public sealed class Power : IComponent, IComponentOrder, IComponentGroup
     {
         [FormerlySerializedAs("_amount")]
         [SerializeField, Min(0)]
@@ -38,10 +38,11 @@ namespace Anvelop.Components.Samples
         }
 
         int IComponentOrder.Order => 10;
+        public string Group => "Gun";
     }
 
     [Serializable]
-    public sealed class Ammo : IComponent, IComponentOrder
+    public sealed class Ammo : IComponent, IComponentOrder, IComponentGroup
     {
         [SerializeField, Min(0)]
         private int _amount;
@@ -51,10 +52,11 @@ namespace Anvelop.Components.Samples
             set => _amount = Mathf.Max(0, value);
         }
         int IComponentOrder.Order => 10;
+        public string Group => "Gun";
     }
 
     [Serializable]
-    public sealed class Speed : IComponent, IComponentOrder
+    public sealed class Speed : IComponent, IComponentOrder, IComponentGroup
     {
         [SerializeField, Min(0)]
         private int _amount;
@@ -64,5 +66,6 @@ namespace Anvelop.Components.Samples
             set => _amount = Mathf.Max(0, value);
         }
         int IComponentOrder.Order => 10;
+        public string Group => "Gun";
     }
 }

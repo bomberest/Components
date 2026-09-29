@@ -65,6 +65,46 @@ namespace Anvelop.Components.Tests
         }
 
         [UnityTest]
+        public IEnumerator HorizontalWheel_ScrollsCellsAndHeadersWithoutEditingValues()
+        {
+            window.position = new Rect(80, 80, 800, 400);
+            yield return Ready(assets[0], typeof(Cost), "_amount");
+            var scroll = Table.Q<ScrollView>();
+            yield return WaitFor(() => scroll.horizontalScroller.highValue > 100);
+            var field = Cell(assets[0], typeof(Cost), "_amount").Q<IntegerField>();
+            void Wheel(VisualElement target, Vector2 delta, EventModifiers modifiers = EventModifiers.None)
+            {
+                using (var evt = WheelEvent.GetPooled(new Event
+                    { type = EventType.ScrollWheel, delta = delta, modifiers = modifiers, mousePosition = target.worldBound.center }))
+                    target.SendEvent(evt);
+            }
+            var y = scroll.scrollOffset.y;
+            Wheel(field, new Vector2(0, 3), EventModifiers.Shift);
+            Assert.Greater(scroll.scrollOffset.x, 0, "Shift + wheel over an input must scroll horizontally.");
+            Assert.AreEqual(y, scroll.scrollOffset.y);
+            Assert.AreEqual(10, Cost(0), "Scrolling over a number field must not change its value.");
+            scroll.horizontalScroller.value = 0;
+            Wheel(field, new Vector2(3, 0));
+            Assert.Greater(scroll.scrollOffset.x, 0, "Horizontal trackpad delta must be preserved even without vertical overflow.");
+            var x = scroll.scrollOffset.x;
+            Wheel(window.rootVisualElement.Q("componentGroups"), new Vector2(0, 3), EventModifiers.Shift);
+            Assert.Greater(scroll.scrollOffset.x, x, "Component group headers must also support scrolling.");
+            Wheel(Table.Q<VisualElement>("header:" + typeof(Cost).FullName + ":_amount"), new Vector2(-3, 0));
+            Assert.AreEqual(x, scroll.scrollOffset.x, 0.1f);
+            Wheel(field, new Vector2(-10000, 0));
+            Assert.AreEqual(0, scroll.scrollOffset.x);
+            Wheel(field, new Vector2(10000, 0));
+            Assert.AreEqual(scroll.horizontalScroller.highValue, scroll.scrollOffset.x);
+            scroll.horizontalScroller.value = 0;
+            Table.fixedItemHeight = 160;
+            Table.Rebuild();
+            yield return WaitFor(() => scroll.verticalScroller.highValue > 100);
+            Wheel(scroll.contentViewport, new Vector2(0, 3));
+            Assert.Greater(scroll.scrollOffset.y, 0, "Ordinary wheel must still scroll rows vertically.");
+            Assert.AreEqual(0, scroll.scrollOffset.x);
+        }
+
+        [UnityTest]
         public IEnumerator ArbitraryIntegerCells_ApplyOnlySelectedFieldsAndUndoAsOneAction()
         {
             Columns(typeof(Cost).FullName + ":_amount", typeof(TableCellValues).FullName + ":amount");

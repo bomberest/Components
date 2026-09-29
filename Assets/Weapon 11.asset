@@ -14,12 +14,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _components:
     _components:
-    - rid: 3785708197574083333
     - rid: 3785708225892450531
     - rid: 3785708197574083384
-    - rid: 3785708204141838679
     - rid: 3785708204141838416
     - rid: 3785708204141838458
+    - rid: 3785708197574083333
+    - rid: 3785708241234690637
+    - rid: 3785708204141838679
   references:
     version: 2
     RefIds:
@@ -50,3 +51,7 @@ MonoBehaviour:
       type: {class: BulletPrefabComponent, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
       data:
         _prefab: {fileID: 0}
+    - rid: 3785708241234690637
+      type: {class: ColorComponent, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
+      data:
+        _color: {r: 0.21960784, g: 0.21960784, b: 0.21960784, a: 1}

@@ -166,6 +166,7 @@ namespace Anvelop.Components.Editor
             _cellEditor.AddToClassList("acmp-cell-editor"); root.Add(_cellEditor);
             var hint = ComponentsEditorUI.Text("Click: select · Shift / drag: range · Ctrl/Cmd: add · F2: edit · Ctrl/Cmd+C / V: copy / paste", "acmp-muted");
             hint.name = "tableHint";
+            hint.tooltip = "Scroll horizontally with Shift + mouse wheel or a horizontal trackpad gesture.";
             hint.AddToClassList("acmp-table-hint"); root.Add(hint);
             _message = new HelpBox("", HelpBoxMessageType.Info); root.Add(_message);
             var split = _split = new TwoPaneSplitView(1, 340, TwoPaneSplitViewOrientation.Horizontal);
@@ -192,6 +193,7 @@ namespace Anvelop.Components.Editor
             grid.Add(_componentGroups);
             grid.Add(_table);
             var tableScroll = _table.Q<ScrollView>();
+            grid.RegisterCallback<WheelEvent>(evt => ScrollTable(evt, tableScroll), TrickleDown.TrickleDown);
             tableScroll.horizontalScroller.valueChanged += _ => QueueGroupLayout();
             tableScroll.contentViewport.RegisterCallback<GeometryChangedEvent>(_ => QueueGroupLayout());
             split.Add(grid);
@@ -204,6 +206,25 @@ namespace Anvelop.Components.Editor
             split.CollapseChild(1);
             ConfigureContainers();
             Refresh(true);
+        }
+
+        private static void ScrollTable(WheelEvent evt, ScrollView scroll)
+        {
+            var delta = evt.delta.x;
+            if (evt.shiftKey && Mathf.Approximately(delta, 0)) delta = evt.delta.y;
+            var horizontal = scroll.horizontalScroller;
+            if (Mathf.Approximately(delta, 0) || !horizontal.enabledInHierarchy
+                || horizontal.highValue <= horizontal.lowValue) return;
+            var step = EditorGUIUtility.singleLineHeight;
+            horizontal.value = Mathf.Clamp(horizontal.value + delta * step, horizontal.lowValue, horizontal.highValue);
+            if (!evt.shiftKey && !Mathf.Approximately(evt.delta.y, 0))
+            {
+                var vertical = scroll.verticalScroller;
+                if (vertical.enabledInHierarchy && vertical.highValue > vertical.lowValue)
+                    vertical.value = Mathf.Clamp(vertical.value + evt.delta.y * step, vertical.lowValue, vertical.highValue);
+            }
+            evt.StopPropagation();
+            evt.PreventDefault();
         }
 
         private void ConfigureContainers()

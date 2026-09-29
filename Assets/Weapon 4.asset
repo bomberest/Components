@@ -14,12 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _components:
     _components:
-    - rid: 3785708197574083333
     - rid: 3785708225892450531
     - rid: 3785708197574083384
-    - rid: 3785708204141838679
     - rid: 3785708204141838416
     - rid: 3785708204141838458
+    - rid: 3785708197574083333
+    - rid: 3785708204141838679
   references:
     version: 2
     RefIds:

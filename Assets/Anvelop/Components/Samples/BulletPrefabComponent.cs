@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Anvelop.Components.Samples
 {
     [Serializable]
-    public sealed class BulletPrefabComponent : IComponent
+    public sealed class BulletPrefabComponent : IComponent, IComponentGroup
     {
         [SerializeField]
         private GameObject _prefab;
@@ -14,5 +14,7 @@ namespace Anvelop.Components.Samples
             get => _prefab;
             set => _prefab = value;
         }
+
+        public string Group => "Gun";
     }
 }
