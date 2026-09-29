@@ -21,6 +21,10 @@ namespace Anvelop.Components.Editor
         private readonly HashSet<CellBinding> _cells = new HashSet<CellBinding>();
         private MultiColumnListView _table;
         private ScrollView _details;
+        [SerializeField] private bool _pinAssetNames = true;
+        private VisualElement _pinnedNames;
+        private Label _pinnedHeader;
+        private readonly Dictionary<Label, Label> _pinnedRows = new Dictionary<Label, Label>();
         private VisualElement _componentGroups;
         private readonly Dictionary<Type, Label> _groupLabels = new Dictionary<Type, Label>();
         private bool _groupLayoutQueued;
@@ -161,6 +165,10 @@ namespace Anvelop.Components.Editor
                 if (evt.newValue) _split.UnCollapse(); else _split.CollapseChild(1);
                 ShowDetails();
             });
+            var pinNames = new Toggle("Pin names") { name = "pinAssetNames", value = _pinAssetNames };
+            pinNames.tooltip = "Keep asset names visible while scrolling horizontally";
+            selectionBar.Add(pinNames);
+            pinNames.RegisterValueChangedCallback(evt => { _pinAssetNames = evt.newValue; UpdatePinnedNames(); QueueGroupLayout(); });
             ConfigureCellToolbar(selectionBar);
             _cellEditor = new VisualElement { name = "cellEditor" };
             _cellEditor.AddToClassList("acmp-cell-editor"); root.Add(_cellEditor);
@@ -192,9 +200,22 @@ namespace Anvelop.Components.Editor
             _componentGroups.RegisterCallback<GeometryChangedEvent>(_ => QueueGroupLayout());
             grid.Add(_componentGroups);
             grid.Add(_table);
+            _pinnedRows.Clear();
+            _pinnedNames = new VisualElement { name = "pinnedAssetNames", pickingMode = PickingMode.Ignore };
+            _pinnedNames.AddToClassList("acmp-pinned-names");
+            _pinnedHeader = new Label("Asset");
+            _pinnedHeader.AddToClassList("acmp-pinned-header");
+            grid.Add(_pinnedNames); grid.Add(_pinnedHeader);
             var tableScroll = _table.Q<ScrollView>();
+            _pinnedNames.RegisterCallback<WheelEvent>(evt =>
+            {
+                using (var forwarded = WheelEvent.GetPooled(evt))
+                { forwarded.target = tableScroll.contentViewport; tableScroll.contentViewport.SendEvent(forwarded); }
+                evt.StopPropagation();
+            });
             grid.RegisterCallback<WheelEvent>(evt => ScrollTable(evt, tableScroll), TrickleDown.TrickleDown);
-            tableScroll.horizontalScroller.valueChanged += _ => QueueGroupLayout();
+            tableScroll.horizontalScroller.valueChanged += _ => { UpdatePinnedNames(); QueueGroupLayout(); };
+            tableScroll.verticalScroller.valueChanged += _ => UpdatePinnedNames();
             tableScroll.contentViewport.RegisterCallback<GeometryChangedEvent>(_ => QueueGroupLayout());
             split.Add(grid);
             _details = new ScrollView(ScrollViewMode.Vertical) { name = "selectionEditor" };
@@ -306,9 +327,19 @@ namespace Anvelop.Components.Editor
             _table.columns.Add(new Column
             {
                 name = "asset", title = "Asset", width = 200, minWidth = 120,
-                makeCell = () => { var label = new Label(); label.AddToClassList("acmp-table-asset-name"); return label; },
+                makeCell = MakeAssetName,
                 bindCell = (element, index) =>
-                { ((Label)element).text = _visible[index].name; element.tooltip = AssetDatabase.GetAssetPath(_visible[index]); }
+                {
+                    ((Label)element).text = _visible[index].name;
+                    element.tooltip = AssetDatabase.GetAssetPath(_visible[index]);
+                    element.userData = _visible[index];
+                    QueueGroupLayout();
+                },
+                destroyCell = element =>
+                {
+                    if (_pinnedRows.TryGetValue((Label)element, out var pinned)) pinned.RemoveFromHierarchy();
+                    _pinnedRows.Remove((Label)element);
+                }
             });
             var buffer = CreateInstance<ComponentEditBuffer>();
             buffer.hideFlags = ComponentEditBuffer.BufferFlags;
@@ -355,6 +386,60 @@ namespace Anvelop.Components.Editor
             QueueGroupLayout();
         }
 
+        private VisualElement MakeAssetName()
+        {
+            var label = new Label(); label.AddToClassList("acmp-table-asset-name");
+            var pinned = new Label(); pinned.AddToClassList("acmp-pinned-name");
+            _pinnedRows.Add(label, pinned); _pinnedNames.Add(pinned);
+            label.RegisterCallback<GeometryChangedEvent>(_ => UpdatePinnedNames());
+            pinned.RegisterCallback<PointerDownEvent>(evt =>
+            {
+                using (var forwarded = PointerDownEvent.GetPooled(evt))
+                { forwarded.target = label; label.SendEvent(forwarded); }
+                evt.StopPropagation();
+            });
+            pinned.RegisterCallback<PointerUpEvent>(evt =>
+            {
+                using (var forwarded = PointerUpEvent.GetPooled(evt))
+                { forwarded.target = label; label.SendEvent(forwarded); }
+                evt.StopPropagation();
+            });
+            return label;
+        }
+
+        private void UpdatePinnedNames()
+        {
+            if (_pinnedNames == null || _table == null) return;
+            var scroll = _table.Q<ScrollView>();
+            var column = _table.columns.FirstOrDefault(item => item.name == "asset");
+            var show = _pinAssetNames && column != null && column.visible && scroll.scrollOffset.x > 0;
+            _pinnedNames.EnableInClassList("acmp-hidden", !show);
+            _pinnedHeader.EnableInClassList("acmp-hidden", !show);
+            if (!show) return;
+            var viewport = scroll.contentViewport.worldBound;
+            var origin = _pinnedNames.parent.WorldToLocal(viewport.position);
+            var nativeHeader = _table.Query<VisualElement>(className: "unity-multi-column-header__column").ToList()
+                .FirstOrDefault(header => header.name == "asset");
+            var width = Mathf.Min(nativeHeader?.layout.width ?? 200, viewport.width);
+            _pinnedNames.style.left = origin.x; _pinnedNames.style.top = origin.y;
+            _pinnedNames.style.width = width; _pinnedNames.style.height = viewport.height;
+            _pinnedHeader.style.left = origin.x; _pinnedHeader.style.top = 0;
+            _pinnedHeader.style.width = width; _pinnedHeader.style.height = origin.y;
+            foreach (var pair in _pinnedRows)
+            {
+                var asset = pair.Key.userData as Object;
+                var visible = pair.Key.panel != null && asset != null && _visible.Contains(asset)
+                    && pair.Key.worldBound.yMax > viewport.yMin && pair.Key.worldBound.yMin < viewport.yMax;
+                pair.Value.EnableInClassList("acmp-hidden", !visible);
+                if (!visible) continue;
+                pair.Value.text = pair.Key.text; pair.Value.tooltip = pair.Key.tooltip;
+                pair.Value.style.top = pair.Key.worldBound.yMin - viewport.yMin;
+                pair.Value.style.height = pair.Key.worldBound.height;
+                pair.Value.EnableInClassList("acmp-pinned-name-selected", _selected.Contains(asset));
+                pair.Value.EnableInClassList("acmp-pinned-name-alternate", _visible.IndexOf(asset) % 2 != 0);
+            }
+        }
+
         private void QueueGroupLayout()
         {
             if (_groupLayoutQueued || _componentGroups == null) return;
@@ -368,9 +453,11 @@ namespace Anvelop.Components.Editor
 
         private void LayoutComponentGroups()
         {
+            UpdatePinnedNames();
             var headers = _table.Query<VisualElement>(className: "unity-multi-column-header__column").ToList();
             var viewport = _table.Q<ScrollView>().contentViewport;
             _componentGroups.style.width = viewport.layout.width;
+            var clipLeft = _pinnedHeader.ClassListContains("acmp-hidden") ? 0 : _pinnedHeader.style.width.value.value;
             foreach (var pair in _groupLabels)
             {
                 var columns = headers.Where(header => _columnFields.TryGetValue(header.name, out var field)
@@ -379,9 +466,9 @@ namespace Anvelop.Components.Editor
                 if (columns.Count == 0) continue;
                 var left = columns.Min(header => header.worldBound.xMin) - _componentGroups.worldBound.xMin;
                 var right = columns.Max(header => header.worldBound.xMax) - _componentGroups.worldBound.xMin;
-                pair.Value.EnableInClassList("acmp-hidden", right <= 0 || left >= viewport.layout.width);
-                pair.Value.style.left = Mathf.Max(0, left);
-                pair.Value.style.width = Mathf.Max(0, right - Mathf.Max(0, left));
+                pair.Value.EnableInClassList("acmp-hidden", right <= clipLeft || left >= viewport.layout.width);
+                pair.Value.style.left = Mathf.Max(clipLeft, left);
+                pair.Value.style.width = Mathf.Max(0, right - Mathf.Max(clipLeft, left));
                 foreach (var header in columns) StyleComponentColumn(header, header.name, pair.Key);
             }
             foreach (var cell in _cells)
@@ -487,7 +574,11 @@ namespace Anvelop.Components.Editor
             UpdateSummary(); ShowDetails();
         }
 
-        private void UpdateSummary() => _summary.text = $"{_visible.Count} / {_assets.Count} assets · {_selected.Count} selected";
+        private void UpdateSummary()
+        {
+            _summary.text = $"{_visible.Count} / {_assets.Count} assets · {_selected.Count} selected";
+            UpdatePinnedNames();
+        }
 
         private void ReleaseDetails()
         {

@@ -833,3 +833,28 @@
 }
 .acmp-shared-preview > .unity-foldout > .unity-foldout__toggle { padding-right: 112px; }
 .acmp-shared-missing-title { min-height: 28px; padding-right: 112px; }
+
+
+.acmp-pinned-names, .acmp-pinned-header {
+    position: absolute;
+    overflow: hidden;
+    background-color: var(--acmp-panel);
+    border-right-width: 1px;
+    border-right-color: var(--acmp-border);
+}
+.acmp-pinned-header { margin: 0; padding-left: 8px; -unity-text-align: middle-left; -unity-font-style: bold; }
+.acmp-pinned-name {
+    position: absolute;
+    left: 0;
+    right: 0;
+    margin: 0;
+    padding-left: 8px;
+    -unity-text-align: middle-left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--acmp-border);
+}
+.acmp-pinned-name-alternate { background-color: var(--acmp-hover); }
+.acmp-pinned-name-selected { background-color: var(--acmp-list-selection); color: var(--acmp-accent); -unity-font-style: bold; }
+#pinAssetNames { margin: 0 10px; }

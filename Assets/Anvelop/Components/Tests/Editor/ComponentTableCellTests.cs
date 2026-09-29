@@ -65,6 +65,46 @@ namespace Anvelop.Components.Tests
         }
 
         [UnityTest]
+        public IEnumerator PinnedNames_FollowRowsAndAllowSelectionAfterHorizontalScrolling()
+        {
+            window.position = new Rect(40, 40, 900, 500);
+            yield return Ready(assets[0], typeof(Cost), "_amount");
+            var scroll = Table.Q<ScrollView>();
+            var names = window.rootVisualElement.Q("pinnedAssetNames");
+            scroll.horizontalScroller.value = 450;
+            yield return WaitFor(() => !names.ClassListContains("acmp-hidden") && names.worldBound.width > 0);
+            yield return null; yield return null;
+            var pinned = names.Query<Label>().ToList().Single(label => label.text == assets[2].name);
+            Assert.AreEqual(scroll.contentViewport.worldBound.xMin, pinned.worldBound.xMin, 1);
+            var original = Table.Query<Label>(className: "acmp-table-asset-name").ToList().Single(label => label.text == assets[2].name);
+            Assert.AreEqual(original.worldBound.yMin, pinned.worldBound.yMin, 1);
+            using (var evt = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = pinned.worldBound.center })) pinned.SendEvent(evt);
+            using (var evt = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = pinned.worldBound.center })) pinned.SendEvent(evt);
+            CollectionAssert.AreEquivalent(new[] { assets[2] }, Table.selectedItems);
+            Assert.IsTrue(pinned.ClassListContains("acmp-pinned-name-selected"));
+            var additive = Application.platform == RuntimePlatform.OSXEditor ? EventModifiers.Command : EventModifiers.Control;
+            var last = names.Query<Label>().ToList().Single(label => label.text == assets[3].name);
+            using (var evt = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, modifiers = additive, mousePosition = last.worldBound.center })) last.SendEvent(evt);
+            using (var evt = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, modifiers = additive, mousePosition = last.worldBound.center })) last.SendEvent(evt);
+            CollectionAssert.AreEquivalent(new[] { assets[2], assets[3] }, Table.selectedItems);
+            Table.fixedItemHeight = 160; Table.Rebuild();
+            yield return WaitFor(() => scroll.verticalScroller.highValue > 100);
+            scroll.verticalScroller.value = 100;
+            yield return null; yield return null;
+            foreach (var label in names.Query<Label>().ToList().Where(label => !label.ClassListContains("acmp-hidden")))
+            {
+                var native = Table.Query<Label>(className: "acmp-table-asset-name").ToList().Single(item => item.text == label.text);
+                Assert.AreEqual(native.worldBound.yMin, label.worldBound.yMin, 1);
+            }
+            window.rootVisualElement.Q<ToolbarSearchField>("assetFilter").value = folder + " Row2";
+            yield return WaitFor(() => Table.itemsSource.Count == 1);
+            yield return null; yield return null;
+            CollectionAssert.AreEqual(new[] { assets[2].name }, names.Query<Label>().ToList().Where(label => !label.ClassListContains("acmp-hidden")).Select(label => label.text));
+            window.rootVisualElement.Q<Toggle>("pinAssetNames").value = false;
+            Assert.IsTrue(names.ClassListContains("acmp-hidden"));
+        }
+
+        [UnityTest]
         public IEnumerator HorizontalWheel_ScrollsCellsAndHeadersWithoutEditingValues()
         {
             window.position = new Rect(80, 80, 800, 400);
