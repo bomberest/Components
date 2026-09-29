@@ -69,21 +69,30 @@ namespace Anvelop.Components.Editor
         }
 
         /// <summary>
+        /// Points the Inspector pane at one component of the selected rows. Selecting
+        /// cells or a column never opens the pane: only Edit…, a shared source and the
+        /// pane toggle reveal it, and the component is revealed whenever it is visible.
+        /// </summary>
+        private void ShowComponentInspector(Type type)
+        {
+            if (type == null) return;
+            SelectInspectorTab(InspectorTab.Rows);
+            _inspectorReveal = type;
+            ShowDetails();
+            RevealDetailsComponent(type);
+        }
+
+        /// <summary>
         /// Clicking a cell keeps the row selection and points the Inspector pane at that
         /// component. A group that already contains the clicked row is kept, like Edit…;
-        /// otherwise the clicked row is shown on its own. A plain cell click never forces
-        /// the pane open: only Edit…, a shared source and the pane toggle reveal it.
+        /// otherwise the clicked row is shown on its own.
         /// </summary>
         private void ShowCellInspector(CellBinding binding)
         {
             var owner = binding?.Target?.Owner;
             if (owner == null) return;
             if (!_selected.Contains(owner)) SetSelection(new[] { owner });
-            SelectInspectorTab(InspectorTab.Rows);
-            // Remembered so the pane reveals this component whenever it is visible.
-            _inspectorReveal = binding.Target.ComponentType;
-            ShowDetails();
-            RevealDetailsComponent(_inspectorReveal);
+            ShowComponentInspector(binding.Target.ComponentType);
         }
 
         /// <summary>

@@ -108,6 +108,13 @@ Inspected 2026-09-25, starting commit `7825bcd`.
   Ctrl/Cmd+Shift+V exposes Paste Special. Default copy/paste of a shared cell preserves
   its link. Component-level operations are explicitly labelled as whole-component.
 
+- The table toolbar has an Export button (ExportRows in ComponentsTableWindow.Clipboard.cs).
+  It writes the selected rows, or every visible row when nothing is selected, to the
+  system clipboard as TSV for Excel: a header from the visible column titles, the
+  asset name first, then each field through ComponentTableCells.Read with
+  Convert.ToString(boxedValue, InvariantCulture) so local, shared and complex values
+  export the same way the cell displays them, and missing fields stay empty. Cells are
+  escaped with the same EscapeCell helper the cell clipboard uses.
 - Table controls are compact: Select menu beside search, contextual cell actions,
   common-value bar below the grid, shortcut reference under ?, and a right-side
   Inspector tab. Every column has a header pin. Pins reorder the visual columns;

@@ -188,17 +188,14 @@ namespace Anvelop.Components.Editor
 
         private void SelectColumn(Type type, string path, bool additive)
         {
-            ClearAssetSelection();
             if (!additive) _selectedCells.Clear();
             foreach (var owner in _visible) AddCell(new ComponentTableCell(owner, type, path));
             _cellAnchor = _selectedCells.FirstOrDefault();
             _activeCell = _cellAnchor;
+            // A column is about one component, so the pane shows it for the rows that
+            // stay selected instead of emptying itself.
+            ShowComponentInspector(type);
             UpdateCellSelection(); _table.Focus();
-        }
-
-        private void ClearAssetSelection()
-        {
-            _selected.Clear(); _table.SetSelectionWithoutNotify(Array.Empty<int>()); UpdateSummary();
         }
 
         private void SelectCell(ComponentTableCell target, bool additive, bool range)
@@ -240,6 +237,7 @@ namespace Anvelop.Components.Editor
             if (anchor == null) return;
             _selectedCells.Clear();
             foreach (var owner in _visible) AddCell(new ComponentTableCell(owner, anchor.ComponentType, anchor.Path));
+            ShowComponentInspector(anchor.ComponentType);
             UpdateCellSelection();
         }
 

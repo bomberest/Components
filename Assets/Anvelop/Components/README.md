@@ -275,6 +275,13 @@ The filter matches name/path, ignores case, and requires every space-separated
 word to match. The **Select** menu contains **All assets / No assets / Invert assets** and **Select in Project**, which
 transfers selected assets to Unity. Hidden rows are removed from both kinds of selection.
 
+**Export** copies whole rows to the clipboard as tab-separated text ready for Excel:
+the selected rows, or every visible row when nothing is selected. A header line names
+the visible columns, the first column holds the asset name, and every field is
+written with its `ToString` (numbers use the invariant culture, shared values export
+their resolved value and missing fields stay empty), so plain and complex values both
+survive the trip.
+
 A word can also be a value condition on a component field, for example
 `amount > 20`, `ammo.amount <= 3`, `title ~ gun` or `prefab = Gun`. Conditions and
 words are combined with AND. The operators are `=`, `!=`, `>`, `>=`, `<`, `<=` for

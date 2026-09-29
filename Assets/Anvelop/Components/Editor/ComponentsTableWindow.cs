@@ -182,6 +182,11 @@ namespace Anvelop.Components.Editor
                 _ => _selected.Count > 0 ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled);
             selectionMenu.menu.AppendAction("Unpin all columns", _ => ClearColumnPins());
             filters.Add(selectionMenu);
+            var export = ComponentsEditorUI.Button("Export", ExportRows);
+            export.name = "exportRows";
+            export.tooltip = "Copy the selected rows to the clipboard as tab-separated text for Excel,\n" +
+                "or every visible row when nothing is selected. Values are written with ToString.";
+            filters.Add(export);
             ConfigureCellToolbar(filters);
             var help = ComponentsEditorUI.Button("?", ShowTableHelp);
             help.name = "tableHelp"; help.tooltip = "Table controls and keyboard shortcuts";

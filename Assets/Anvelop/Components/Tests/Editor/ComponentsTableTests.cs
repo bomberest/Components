@@ -201,6 +201,51 @@ namespace Anvelop.Components.Tests
         }
 
         [UnityTest]
+        public IEnumerator ExportButton_WritesSelectedOrVisibleRowsAsTsv()
+        {
+            var previous = EditorGUIUtility.systemCopyBuffer;
+            try
+            {
+                var cost = typeof(Cost).FullName + ":_amount";
+                var key = typeof(TitleLocalization).FullName + ":_key";
+                foreach (var column in Table.columns)
+                    column.visible = column.name == "asset" || column.name == cost || column.name == key;
+                Table.SetSelection(new[] { 1 });
+                yield return null;
+                Click(window.rootVisualElement.Q<Button>("exportRows"));
+                var lines = EditorGUIUtility.systemCopyBuffer.Split('\n');
+                Assert.AreEqual(3, lines.Length, EditorGUIUtility.systemCopyBuffer);
+                Assert.AreEqual("Asset\tCost · Amount\tTitleLocalization · Key", lines[0]);
+                Assert.AreEqual(assets[1].name + "\t1\ttitle_1", lines[1]);
+                // Nothing selected: every visible row is exported.
+                Table.SetSelection(Array.Empty<int>());
+                yield return null;
+                Click(window.rootVisualElement.Q<Button>("exportRows"));
+                lines = EditorGUIUtility.systemCopyBuffer.Split('\n');
+                Assert.AreEqual(7, lines.Length, EditorGUIUtility.systemCopyBuffer);
+                Assert.AreEqual(assets[5].name + "\t5\ttitle_5", lines[6]);
+            }
+            finally { EditorGUIUtility.systemCopyBuffer = previous; }
+        }
+
+        [UnityTest]
+        public IEnumerator ColumnHeaderClick_KeepsRowSelectionAndShowsThatComponent()
+        {
+            Table.SetSelection(new[] { 0, 1 });
+            Click(window.rootVisualElement.Q<Button>("showInspector"));
+            yield return WaitFor(() => window.rootVisualElement.Q<Button>("showInspector").ClassListContains("acmp-inspector-open"));
+            var header = Table.Q("header:" + typeof(Cost).FullName + ":_amount");
+            Assert.IsNotNull(header, "The Cost column header exists.");
+            using (var evt = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = header.worldBound.center })) header.SendEvent(evt);
+            CollectionAssert.AreEquivalent(new[] { assets[0], assets[1] }, Table.selectedItems,
+                "Selecting a column must not drop the selected rows.");
+            Assert.IsTrue(CostCell(assets[0]).ClassListContains("acmp-table-cell-selected"),
+                "Every visible cell of the column is selected.");
+            yield return WaitFor(() => Details.Query<VisualElement>(className: "acmp-row").ToList()
+                .Any(row => row.userData as Type == typeof(Cost) && row.Q<Foldout>()?.value == true));
+        }
+
+        [UnityTest]
         public IEnumerator ComplexFields_OpenSelectionEditorAndDisposeBuffersOnClose()
         {
             foreach (var asset in assets.Take(2))
