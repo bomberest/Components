@@ -43,7 +43,7 @@ namespace Anvelop.Components.Editor
                 using (var serialized = new SerializedObject(ComponentTargets(cell)))
                     ComponentPickerWindow.ShowReference(serialized, _containerPath, cell.ComponentType);
             }, editable);
-            Add("Sharing/Open source", () => { Selection.activeObject = source; EditorGUIUtility.PingObject(source); }, source != null);
+            Add("Sharing/Open source", () => ShowSharedSource(source, cell.ComponentType), source != null);
             Add("Sharing/Make local copy", () =>
             {
                 ComponentEditorOperations.MakeLocal(ComponentTargets(cell), _containerPath, cell.ComponentType); Refresh(false);

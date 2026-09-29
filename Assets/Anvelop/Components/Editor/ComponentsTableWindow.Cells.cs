@@ -50,6 +50,8 @@ namespace Anvelop.Components.Editor
             }
             var binding = element?.userData as CellBinding;
             foreach (var editing in _cells.Where(cell => cell.Editing && cell != binding).ToArray()) editing.EndEdit();
+            // Clicking a cell is a row action, so the pane goes back to the row inspector.
+            if (binding != null) SelectInspectorTab(InspectorTab.Rows);
             if (binding == null || !binding.Selectable || binding.Editing) return;
             if (!evt.ctrlKey && !evt.commandKey && !evt.shiftKey && _selectedCells.Count == 1
                 && _selectedCells[0].Key == binding.Target.Key && ComponentTableCells.CanSelect(binding.Target, _containerPath))

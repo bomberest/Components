@@ -694,6 +694,54 @@
     border-left-color: var(--acmp-border);
 }
 
+.acmp-inspector-pane {
+    flex-direction: column;
+    flex-grow: 1;
+    min-width: 0;
+    border-left-width: 1px;
+    border-left-color: var(--acmp-border);
+}
+.acmp-inspector-pane > .acmp-table-details {
+    flex-grow: 1;
+    border-left-width: 0;
+}
+.acmp-inspector-tabs {
+    flex-direction: row;
+    flex-shrink: 0;
+    flex-wrap: nowrap;
+    padding: 3px 4px 0 4px;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--acmp-border);
+}
+.acmp-inspector-tabs > .acmp-inspector-tab {
+    min-height: 20px;
+    max-width: 220px;
+    margin: 0 2px 0 0;
+    padding: 2px 8px;
+    font-size: 11px;
+    color: var(--acmp-muted);
+    background-color: transparent;
+    border-width: 0 0 2px 0;
+    border-bottom-color: transparent;
+    border-top-left-radius: 3px;
+    border-top-right-radius: 3px;
+    text-overflow: ellipsis;
+    -unity-text-align: middle-center;
+}
+.acmp-inspector-tabs > .acmp-inspector-tab:hover {
+    color: var(--acmp-list-text);
+    background-color: var(--acmp-hover);
+}
+.acmp-inspector-tabs > .acmp-inspector-tab-active {
+    color: var(--acmp-accent);
+    border-bottom-color: var(--acmp-accent);
+}
+.acmp-inspector-tabs > .acmp-inspector-tab:disabled {
+    color: var(--acmp-border);
+    background-color: transparent;
+    border-bottom-color: transparent;
+}
+
 
 .acmp-table-cell {
     flex-grow: 1;

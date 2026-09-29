@@ -17,7 +17,6 @@ MonoBehaviour:
     - rid: 3785708225892450531
     - rid: 3785708197574083384
     - rid: 3785708204141838416
-    - rid: 3785708204141838458
     - rid: 3785708197574083333
     - rid: 3785708204141838679
   references:
@@ -30,16 +29,12 @@ MonoBehaviour:
     - rid: 3785708197574083384
       type: {class: Ammo, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
       data:
-        _amount: 0
+        _amount: 1
     - rid: 3785708204141838416
       type: {class: Power, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
       data:
         _min: 20
         _max: 20
-    - rid: 3785708204141838458
-      type: {class: Speed, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
-      data:
-        _amount: 10
     - rid: 3785708204141838679
       type: {class: SharedComponentReference, ns: Anvelop.Components, asm: Anvelop.Components}
       data:

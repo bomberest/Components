@@ -48,7 +48,7 @@ namespace Anvelop.Components.Editor
                 "FILTER\nWords match the asset name or path, and every word must match. Value conditions compare component fields: amount > 20, ammo.amount <= 3, title ~ gun, prefab = Gun. Operators are = != > >= < <= for values and ~ / !~ for text that contains or excludes. Put the component name in front when several components share a field name, and quote values that contain spaces. Suggestions appear while typing: Up / Down picks one, Enter or Tab completes it and Escape closes the list.\n\n" +
                 "EDITING\nClick a selected cell again, double-click, or press F2 to edit. Enter focuses the common-value bar. Arrows / Tab move between cells; Escape clears selection.\n\n" +
                 "CLIPBOARD\nCtrl / Cmd+C and V copy and paste. Add Shift to copy a component link or open Paste Special. Right-click a cell for more actions.\n\n" +
-                "LAYOUT\nUse the pin in any header to keep that column on the left. Shift + mouse wheel or a horizontal trackpad gesture scrolls columns. The right-hand Inspector tab opens the selection editor; drag its divider to resize.", "Got it");
+                "LAYOUT\nUse the pin in any header to keep that column on the left. Shift + mouse wheel or a horizontal trackpad gesture scrolls columns. The right-hand Inspector tab opens the selection editor; drag its divider to resize. Its Row inspector tab edits the selected assets, and the Shared value tab inspects the source of a shared component: the cell arrow, Sharing / Open source or a shared row menu opens it and reveals the linked component.", "Got it");
         }
 
         private VisualElement CreateColumnHeader(string key, string title, Type type, string path, bool complex)

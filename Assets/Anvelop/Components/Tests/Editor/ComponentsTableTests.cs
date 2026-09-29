@@ -167,6 +167,18 @@ namespace Anvelop.Components.Tests
         }
 
         [UnityTest]
+        public IEnumerator InspectorPane_HidesTheTableButtonThatWouldReopenTheTable()
+        {
+            SelectMenu("All assets");
+            Click(window.rootVisualElement.Q<Button>("showInspector"));
+            yield return WaitFor(() => Details.Query<VisualElement>(className: "acmp-inspector").ToList().Count > 0);
+            Assert.IsNull(Details.Q<Button>("openTable"),
+                "The Inspector pane is part of the table, so it must not offer to open it again.");
+            Assert.IsNotNull(Details.Q<Button>("openValidation"),
+                "The remaining header actions stay available in that pane.");
+        }
+
+        [UnityTest]
         public IEnumerator ComplexFields_OpenSelectionEditorAndDisposeBuffersOnClose()
         {
             foreach (var asset in assets.Take(2))
@@ -464,6 +476,36 @@ namespace Anvelop.Components.Tests
             var focused = input.panel?.focusController?.focusedElement as VisualElement;
             Assert.IsTrue(focused != null && (Filter == focused || Filter.Contains(focused)),
                 "The search field keeps focus so typing can continue after a click.");
+        }
+
+        [UnityTest]
+        public IEnumerator SharedSourceButton_ShowsTheSourceInTheInspectorPane()
+        {
+            var source = ScriptableObject.CreateInstance<ComponentsAsset>();
+            source.Container.Add<Cost>().Amount = 81;
+            AssetDatabase.CreateAsset(source, folder + "/Shared.asset");
+            ComponentEditorOperations.FromAsset(new Object[] { assets[0] }, "_components", typeof(Cost), source, true, true);
+            window.Refresh(true);
+            var sharedTab = window.rootVisualElement.Q<Button>("sharedInspectorTab");
+            var rowTab = window.rootVisualElement.Q<Button>("rowInspectorTab");
+            Assert.IsNotNull(sharedTab, "The pane offers a shared value tab.");
+            Assert.IsNotNull(rowTab, "The pane offers a row tab.");
+            Assert.IsFalse(sharedTab.enabledSelf, "The shared tab needs a source before it can show one.");
+            yield return WaitFor(() => CostCell(assets[0])?.Q<Button>("sharedSource")?.worldBound.width > 0);
+            Click(CostCell(assets[0]).Q<Button>("sharedSource"));
+            yield return WaitFor(() => sharedTab.ClassListContains("acmp-inspector-tab-active"));
+            Assert.IsTrue(window.rootVisualElement.Q<Button>("showInspector").ClassListContains("acmp-inspector-open"),
+                "Open source forces the Inspector pane open.");
+            yield return WaitFor(() => Details.Query<VisualElement>(className: "acmp-row").ToList().Count > 0);
+            Assert.IsTrue(Details.Query<Label>(className: "acmp-section-title").ToList()
+                    .Any(label => label.text.Contains(source.name)),
+                "The pane inspects the shared source, not the selected rows.");
+            // Clicking a row brings the row inspector back.
+            Table.SetSelection(new[] { 1 });
+            yield return WaitFor(() => rowTab.ClassListContains("acmp-inspector-tab-active"));
+            Assert.IsFalse(sharedTab.ClassListContains("acmp-inspector-tab-active"));
+            yield return WaitFor(() => Details.Query<Label>(className: "acmp-section-title").ToList()
+                .Any(label => label.text.StartsWith("Edit selection")));
         }
 
         private static bool Highlighted(VisualElement popup, int index) =>

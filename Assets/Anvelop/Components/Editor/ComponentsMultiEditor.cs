@@ -85,7 +85,15 @@ namespace Anvelop.Components.Editor
             return (string.Join("\n", result.Errors), result.Missing, result.Errors.Count > 0);
         }
 
-        internal static VisualElement CreateGUI(SerializedProperty property, ComponentRequirementsProfile profile = null)
+        /// <summary>
+        /// The grouped Components editor, shared by normal inspectors, the requirements
+        /// window and the table's Inspector pane. Hosts that are already the table pass
+        /// <paramref name="showTableButton"/> as false: opening that table again from its
+        /// own pane would do nothing. <paramref name="openSharedSource"/> lets such a host
+        /// show the shared source in its own pane instead of selecting it in Unity.
+        /// </summary>
+        internal static VisualElement CreateGUI(SerializedProperty property, ComponentRequirementsProfile profile = null,
+            bool showTableButton = true, Action<ComponentsAsset, Type> openSharedSource = null)
         {
             var serialized = property.serializedObject;
             var path = property.propertyPath;
@@ -144,7 +152,7 @@ namespace Anvelop.Components.Editor
                 validation.AddToClassList("acmp-header-button");
                 actions.Add(validation);
             }
-            ComponentsEditorUI.AddTableButton(actions, serialized, path);
+            if (showTableButton) ComponentsEditorUI.AddTableButton(actions, serialized, path);
             var add = ComponentsEditorUI.Button("+ Add", () =>
             {
                 foldout.value = true;
@@ -301,7 +309,8 @@ namespace Anvelop.Components.Editor
                                 if (sourceElement?.managedReferenceValue is SharedComponentReference reference) sources.Add(reference.Source);
                             }
                         field.AddToClassList("acmp-shared-preview");
-                        fields.Add(ComponentsEditorUI.SharedMenu(serialized, path, item.Type, sources.ToArray(), sources.Count < present.Length));
+                        fields.Add(ComponentsEditorUI.SharedMenu(serialized, path, item.Type, sources.ToArray(),
+                            sources.Count < present.Length, openSharedSource));
                     }
                     row.Add(fields);
                     if (present.Length < selection.Owners.Length)

@@ -14,12 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _components:
     _components:
-    - rid: 3785708197574083333
     - rid: 3785708225892450531
-    - rid: 3785708197574083384
-    - rid: 3785708204141838679
+    - rid: 3785708267250647111
     - rid: 3785708204141838416
     - rid: 3785708204141838458
+    - rid: 3785708197574083333
+    - rid: 3785708204141838679
   references:
     version: 2
     RefIds:
@@ -27,10 +27,6 @@ MonoBehaviour:
       type: {class: TitleLocalization, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
       data:
         _key: hello
-    - rid: 3785708197574083384
-      type: {class: Ammo, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
-      data:
-        _amount: 0
     - rid: 3785708204141838416
       type: {class: Power, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
       data:
@@ -50,3 +46,7 @@ MonoBehaviour:
       type: {class: BulletPrefabComponent, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
       data:
         _prefab: {fileID: 0}
+    - rid: 3785708267250647111
+      type: {class: Ammo, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
+      data:
+        _amount: 1

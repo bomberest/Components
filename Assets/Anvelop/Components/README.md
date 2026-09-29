@@ -336,7 +336,18 @@ or use the Select menu, to edit those assets together in the inspector.
 **Edit…** opens complex fields and arrays in that panel while preserving a selected
 group when the clicked asset belongs to it. Missing components have an **Add
 component** button, using the normal defaults and Undo. Linked values show **↗**
-and their source in the tooltip and remain read-only.
+and their source in the tooltip and remain read-only. The panel keeps the
+Requirement, Validation and Add actions but not the **Table** button, because the
+panel already is the table.
+
+The panel has two tabs. **Row inspector** edits the selected assets, exactly as
+before, and any row selection or **Edit…** moves back to it. **Shared value** shows
+the source asset a shared component points at, with the same components editor, and
+**↗** on a read-only shared cell, **Sharing → Open source** in its context menu, or
+**Open source** in a shared row's menu switches to it; that also opens the panel
+when it is collapsed, selects the source in Unity and reveals the linked component.
+The last tab and source survive a window reload, and a deleted source falls back to
+the selected rows.
 
 The table virtualizes rows and releases temporary edit buffers when recycled or
 closed. Value refreshes preserve cells; structural changes rebuild columns. The

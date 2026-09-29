@@ -52,6 +52,9 @@ Inspected 2026-09-25, starting commit `7825bcd`.
   and component context menus expose script/requirement navigation. Components
   toolbars wrap below the heading and include Validation, which opens a matching
   profile and transfers the current selection. IMGUI exposes Validation too.
+  ComponentsMultiEditor.CreateGUI is shared by normal inspectors, the requirements
+  window and the table's Inspector pane; hosts that already are the table pass
+  showTableButton false so the pane never offers to reopen its own table.
 - Tests: Unity Test Framework 1.1.33, EditMode tests in `Tests/Editor`.
 - Unity MCP/Pipeline unavailable: no project package or callable Unity MCP tools
   found. Installed Unity 2022.3.62f2 can run a temporary project in batch mode.
@@ -111,6 +114,16 @@ Inspected 2026-09-25, starting commit `7825bcd`.
   range selection, navigation and clipboard use that display order. Frozen field
   views reuse CellBinding with independent disposable edit sessions and follow the
   virtualized native rows. Pin and inspector state are serialized on the window.
+  The Inspector pane has Row inspector and Shared value tabs
+  (ComponentsTableWindow.Inspector.cs): rows are the selected assets, and the shared
+  tab inspects the ComponentsAsset a shared component points at through the same
+  editor. Picking rows or pressing Edit… selects the row tab; the cell arrow,
+  Sharing / Open source in the cell menu and Open source in a shared row menu call
+  ShowSharedSource, which remembers the source and component type, selects and pings
+  the asset, forces the pane open, and reveals the linked component.
+  ComponentsEditorUI.SharedMenu routes its Open source action through an optional
+  openSource callback, so normal inspectors, the requirements window and the IMGUI
+  drawer keep selecting the source in Unity.
 
 - The table search accepts value conditions beside plain words: amount > 20,
   cost.amount <= 3, title ~ gun, prefab = Gun. ComponentTableFilter compiles the

@@ -204,6 +204,8 @@ namespace Anvelop.Components.Editor
                 if (_changingSelection) return;
                 _selected = selection.OfType<Object>().Where(asset => asset != null).ToList();
                 _selectedCells.Clear(); _activeCell = null; _cellAnchor = null;
+                // Picking rows makes the pane show those rows, not the last shared source.
+                SelectInspectorTab(InspectorTab.Rows);
                 PruneCellSelection(); UpdateSummary(); ShowDetails();
             };
             var grid = new VisualElement(); grid.AddToClassList("acmp-table-grid");
@@ -235,9 +237,13 @@ namespace Anvelop.Components.Editor
             tableScroll.verticalScroller.valueChanged += _ => UpdatePinnedNames();
             tableScroll.contentViewport.RegisterCallback<GeometryChangedEvent>(_ => QueueGroupLayout());
             split.Add(grid);
+            var inspector = new VisualElement { name = "inspectorPane" };
+            inspector.AddToClassList("acmp-inspector-pane");
+            ConfigureInspectorTabs(inspector);
             _details = new ScrollView(ScrollViewMode.Vertical) { name = "selectionEditor" };
             _details.AddToClassList("acmp-table-details");
-            split.Add(_details);
+            inspector.Add(_details);
+            split.Add(inspector);
             var body = new VisualElement(); body.AddToClassList("acmp-table-workspace");
             body.Add(split);
             _inspectorToggle = ComponentsEditorUI.Button("", () => SetInspectorVisible(!_showInspector));
@@ -504,7 +510,10 @@ namespace Anvelop.Components.Editor
 
         private void AssetNamePointerDown(PointerDownEvent evt, Label label)
         {
-            if (evt.button != 0 || evt.clickCount != 2 || !(label.userData is Object asset)) return;
+            if (evt.button != 0 || !(label.userData is Object asset)) return;
+            // Any click on a name targets the row inspector; a double click opens it.
+            SelectInspectorTab(InspectorTab.Rows);
+            if (evt.clickCount != 2) return;
             OpenInspector(asset);
             evt.StopPropagation();
         }
@@ -695,6 +704,8 @@ namespace Anvelop.Components.Editor
             PruneCellSelection();
             _selected = assets.Where(asset => asset != null && _visible.Contains(asset)).Distinct().ToList();
             _table.SetSelectionWithoutNotify(_selected.Select(asset => _visible.IndexOf(asset)));
+            // Selecting rows targets the row inspector rather than a shared source.
+            SelectInspectorTab(InspectorTab.Rows);
             _table.Focus();
             UpdateSummary(); ShowDetails();
         }
@@ -717,29 +728,35 @@ namespace Anvelop.Components.Editor
         {
             ShowCellEditor();
             if (_details == null || !_showInspector) return;
-            var key = _containerPath + ":" + string.Join(",", _selected.Where(asset => asset != null).Select(asset => asset.GetInstanceID()));
+            // A deleted source falls back to the selected rows instead of an empty pane.
+            if (_inspectorTab == InspectorTab.Shared && _sharedSource == null) _inspectorTab = InspectorTab.Rows;
+            UpdateInspectorTabs();
+            var key = DetailsKey();
             if (_detailsKey == key) return;
             ReleaseDetails(); _detailsKey = key;
+            if (_inspectorTab == InspectorTab.Shared && _sharedSource != null)
+            {
+                ShowSharedDetails();
+                return;
+            }
             _details.Add(ComponentsEditorUI.Text(_selected.Count == 0 ? "Select rows to edit together" : $"Edit selection · {_selected.Count} assets", "acmp-section-title"));
             if (_selected.Count == 0) return;
             _selectionObject = new SerializedObject(_selected.ToArray());
             var property = ComponentRequirementsValidator.FindContainer(_selectionObject, _containerPath);
             if (property == null) return;
             property.isExpanded = true;
-            _details.Add(ComponentsMultiEditor.CreateGUI(property));
+            // This pane lives in the table, so it never offers to open the table and it
+            // shows shared sources itself instead of selecting them in Unity.
+            _details.Add(ComponentsMultiEditor.CreateGUI(property, null, false, ShowSharedSource));
         }
 
         private void EditDetails(Object asset, Type type)
         {
             if (!_selected.Contains(asset)) SetSelection(new[] { asset });
+            SelectInspectorTab(InspectorTab.Rows);
             SetInspectorVisible(true);
             ShowDetails();
-            _details.schedule.Execute(() =>
-            {
-                var row = _details.Query<VisualElement>(className: "acmp-row").ToList().FirstOrDefault(element => element.userData as Type == type);
-                if (row?.Q<Foldout>() is Foldout foldout) foldout.value = true;
-                if (row != null) _details.ScrollTo(row);
-            });
+            RevealDetailsComponent(type);
         }
 
         private sealed class CellBinding : IDisposable
@@ -822,8 +839,8 @@ namespace Anvelop.Components.Editor
                 {
                     cell.AddToClassList("acmp-table-cell-shared");
                     var source = ComponentTableClipboard.Source(Target, window._containerPath);
-                    var open = ComponentsEditorUI.Button("↗", () => { if (source != null) { Selection.activeObject = source; EditorGUIUtility.PingObject(source); } });
-                    open.name = "sharedSource"; open.tooltip = "Shared component · read only. Open source; right-click for sharing and copy/paste actions.";
+                    var open = ComponentsEditorUI.Button("↗", () => window.ShowSharedSource(source, type));
+                    open.name = "sharedSource"; open.tooltip = "Shared component · read only. Open the source in the Inspector tab; right-click for sharing and copy/paste actions.";
                     open.AddToClassList("acmp-table-shared-source"); cell.Add(open);
                 }
             }

@@ -80,8 +80,12 @@ namespace Anvelop.Components.Editor
             actions.Add(button);
         }
 
+        /// <summary>
+        /// Shared-source actions for a component. Hosts that show the source themselves
+        /// pass <paramref name="openSource"/>; everyone else opens it in Unity.
+        /// </summary>
         internal static ToolbarMenu SharedMenu(SerializedObject serialized, string path, Type type,
-            ComponentsAsset[] sources, bool mixed = false)
+            ComponentsAsset[] sources, bool mixed = false, Action<ComponentsAsset, Type> openSource = null)
         {
             var unique = sources.Where(source => source != null).Distinct().ToArray();
             var menu = new ToolbarMenu { text = mixed ? "Mixed" : "Shared", name = "sharedActions" };
@@ -90,7 +94,11 @@ namespace Anvelop.Components.Editor
                 + "\n" + (unique.Length > 0 ? string.Join("\n", unique.Select(source => source.name)) : "Missing source");
             foreach (var source in unique)
                 menu.menu.AppendAction(unique.Length == 1 ? "Open source" : "Open source/" + source.name,
-                    _ => { Selection.activeObject = source; EditorGUIUtility.PingObject(source); });
+                    _ =>
+                    {
+                        if (openSource != null) openSource(source, type);
+                        else { Selection.activeObject = source; EditorGUIUtility.PingObject(source); }
+                    });
             var status = type != null && path != null ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled;
             menu.menu.AppendAction("Change source…", _ => ComponentPickerWindow.ShowReference(serialized, path, type), status);
             menu.menu.AppendAction("Make local copy", _ => ComponentEditorOperations.MakeLocal(serialized.targetObjects, path, type), status);
