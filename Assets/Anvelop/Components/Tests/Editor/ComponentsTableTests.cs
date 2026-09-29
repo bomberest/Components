@@ -512,11 +512,17 @@ namespace Anvelop.Components.Tests
         }
 
         [UnityTest]
-        public IEnumerator SharedCellButton_OpensTheChooseSharedSourceWindow()
+        public IEnumerator SharedCellButton_MarksWhichAssetsOwnTheComponentAndReplacesTheSource()
         {
             var source = ScriptableObject.CreateInstance<ComponentsAsset>();
             source.Container.Add<Cost>().Amount = 81;
             AssetDatabase.CreateAsset(source, folder + "/Shared.asset");
+            var other = ScriptableObject.CreateInstance<ComponentsAsset>();
+            other.Container.Add<Cost>().Amount = 12;
+            AssetDatabase.CreateAsset(other, folder + "/Other.asset");
+            var unrelated = ScriptableObject.CreateInstance<ComponentsAsset>();
+            unrelated.Container.Add<TitleLocalization>().Key = "unrelated";
+            AssetDatabase.CreateAsset(unrelated, folder + "/Unrelated.asset");
             ComponentEditorOperations.FromAsset(new Object[] { assets[0] }, "_components", typeof(Cost), source, true, true);
             window.Refresh(true);
             EditorWindow picker = null;
@@ -529,9 +535,47 @@ namespace Anvelop.Components.Tests
                 picker = Resources.FindObjectsOfTypeAll<EditorWindow>()
                     .FirstOrDefault(item => item.titleContent != null && item.titleContent.text == "Choose Shared Source");
                 Assert.IsNotNull(picker, "The cell button opens the Choose Shared Source window.");
-                Assert.IsTrue(picker.rootVisualElement.Query<Button>().ToList()
-                        .Any(button => button.text == "Use shared reference"),
-                    "The picker replaces the shared source rather than adding a component.");
+                Assert.IsNull(picker.rootVisualElement.Query<ObjectField>().ToList()
+                        .FirstOrDefault(field => field.label == "Source asset"),
+                    "The window lists the assets instead of asking for a source asset.");
+                var list = picker.rootVisualElement.Q<ListView>();
+                Assert.IsNotNull(list);
+                var candidates = list.itemsSource.Cast<ComponentPickerWindow.SourceCandidate>().ToList();
+                var byName = candidates.ToDictionary(candidate => candidate.Asset.name);
+                Assert.IsTrue(byName[source.name].HasComponent, "The current source owns the component.");
+                Assert.IsTrue(byName[other.name].HasComponent);
+                Assert.IsFalse(byName[unrelated.name].HasComponent, "An asset without the component is listed as missing.");
+                Assert.Less(candidates.FindIndex(candidate => candidate.Asset == other),
+                    candidates.FindIndex(candidate => candidate.Asset == unrelated),
+                    "Assets that own the component come first.");
+                var summary = picker.rootVisualElement.Query<Label>(className: "acmp-muted").ToList()
+                    .FirstOrDefault(label => label.text.Contains("own"));
+                Assert.IsNotNull(summary, "The window counts the assets that own the component.");
+                StringAssert.Contains("Cost", summary.text);
+                var use = picker.rootVisualElement.Query<Button>().ToList().Single(button => button.text == "Use shared reference");
+                // A missing asset is visible, marked, and cannot be used.
+                var missing = candidates.FindIndex(candidate => candidate.Asset == unrelated);
+                list.selectedIndex = missing;
+                yield return null;
+                yield return WaitFor(() => list.Query<VisualElement>(className: "acmp-picker-row").ToList()
+                    .Any(row => row.Q<Label>("componentName")?.text == unrelated.name));
+                var missingRow = list.Query<VisualElement>(className: "acmp-picker-row").ToList()
+                    .First(row => row.Q<Label>("componentName").text == unrelated.name);
+                StringAssert.StartsWith("Missing", missingRow.Q<Label>("addedBadge").text);
+                Assert.IsFalse(use.enabledSelf, "An asset without the component cannot be applied.");
+                var status = picker.rootVisualElement.Q<Label>("sourceStatus");
+                Assert.IsFalse(status.ClassListContains("acmp-hidden"));
+                StringAssert.Contains(unrelated.name, status.text);
+                // Picking an asset that owns the component replaces the source.
+                list.selectedIndex = candidates.FindIndex(candidate => candidate.Asset == other);
+                yield return null;
+                Assert.IsTrue(use.enabledSelf);
+                Assert.IsTrue(status.ClassListContains("acmp-hidden"));
+                Click(use);
+                yield return null;
+                Assert.AreSame(other, ComponentTableClipboard.Source(new ComponentTableCell(assets[0], typeof(Cost), "_amount"), "_components"),
+                    "Use shared reference points the component at the selected asset.");
+                yield return WaitFor(() => CostCell(assets[0])?.Q<IntegerField>()?.value == 12);
             }
             finally
             {

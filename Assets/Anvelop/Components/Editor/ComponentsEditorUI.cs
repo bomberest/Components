@@ -100,7 +100,7 @@ namespace Anvelop.Components.Editor
                         else { Selection.activeObject = source; EditorGUIUtility.PingObject(source); }
                     });
             var status = type != null && path != null ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled;
-            menu.menu.AppendAction("Change source…", _ => ComponentPickerWindow.ShowReference(serialized, path, type), status);
+            menu.menu.AppendAction("Change source…", _ => ComponentPickerWindow.ShowReference(serialized, path, type, unique.FirstOrDefault()), status);
             menu.menu.AppendAction("Make local copy", _ => ComponentEditorOperations.MakeLocal(serialized.targetObjects, path, type), status);
             return menu;
         }

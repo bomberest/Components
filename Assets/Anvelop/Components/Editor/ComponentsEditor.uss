@@ -425,6 +425,15 @@
     color: var(--acmp-muted);
 }
 
+.acmp-warn-text {
+    color: var(--acmp-warn);
+}
+
+.acmp-badge-warn {
+    color: var(--acmp-warn);
+    border-color: var(--acmp-warn);
+}
+
 .acmp-picker-actions {
     flex-direction: row;
     flex-wrap: wrap;

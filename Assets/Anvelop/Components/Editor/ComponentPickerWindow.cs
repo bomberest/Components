@@ -15,10 +15,26 @@ namespace Anvelop.Components.Editor
         [SerializeField] private string propertyPath;
         [SerializeField] private bool requirementsMode;
         [SerializeField] private ComponentsAsset sourceAsset;
+        [SerializeField] private ComponentsAsset currentSource;
         [SerializeField] private string replaceType;
         [SerializeField] private string mode = "New component";
         private readonly List<Type> filteredTypes = new List<Type>();
+        // In Choose Shared Source mode the list holds Components Assets and whether each
+        // one owns the component, so the window can say has / missing per asset.
+        private readonly List<SourceCandidate> filteredSources = new List<SourceCandidate>();
+        private readonly List<SourceCandidate> sourceCandidates = new List<SourceCandidate>();
         private readonly HashSet<Type> addedTypes = new HashSet<Type>();
+        private Label sourceSummary;
+        private Label sourceStatus;
+
+        /// <summary>One Components Asset offered as a shared source.</summary>
+        internal sealed class SourceCandidate
+        {
+            internal readonly ComponentsAsset Asset;
+            internal readonly bool HasComponent;
+            internal SourceCandidate(ComponentsAsset asset, bool hasComponent)
+            { Asset = asset; HasComponent = hasComponent; }
+        }
         private ToolbarSearchField search;
         private ListView list;
         private Label empty;
@@ -39,13 +55,19 @@ namespace Anvelop.Components.Editor
             ShowPicker(window);
         }
 
-        internal static void ShowReference(SerializedObject serialized, string path, Type type)
+        /// <summary>
+        /// Choose Shared Source: lists the Components Assets that own the component
+        /// locally, so a source is picked from the assets themselves. <paramref name="current"/>
+        /// is the source in use, which the list marks.
+        /// </summary>
+        internal static void ShowReference(SerializedObject serialized, string path, Type type, ComponentsAsset current = null)
         {
             var window = CreateInstance<ComponentPickerWindow>();
             window.owner = serialized.targetObject;
             window.owners = serialized.targetObjects;
             window.propertyPath = path;
             window.replaceType = type.AssemblyQualifiedName;
+            window.currentSource = current;
             window.mode = "Shared reference";
             ShowPicker(window);
         }
@@ -62,10 +84,10 @@ namespace Anvelop.Components.Editor
         private static void ShowPicker(ComponentPickerWindow window)
         {
             window.titleContent = new GUIContent(window.requirementsMode ? "Add Requirement" : window.FixedReference ? "Choose Shared Source" : "Add Component");
-            window.minSize = window.FixedReference ? new Vector2(340, 180) : new Vector2(300, 260);
+            window.minSize = window.FixedReference ? new Vector2(420, 300) : new Vector2(300, 260);
             var main = EditorGUIUtility.GetMainWindowPosition();
-            var height = window.FixedReference ? 190 : 460;
-            window.position = new Rect(main.center.x - 200, main.center.y - height / 2f, 400, height);
+            var height = window.FixedReference ? 380 : 460;
+            window.position = new Rect(main.center.x - 210, main.center.y - height / 2f, 420, height);
             window.ShowUtility();
         }
 
@@ -105,12 +127,18 @@ namespace Anvelop.Components.Editor
                 {
                     var type = ComponentRequirementsProfile.ResolveType(replaceType);
                     header.Add(ComponentsEditorUI.Text(type != null ? ObjectNames.NicifyVariableName(type.Name) : "Component unavailable", "acmp-picker-name"));
+                    sourceSummary = ComponentsEditorUI.Text("", "acmp-muted");
+                    header.Add(sourceSummary);
+                    sourceStatus = ComponentsEditorUI.Text("", "acmp-warn-text");
+                    sourceStatus.name = "sourceStatus";
+                    sourceStatus.EnableInClassList("acmp-hidden", true);
+                    header.Add(sourceStatus);
                 }
-                var source = new ObjectField("Source asset") { objectType = typeof(ComponentsAsset), allowSceneObjects = false, value = sourceAsset };
-                source.style.display = mode == "New component" ? DisplayStyle.None : DisplayStyle.Flex;
-                source.RegisterValueChangedCallback(evt => { sourceAsset = evt.newValue as ComponentsAsset; ApplyFilter(); });
-                if (!FixedReference)
+                else
                 {
+                    var source = new ObjectField("Source asset") { objectType = typeof(ComponentsAsset), allowSceneObjects = false, value = sourceAsset };
+                    source.style.display = mode == "New component" ? DisplayStyle.None : DisplayStyle.Flex;
+                    source.RegisterValueChangedCallback(evt => { sourceAsset = evt.newValue as ComponentsAsset; ApplyFilter(); });
                     var modeField = new PopupField<string>("Mode", new List<string> { "New component", "Copy from asset", "Shared reference" }, mode);
                     header.Add(modeField);
                     var defaults = new ObjectField("Project defaults") { objectType = typeof(ComponentsAsset), allowSceneObjects = false, value = ComponentDefaults.instance.Preset };
@@ -125,22 +153,25 @@ namespace Anvelop.Components.Editor
                         source.style.display = mode == "New component" ? DisplayStyle.None : DisplayStyle.Flex;
                         ApplyFilter();
                     });
+                    header.Add(source);
                 }
-                header.Add(source);
             }
-            search = new ToolbarSearchField { tooltip = "Search component names and namespaces" };
+            search = new ToolbarSearchField
+            {
+                tooltip = FixedReference ? "Search Components Assets by name or path" : "Search component names and namespaces"
+            };
             search.AddToClassList("acmp-picker-search");
-            if (!FixedReference) header.Add(search);
+            header.Add(search);
             root.Add(header);
 
-            list = new ListView(filteredTypes, 44, MakeRow, BindRow)
+            list = new ListView(FixedReference ? (System.Collections.IList)filteredSources : filteredTypes, 44, MakeRow, BindRow)
             {
                 selectionType = SelectionType.Single
             };
             list.AddToClassList("acmp-picker-list");
             list.selectionChanged += _ => UpdateAddButton();
             list.itemsChosen += _ => AddSelected();
-            if (!FixedReference) root.Add(list);
+            root.Add(list);
             empty = ComponentsEditorUI.Text("", "acmp-picker-empty");
             root.Add(empty);
             error = new HelpBox("", HelpBoxMessageType.Error);
@@ -170,7 +201,7 @@ namespace Anvelop.Components.Editor
                 evt.PreventDefault();
             }, TrickleDown.TrickleDown);
             RefreshTypes();
-            if (!FixedReference) root.schedule.Execute(() => search.Focus());
+            root.schedule.Execute(() => search.Focus());
             if (requirementsMode) root.schedule.Execute(RefreshTypes).Every(300);
         }
 
@@ -187,6 +218,9 @@ namespace Anvelop.Components.Editor
             typeNamespace.name = "componentNamespace";
             details.Add(typeNamespace);
             row.Add(details);
+            var current = ComponentsEditorUI.Text("Current", "acmp-badge");
+            current.name = "currentBadge";
+            row.Add(current);
             var added = ComponentsEditorUI.Text("Added", "acmp-badge");
             added.name = "addedBadge";
             row.Add(added);
@@ -195,11 +229,35 @@ namespace Anvelop.Components.Editor
 
         private void BindRow(VisualElement row, int index)
         {
+            if (FixedReference)
+            {
+                var candidate = filteredSources[index];
+                var asset = candidate.Asset;
+                // The badge uses the plain type name so it stays short in the row.
+                var title = ComponentRequirementsProfile.ResolveType(replaceType)?.Name ?? "component";
+                var path = AssetDatabase.GetAssetPath(asset);
+                row.tooltip = candidate.HasComponent
+                    ? $"{path}\nOwns a local {title} component."
+                    : $"{path}\nNo local {title} component, so it cannot be used as a shared source.";
+                row.Q<Label>("componentName").text = asset.name;
+                row.Q<Label>("componentNamespace").text = path;
+                var current = row.Q<Label>("currentBadge");
+                current.EnableInClassList("acmp-hidden", asset != currentSource);
+                var presence = row.Q<Label>("addedBadge");
+                presence.text = (candidate.HasComponent ? "Has " : "Missing ") + title;
+                presence.EnableInClassList("acmp-badge-warn", !candidate.HasComponent);
+                presence.EnableInClassList("acmp-hidden", false);
+                return;
+            }
             var type = filteredTypes[index];
             row.tooltip = type.FullName;
             row.Q<Label>("componentName").text = ObjectNames.NicifyVariableName(type.Name);
             row.Q<Label>("componentNamespace").text = type.Namespace ?? "Global namespace";
-            row.Q<Label>("addedBadge").EnableInClassList("acmp-hidden", (!addedTypes.Contains(type) || !string.IsNullOrEmpty(replaceType)));
+            row.Q<Label>("currentBadge").EnableInClassList("acmp-hidden", true);
+            var added = row.Q<Label>("addedBadge");
+            added.text = "Added";
+            added.RemoveFromClassList("acmp-badge-warn");
+            added.EnableInClassList("acmp-hidden", !addedTypes.Contains(type) || !string.IsNullOrEmpty(replaceType));
         }
 
         private void RefreshTypes()
@@ -208,6 +266,12 @@ namespace Anvelop.Components.Editor
             if (owner == null)
             {
                 Close();
+                return;
+            }
+            if (FixedReference)
+            {
+                RefreshSourceCandidates();
+                ApplyFilter();
                 return;
             }
             using (var serializedObject = new SerializedObject(owner))
@@ -254,8 +318,32 @@ namespace Anvelop.Components.Editor
             ApplyFilter();
         }
 
+        /// <summary>
+        /// Collects every Components Asset under Assets and records whether it owns the
+        /// component locally, which is what the list reports per row.
+        /// </summary>
+        private void RefreshSourceCandidates()
+        {
+            sourceCandidates.Clear();
+            var type = ComponentRequirementsProfile.ResolveType(replaceType);
+            if (type == null) return;
+            foreach (var guid in AssetDatabase.FindAssets("t:ComponentsAsset", new[] { "Assets" }))
+            {
+                var asset = AssetDatabase.LoadAssetAtPath<ComponentsAsset>(AssetDatabase.GUIDToAssetPath(guid));
+                // The objects being edited cannot reference their own asset.
+                if (asset == null || (owners != null && owners.Contains(asset)) || owner == asset) continue;
+                sourceCandidates.Add(new SourceCandidate(asset, asset.Container.FindLocal(type) != null));
+            }
+            sourceCandidates.Sort((left, right) => StringComparer.OrdinalIgnoreCase.Compare(left.Asset.name, right.Asset.name));
+        }
+
         private void ApplyFilter()
         {
+            if (FixedReference)
+            {
+                ApplySourceFilter();
+                return;
+            }
             var previous = list.selectedItem as Type;
             var query = (search.value ?? "").Trim();
             filteredTypes.Clear();
@@ -272,32 +360,104 @@ namespace Anvelop.Components.Editor
             var selected = previous == null ? -1 : filteredTypes.IndexOf(previous);
             if (selected < 0) selected = filteredTypes.FindIndex(type => (!addedTypes.Contains(type) || !string.IsNullOrEmpty(replaceType)));
             list.selectedIndex = selected;
-            if (selected >= 0 && !FixedReference) list.ScrollToItem(selected);
+            if (selected >= 0) list.ScrollToItem(selected);
             empty.text = !requirementsMode && mode != "New component" && sourceAsset == null
                 ? "Choose a Components Asset to see its components."
                 : ComponentEditorOperations.Types.Count == 0
                 ? "No serializable component types found."
                 : "No matching components. Try another search.";
-            if (FixedReference)
-            {
-                var type = ComponentRequirementsProfile.ResolveType(replaceType);
-                var title = type != null ? ObjectNames.NicifyVariableName(type.Name) : "required";
-                empty.text = sourceAsset == null ? $"Choose a Components Asset containing {title}."
-                    : $"The selected asset has no local {title} component.";
-            }
             empty.EnableInClassList("acmp-hidden", filteredTypes.Count > 0);
             UpdateAddButton();
         }
 
+        /// <summary>
+        /// Lists the Components Assets, assets that own the component first, and keeps
+        /// the current source selected. Assets without the component stay visible but
+        /// are marked and cannot be applied.
+        /// </summary>
+        private void ApplySourceFilter()
+        {
+            var previous = list.selectedItem as SourceCandidate;
+            var query = (search.value ?? "").Trim();
+            filteredSources.Clear();
+            foreach (var candidate in sourceCandidates)
+            {
+                var path = AssetDatabase.GetAssetPath(candidate.Asset);
+                if (query.Length > 0 && (candidate.Asset.name + " " + path).IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                filteredSources.Add(candidate);
+            }
+            filteredSources.Sort((left, right) => left.HasComponent != right.HasComponent
+                ? (left.HasComponent ? -1 : 1)
+                : StringComparer.OrdinalIgnoreCase.Compare(left.Asset.name, right.Asset.name));
+            list.RefreshItems();
+            var selected = previous == null ? -1 : filteredSources.IndexOf(previous);
+            if (selected < 0 && currentSource != null) selected = filteredSources.FindIndex(candidate => candidate.Asset == currentSource);
+            if (selected < 0) selected = filteredSources.FindIndex(candidate => candidate.HasComponent);
+            list.selectedIndex = selected;
+            if (selected >= 0) list.ScrollToItem(selected);
+            var type = ComponentRequirementsProfile.ResolveType(replaceType);
+            var owners = sourceCandidates.Count(candidate => candidate.HasComponent);
+            if (sourceSummary != null)
+                sourceSummary.text = type == null ? "The component type of this reference is unavailable."
+                    : $"{owners} of {sourceCandidates.Count} Components Assets own {ObjectNames.NicifyVariableName(type.Name)} locally";
+            empty.text = sourceCandidates.Count == 0 ? "No Components Assets were found under Assets." : "";
+            empty.EnableInClassList("acmp-hidden", sourceCandidates.Count > 0);
+            UpdateAddButton();
+        }
+
+        /// <summary>Explains why a listed asset cannot be used, or clears the notice.</summary>
+        private void UpdateSourceStatus(SourceCandidate candidate)
+        {
+            if (sourceStatus == null) return;
+            var type = ComponentRequirementsProfile.ResolveType(replaceType);
+            var title = ObjectNames.NicifyVariableName(type?.Name ?? "component");
+            sourceStatus.text = candidate != null && !candidate.HasComponent
+                ? $"{candidate.Asset.name} has no local {title} component, so it cannot be a shared source."
+                : "";
+            sourceStatus.EnableInClassList("acmp-hidden", sourceStatus.text.Length == 0);
+        }
+
         private void UpdateAddButton()
         {
+            add.text = requirementsMode ? "Add Requirement" : FixedReference ? "Use shared reference" : mode == "Shared reference" ? "Add Reference" : "Add Component";
+            if (FixedReference)
+            {
+                var candidate = list.selectedItem as SourceCandidate;
+                add.SetEnabled(candidate != null && candidate.HasComponent);
+                UpdateSourceStatus(candidate);
+                return;
+            }
             var type = list.selectedItem as Type;
-            add.text = requirementsMode ? "Add Requirement" : !string.IsNullOrEmpty(replaceType) ? "Use shared reference" : mode == "Shared reference" ? "Add Reference" : "Add Component";
             add.SetEnabled(type != null && (!addedTypes.Contains(type) || !string.IsNullOrEmpty(replaceType)) && inheritanceError == null);
+        }
+
+        /// <summary>Replaces the shared source with the selected asset, keeping the values linked.</summary>
+        private void UseSelectedSource()
+        {
+            if (!(list.selectedItem is SourceCandidate candidate) || !candidate.HasComponent || owner == null) return;
+            var asset = candidate.Asset;
+            var type = ComponentRequirementsProfile.ResolveType(replaceType);
+            if (type == null) return;
+            try
+            {
+                ComponentEditorOperations.FromAsset(owners ?? new[] { owner }, propertyPath, type, asset, true, true);
+                Close();
+            }
+            catch (Exception exception)
+            {
+                error.text = exception.Message;
+                error.RemoveFromClassList("acmp-hidden");
+                if (!(exception is InvalidOperationException)) Debug.LogException(exception);
+            }
         }
 
         private void AddSelected()
         {
+            if (FixedReference)
+            {
+                UseSelectedSource();
+                return;
+            }
             var type = list.selectedItem as Type;
             if (type == null || (addedTypes.Contains(type) && string.IsNullOrEmpty(replaceType)) || owner == null) return;
             try

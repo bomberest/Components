@@ -24,7 +24,8 @@ namespace Anvelop.Components.Editor
         {
             if (cell?.ComponentType == null) return;
             using (var serialized = new SerializedObject(ComponentTargets(cell)))
-                ComponentPickerWindow.ShowReference(serialized, _containerPath, cell.ComponentType);
+                ComponentPickerWindow.ShowReference(serialized, _containerPath, cell.ComponentType,
+                    ComponentTableClipboard.Source(cell, _containerPath));
         }
 
         internal void BuildCellMenu(DropdownMenu menu, ComponentTableCell cell)

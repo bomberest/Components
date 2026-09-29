@@ -127,7 +127,14 @@ Inspected 2026-09-25, starting commit `7825bcd`.
   ComponentsEditorUI.SharedMenu routes its Open source action through an optional
   openSource callback, so normal inspectors, the requirements window and the IMGUI
   drawer keep selecting the source in Unity. The shared cell button is ChooseSharedSource
-  (⇄), which opens ComponentPickerWindow.ShowReference for that cell's targets.
+  (⇄), which opens ComponentPickerWindow.ShowReference for that cell's targets. In
+  that mode the picker lists every Components Asset (AssetDatabase search, cached
+  per focus, filtered by name/path in the shared search field) and each row carries a
+  Has <Type> or Missing <Type> badge from Container.FindLocal, with owning assets
+  sorted first, the current source badged Current and preselected, and a warning line
+  plus a disabled button for a missing one. Use shared reference calls
+  ComponentEditorOperations.FromAsset with shared and replace, so it swaps the link
+  for the picked asset; assets that do not own the component cannot be applied.
 
 - The table search accepts value conditions beside plain words: amount > 20,
   cost.amount <= 3, title ~ gun, prefab = Gun. ComponentTableFilter compiles the

@@ -347,8 +347,11 @@ double-click on a read-only shared cell, **Sharing → Open source** in its cont
 menu, or **Open source** in a shared row's menu switches to it; that also opens the
 panel when it is collapsed, selects the source in Unity and reveals the linked
 component. The **⇄** button in a shared cell does the other half of the job and
-opens **Choose Shared Source**, so the source can be replaced without leaving the
-table.
+opens **Choose Shared Source**: that window lists the project's Components Assets,
+searchable by name or path, and marks each one **Has `Cost`** or **Missing `Cost`**,
+so it is obvious which assets can act as the shared source. Assets that own the
+component are listed first and only they can be applied; the current source carries
+a **Current** badge, and picking a row replaces the link without leaving the table.
 The last tab and source survive a window reload, and a deleted source falls back to
 the selected rows.
 
@@ -362,7 +365,9 @@ Changing the asset type or Components field clears cell selection.
 Right-click any component cell for **Sharing → Use shared source / Change source**,
 **Open source** or **Make local copy**. These actions work on selected assets/cells
 of that component type. The **⇄** button in a shared cell opens **Choose Shared
-Source**, the same picker as **Change source**. Shared
+Source**, the same window as **Change source**: instead of an asset field it lists the
+project's Components Assets with a per-asset **Has / Missing** badge for the
+component, so it is clear which of them may be referenced. Shared
 values use the usual Unity controls in read-only mode; selecting them never enables
 bulk writes to their source.
 
