@@ -14,11 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _components:
     _components:
-    - rid: 3785708195592011883
+    - rid: 3785708272200975329
   references:
     version: 2
     RefIds:
-    - rid: 3785708195592011883
+    - rid: 3785708272200975329
       type: {class: Cost, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
       data:
-        _amount: 20
+        _amount: 18
