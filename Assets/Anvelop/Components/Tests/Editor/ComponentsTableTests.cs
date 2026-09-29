@@ -179,6 +179,28 @@ namespace Anvelop.Components.Tests
         }
 
         [UnityTest]
+        public IEnumerator CellClick_KeepsRowSelectionWithoutForcingTheInspector()
+        {
+            Table.SetSelection(new[] { 0, 1 });
+            yield return null;
+            yield return WaitFor(() => CostCell(assets[0])?.worldBound.width > 0);
+            var toggle = window.rootVisualElement.Q<Button>("showInspector");
+            Assert.IsFalse(toggle.ClassListContains("acmp-inspector-open"), "The pane starts collapsed.");
+            var cell = CostCell(assets[0]);
+            using (var down = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = cell.worldBound.center })) cell.SendEvent(down);
+            using (var up = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = cell.worldBound.center })) cell.SendEvent(up);
+            CollectionAssert.AreEquivalent(new[] { assets[0], assets[1] }, Table.selectedItems,
+                "Clicking a cell must not drop the selected rows.");
+            Assert.IsTrue(cell.ClassListContains("acmp-table-cell-selected"), "The clicked cell stays selected.");
+            Assert.IsFalse(toggle.ClassListContains("acmp-inspector-open"),
+                "A plain cell click must not force the Inspector pane open.");
+            // Opening the pane points it at the component that was clicked.
+            Click(toggle);
+            yield return WaitFor(() => Details.Query<VisualElement>(className: "acmp-row").ToList()
+                .Any(row => row.userData as Type == typeof(Cost) && row.Q<Foldout>()?.value == true));
+        }
+
+        [UnityTest]
         public IEnumerator ComplexFields_OpenSelectionEditorAndDisposeBuffersOnClose()
         {
             foreach (var asset in assets.Take(2))
@@ -584,7 +606,7 @@ namespace Anvelop.Components.Tests
         }
 
         [UnityTest]
-        public IEnumerator SharedCellDoubleClick_OpensTheSharedInspector()
+        public IEnumerator SharedCellDoubleClick_ForcesTheSharedInspector()
         {
             var source = ScriptableObject.CreateInstance<ComponentsAsset>();
             source.Container.Add<Cost>().Amount = 81;
@@ -592,21 +614,34 @@ namespace Anvelop.Components.Tests
             ComponentEditorOperations.FromAsset(new Object[] { assets[0] }, "_components", typeof(Cost), source, true, true);
             window.Refresh(true);
             var sharedTab = window.rootVisualElement.Q<Button>("sharedInspectorTab");
+            var toggle = window.rootVisualElement.Q<Button>("showInspector");
             yield return WaitFor(() => CostCell(assets[0])?.Q<IntegerField>()?.worldBound.width > 0);
             var cell = CostCell(assets[0]);
-            using (var down = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, clickCount = 2, mousePosition = cell.worldBound.center })) cell.SendEvent(down);
-            using (var up = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = cell.worldBound.center })) cell.SendEvent(up);
+            // A single click selects the cell and leaves the pane as it is.
+            ClickCell(cell, 1);
+            Assert.IsFalse(toggle.ClassListContains("acmp-inspector-open"),
+                "A single click must not force the Inspector pane open.");
+            // A double click forces the shared inspector open on that source.
+            ClickCell(cell, 2);
             yield return WaitFor(() => sharedTab.ClassListContains("acmp-inspector-tab-active"));
-            Assert.IsTrue(window.rootVisualElement.Q<Button>("showInspector").ClassListContains("acmp-inspector-open"),
-                "A shared cell opens the pane even when it was collapsed.");
+            Assert.IsTrue(toggle.ClassListContains("acmp-inspector-open"),
+                "A shared cell double click forces the shared inspector open.");
             yield return WaitFor(() => Details.Query<Label>(className: "acmp-section-title").ToList()
                 .Any(label => label.text.Contains(source.name)));
-            // The cell is selected now, so clicking it again must keep the source pane.
-            using (var down = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, clickCount = 1, mousePosition = cell.worldBound.center })) cell.SendEvent(down);
-            using (var up = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = cell.worldBound.center })) cell.SendEvent(up);
-            yield return null;
+            // Collapsing it again and single-clicking the selected cell must not reopen it.
+            Click(toggle);
+            yield return WaitFor(() => !toggle.ClassListContains("acmp-inspector-open"));
+            ClickCell(cell, 1);
+            Assert.IsFalse(toggle.ClassListContains("acmp-inspector-open"),
+                "A single click keeps the pane collapsed.");
             Assert.IsTrue(sharedTab.ClassListContains("acmp-inspector-tab-active"),
-                "Activating the selected shared cell keeps the shared inspector.");
+                "The source tab is still the active one.");
+        }
+
+        private static void ClickCell(VisualElement cell, int clickCount)
+        {
+            using (var down = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, clickCount = clickCount, mousePosition = cell.worldBound.center })) cell.SendEvent(down);
+            using (var up = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = cell.worldBound.center })) cell.SendEvent(up);
         }
 
         private static bool Highlighted(VisualElement popup, int index) =>

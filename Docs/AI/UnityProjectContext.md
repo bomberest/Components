@@ -119,11 +119,14 @@ Inspected 2026-09-25, starting commit `7825bcd`.
   tab inspects the ComponentsAsset a shared component points at through the same
   editor. Picking rows or pressing Edit… selects the row tab; the cell arrow,
   Sharing / Open source in the cell menu and Open source in a shared row menu call
-  double-clicking a shared cell or Sharing / Open source calls ShowSharedSource, which
-  remembers the source and component type, selects and pings
-  the asset, forces the pane open, and reveals the linked component. ActivateCell
-  routes the double-click (and the click on an already selected cell) of a read-only
-  shared cell to the same method, while editable cells keep starting an inline edit.
+  ShowSharedSource remembers the source and component type and selects and pings the
+  asset. ActivateCell forces the pane open for a shared cell only when the pointer
+  event is a double click (clickCount >= 2, which in a real double click reaches both
+  the already selected branch and the clickCount branch), passes reveal false for a
+  single click, and starts an inline edit for editable cells. A single cell click
+  never opens the pane: ShowCellInspector keeps the row selection, switches to the row
+  tab, remembers the component in _inspectorReveal and reveals it once the pane is
+  visible, which ShowDetails does after building rows.
   ComponentsEditorUI.SharedMenu routes its Open source action through an optional
   openSource callback, so normal inspectors, the requirements window and the IMGUI
   drawer keep selecting the source in Unity. The shared cell button is ChooseSharedSource

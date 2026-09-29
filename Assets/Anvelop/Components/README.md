@@ -301,7 +301,10 @@ are selected, keeping the grid steady during range selection.
 
 ### Working with cells
 
-- Click a value to select it; **Ctrl/Cmd-click** adds/removes individual cells.
+- Click a value to select it; **Ctrl/Cmd-click** adds/removes individual cells. The
+  selected asset rows stay selected and the panel keeps pointing at the clicked
+  component; a single click never opens the panel by itself, while double-clicking a
+  read-only shared cell forces the Shared Inspector open on its source.
 - **Shift-click** or drag selects a rectangle across visible rows and columns.
 - Click **Asset** to select all visible assets; **Escape** clears asset or cell selection.
 - Click a field header or **Column** to select that field across visible assets.
@@ -343,10 +346,9 @@ panel already is the table.
 The panel has two tabs. **Row inspector** edits the selected assets, exactly as
 before, and any row selection or **Edit…** moves back to it. **Shared Inspector** shows
 the source asset a shared component points at, with the same components editor. A
-double-click on a read-only shared cell, **Sharing → Open source** in its context
-menu, or **Open source** in a shared row's menu switches to it; that also opens the
-panel when it is collapsed, selects the source in Unity and reveals the linked
-component. The **⇄** button in a shared cell does the other half of the job and
+double-click on a read-only shared cell opens the panel on that source and selects
+the source in Unity. **Sharing → Open source** in its context menu and **Open source**
+in a shared row's menu do the same, and **Edit…** does it for rows. The **⇄** button in a shared cell does the other half of the job and
 opens **Choose Shared Source**: that window lists the project's Components Assets,
 searchable by name or path, and marks each one **Has `Cost`** or **Missing `Cost`**,
 so it is obvious which assets can act as the shared source. Assets that own the

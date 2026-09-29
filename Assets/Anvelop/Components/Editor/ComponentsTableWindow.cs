@@ -747,13 +747,15 @@ namespace Anvelop.Components.Editor
             property.isExpanded = true;
             // This pane lives in the table, so it never offers to open the table and it
             // shows shared sources itself instead of selecting them in Unity.
-            _details.Add(ComponentsMultiEditor.CreateGUI(property, null, false, ShowSharedSource));
+            _details.Add(ComponentsMultiEditor.CreateGUI(property, null, false, (source, type) => ShowSharedSource(source, type)));
+            RevealDetailsComponent(_inspectorReveal);
         }
 
         private void EditDetails(Object asset, Type type)
         {
             if (!_selected.Contains(asset)) SetSelection(new[] { asset });
             SelectInspectorTab(InspectorTab.Rows);
+            _inspectorReveal = type;
             SetInspectorVisible(true);
             ShowDetails();
             RevealDetailsComponent(type);

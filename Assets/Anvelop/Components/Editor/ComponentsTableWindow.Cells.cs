@@ -50,8 +50,9 @@ namespace Anvelop.Components.Editor
             }
             var binding = element?.userData as CellBinding;
             foreach (var editing in _cells.Where(cell => cell.Editing && cell != binding).ToArray()) editing.EndEdit();
-            // Clicking a cell is a row action, so the pane goes back to the row inspector.
-            if (binding != null) SelectInspectorTab(InspectorTab.Rows);
+            // Clicking a cell keeps the row selection and points the Inspector pane at
+            // that component instead of emptying the pane.
+            if (binding != null) ShowCellInspector(binding);
             if (binding == null || !binding.Selectable || binding.Editing) return;
             if (!evt.ctrlKey && !evt.commandKey && !evt.shiftKey && _selectedCells.Count == 1
                 && _selectedCells[0].Key == binding.Target.Key
@@ -65,27 +66,29 @@ namespace Anvelop.Components.Editor
                     evt.StopImmediatePropagation(); evt.PreventDefault();
                     _table.Focus();
                 }
-                ActivateCell(binding);
+                ActivateCell(binding, evt.clickCount >= 2);
                 return;
             }
             _cellPointerCaptured = true;
             evt.StopImmediatePropagation(); evt.PreventDefault();
             SelectCell(binding.Target, evt.ctrlKey || evt.commandKey, evt.shiftKey);
             _table.Focus();
-            if (evt.clickCount == 2) { ActivateCell(binding); return; }
+            if (evt.clickCount == 2) { ActivateCell(binding, true); return; }
             _dragStart = evt.position;
             _draggingCells = !evt.ctrlKey && !evt.commandKey;
         }
 
         /// <summary>
-        /// Double-click (or clicking a selected cell again) on a shared value opens its
-        /// source in the Inspector pane, because that cell has nothing to edit.
+        /// Activation of a cell: editing starts for an editable value, while a shared
+        /// value has nothing to edit and points the pane at its source instead. A double
+        /// click forces the shared inspector open; a single click leaves the pane as it
+        /// is, and an editable cell never opens it.
         /// </summary>
-        private void ActivateCell(CellBinding binding)
+        private void ActivateCell(CellBinding binding, bool doubleClick)
         {
             if (binding.Shared && ComponentTableClipboard.Source(binding.Target, _containerPath) is ComponentsAsset source)
             {
-                ShowSharedSource(source, binding.Target.ComponentType);
+                ShowSharedSource(source, binding.Target.ComponentType, doubleClick);
                 return;
             }
             binding.BeginEdit();
@@ -201,7 +204,8 @@ namespace Anvelop.Components.Editor
         private void SelectCell(ComponentTableCell target, bool additive, bool range)
         {
             if (!ComponentTableCells.CanRead(target, _containerPath)) return;
-            ClearAssetSelection();
+            // Cell selection no longer clears the rows: the Inspector pane keeps editing
+            // the selected assets while cells drive the common-value bar.
             _activeCell = target;
             if (range && _cellAnchor != null && _visible.Contains(_cellAnchor.Owner))
             {

@@ -19,6 +19,8 @@ namespace Anvelop.Components.Editor
         private VisualElement _inspectorTabs;
         private Button _rowTab;
         private Button _sharedTab;
+        // Component the row pane should expand and scroll to after it is (re)built.
+        private Type _inspectorReveal;
 
         private Type SharedType => string.IsNullOrEmpty(_sharedTypeName) ? null : Type.GetType(_sharedTypeName, false);
 
@@ -66,15 +68,37 @@ namespace Anvelop.Components.Editor
             if (changed || reveal) ShowDetails();
         }
 
-        /// <summary>Shows a shared component's source asset in the table's own pane.</summary>
-        internal void ShowSharedSource(ComponentsAsset source, Type type)
+        /// <summary>
+        /// Clicking a cell keeps the row selection and points the Inspector pane at that
+        /// component. A group that already contains the clicked row is kept, like Edit…;
+        /// otherwise the clicked row is shown on its own. A plain cell click never forces
+        /// the pane open: only Edit…, a shared source and the pane toggle reveal it.
+        /// </summary>
+        private void ShowCellInspector(CellBinding binding)
+        {
+            var owner = binding?.Target?.Owner;
+            if (owner == null) return;
+            if (!_selected.Contains(owner)) SetSelection(new[] { owner });
+            SelectInspectorTab(InspectorTab.Rows);
+            // Remembered so the pane reveals this component whenever it is visible.
+            _inspectorReveal = binding.Target.ComponentType;
+            ShowDetails();
+            RevealDetailsComponent(_inspectorReveal);
+        }
+
+        /// <summary>
+        /// Shows a shared component's source asset in the table's own pane. Only the
+        /// explicit Open source commands reveal the pane; activating a shared cell
+        /// switches the tab and leaves the pane exactly as the user left it.
+        /// </summary>
+        internal void ShowSharedSource(ComponentsAsset source, Type type, bool reveal = true)
         {
             if (source == null) return;
             _sharedSource = source;
             _sharedTypeName = type?.AssemblyQualifiedName;
             Selection.activeObject = source;
             EditorGUIUtility.PingObject(source);
-            SelectInspectorTab(InspectorTab.Shared, true);
+            SelectInspectorTab(InspectorTab.Shared, reveal);
         }
 
         private string DetailsKey()
@@ -105,7 +129,7 @@ namespace Anvelop.Components.Editor
                 return;
             }
             property.isExpanded = true;
-            _details.Add(ComponentsMultiEditor.CreateGUI(property, null, false, ShowSharedSource));
+            _details.Add(ComponentsMultiEditor.CreateGUI(property, null, false, (source, type) => ShowSharedSource(source, type)));
             RevealDetailsComponent(SharedType);
         }
 

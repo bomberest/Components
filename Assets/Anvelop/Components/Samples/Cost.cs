@@ -5,7 +5,7 @@ using UnityEngine.Serialization;
 namespace Anvelop.Components.Samples
 {
     [Serializable]
-    public sealed class Cost : IComponent, IComponentOrder
+    public sealed class Cost : IComponent
     {
         [SerializeField, Min(0)]
         private int _amount;
@@ -14,7 +14,6 @@ namespace Anvelop.Components.Samples
             get => _amount;
             set => _amount = Mathf.Max(0, value);
         }
-        int IComponentOrder.Order => 10;
     }
 
     [Serializable]
