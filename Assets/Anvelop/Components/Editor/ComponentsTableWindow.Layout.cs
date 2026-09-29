@@ -90,8 +90,10 @@ namespace Anvelop.Components.Editor
             header.RegisterCallback<PointerDownEvent>(evt =>
             {
                 if (evt.target is VisualElement target && (target == pin || pin.Contains(target))) return;
-                if (evt.button != 0 || complex || type == null) return;
-                SelectColumn(type, path, evt.ctrlKey || evt.commandKey); evt.StopPropagation();
+                if (evt.button != 0 || complex) return;
+                if (key == "asset") { SetSelection(_visible); _table.Focus(); }
+                else if (type != null) SelectColumn(type, path, evt.ctrlKey || evt.commandKey);
+                evt.StopPropagation();
             });
             return header;
         }
@@ -184,7 +186,7 @@ namespace Anvelop.Components.Editor
                 _pinnedColumns.Add(key, view); _pinGrid.Add(view.Rows); _pinGrid.Add(view.Header);
             }
             var copy = new VisualElement(); copy.AddToClassList("acmp-table-cell"); copy.AddToClassList("acmp-pinned-cell");
-            copy.EnableInClassList("acmp-pinned-name-alternate", _visible.IndexOf(owner) % 2 != 0);
+            copy.EnableInClassList("acmp-table-row-alternate", _visible.IndexOf(owner) % 2 != 0);
             var binding = new CellBinding(this, copy, owner, type, path, complex);
             copy.userData = binding; _cells.Add(binding); view.Cells.Add(original, copy); view.Rows.Add(copy);
             original.RegisterCallback<GeometryChangedEvent>(GroupColumnGeometryChanged);
@@ -216,6 +218,36 @@ namespace Anvelop.Components.Editor
             _pinnedColumns.Clear();
         }
 
+        private static Color HeaderBackground(VisualElement element)
+        {
+            if (element == null) return Color.clear;
+            var foreground = element.resolvedStyle.backgroundColor;
+            if (foreground.a >= 1) return foreground;
+            var background = HeaderBackground(element.parent);
+            return new Color(foreground.r * foreground.a + background.r * (1 - foreground.a),
+                foreground.g * foreground.a + background.g * (1 - foreground.a),
+                foreground.b * foreground.a + background.b * (1 - foreground.a),
+                foreground.a + background.a * (1 - foreground.a));
+        }
+
+        private void AlignPinnedHeader(VisualElement pinned, VisualElement native)
+        {
+            var source = native?.Q<VisualElement>(className: "acmp-field-header");
+            var target = pinned.Q<VisualElement>(className: "acmp-field-header");
+            if (source == null || target == null) return;
+            target.style.position = Position.Absolute;
+            target.style.top = source.worldBound.yMin - _pinGrid.worldBound.yMin;
+            target.style.left = source.worldBound.xMin - native.worldBound.xMin;
+            target.style.width = source.worldBound.width; target.style.height = source.worldBound.height;
+            target.style.backgroundColor = HeaderBackground(native);
+            var group = pinned.Q<Label>(className: "acmp-pinned-group");
+            if (group != null && _columnFields.TryGetValue(native.name, out var field))
+            {
+                var original = _groupLabels[field.ComponentType];
+                group.style.backgroundColor = HeaderBackground(original);
+            }
+        }
+
         private void UpdatePinnedColumns()
         {
             if (_pinGrid == null || _table == null) return;
@@ -233,12 +265,16 @@ namespace Anvelop.Components.Editor
                 view.Rows.style.width = width; view.Rows.style.height = viewport.height;
                 view.Header.style.left = origin.x + left; view.Header.style.top = 0;
                 view.Header.style.width = width; view.Header.style.height = origin.y;
+                var nativeHeader = _table.Query<VisualElement>(className: "unity-multi-column-header__column").ToList()
+                    .FirstOrDefault(header => header.name == column.name);
+                AlignPinnedHeader(view.Header, nativeHeader);
                 foreach (var pair in view.Cells)
                 {
                     var bounds = pair.Key.worldBound;
                     var visible = pair.Key.panel != null && bounds.yMax > viewport.yMin && bounds.yMin < viewport.yMax;
                     pair.Value.EnableInClassList("acmp-hidden", !visible);
                     if (!visible) continue;
+                    pair.Value.EnableInClassList("acmp-table-row-selected", pair.Key.userData is CellBinding binding && _selected.Contains(binding.Target.Owner));
                     pair.Value.style.top = bounds.yMin - viewport.yMin; pair.Value.style.height = bounds.height;
                 }
                 left += column.width.value;

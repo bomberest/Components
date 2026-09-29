@@ -133,6 +133,8 @@ namespace Anvelop.Components.Tests
             using (var evt = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = start + new Vector2(40, 0) })) resize.SendEvent(evt);
             yield return WaitFor(() => Mathf.Abs(pinned.worldBound.width - 250) < 1);
             var pin = window.rootVisualElement.Query<Button>("pin:" + key).ToList().Last();
+            yield return null; yield return null;
+            yield return WaitFor(() => pin.panel.Pick(pin.worldBound.center) == pin);
             Click(pin);
             yield return WaitFor(() => window.rootVisualElement.Q("pinned:" + key) == null);
             Assert.AreEqual(67, Cost(ownerIndex));
@@ -158,6 +160,7 @@ namespace Anvelop.Components.Tests
             var next = window.rootVisualElement.Q("pinned:" + weight);
             Assert.AreEqual(pinned.worldBound.xMax, next.worldBound.xMin, 1);
             var cell = pinned.Q("cell:" + assets[0].GetInstanceID() + ":" + amount);
+            yield return WaitFor(() => cell.worldBound.height > 0 && cell.Contains(cell.panel.Pick(cell.worldBound.center)));
             using (var evt = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = cell.worldBound.center })) cell.SendEvent(evt);
             using (var evt = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = cell.worldBound.center })) cell.SendEvent(evt);
             Key(Table, KeyCode.RightArrow, '\0');
@@ -192,6 +195,65 @@ namespace Anvelop.Components.Tests
             Click(toggle);
             yield return null;
             Assert.IsFalse(toggle.ClassListContains("acmp-inspector-open"));
+        }
+
+        [UnityTest]
+        public IEnumerator AssetSelection_EscapeWorksFromToolbarAndBothHeadersSelectFilteredRows()
+        {
+            yield return Ready(assets[0], typeof(Cost), "_amount");
+            var menu = window.rootVisualElement.Q<ToolbarMenu>("assetSelection");
+            menu.menu.MenuItems().OfType<DropdownMenuAction>().Single(action => action.name == "All assets").Execute();
+            Assert.AreEqual(4, Table.selectedItems.Count());
+            Key(menu, KeyCode.Escape, '\0');
+            Assert.IsEmpty(Table.selectedItems);
+            var header = Table.Q("header:asset");
+            using (var evt = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = header.worldBound.center })) header.SendEvent(evt);
+            Assert.AreEqual(4, Table.selectedItems.Count());
+            Key(Table, KeyCode.Escape, '\0');
+            Assert.IsEmpty(Table.selectedItems);
+            window.rootVisualElement.Q<ToolbarSearchField>("assetFilter").value = folder + " Row1";
+            Table.Q<ScrollView>().horizontalScroller.value = 400;
+            yield return null; yield return null;
+            header = window.rootVisualElement.Q(className: "acmp-pinned-header").Q("header:asset");
+            using (var evt = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = header.worldBound.center })) header.SendEvent(evt);
+            CollectionAssert.AreEqual(new[] { assets[1] }, Table.selectedItems);
+        }
+
+        [UnityTest]
+        public IEnumerator PinnedPresentation_KeepsHeaderTextRowInsetsAndColors()
+        {
+            window.position = new Rect(40, 40, 900, 500);
+            yield return Ready(assets[0], typeof(Cost), "_amount");
+            var key = typeof(Cost).FullName + ":_amount";
+            Click(Table.Q<Button>("pin:" + key));
+            yield return WaitFor(() => window.rootVisualElement.Q("pinned:" + key) != null);
+            yield return Ready(assets[1], typeof(Cost), "_amount");
+            var nativeHeader = Table.Q("header:asset");
+            var sourceTitle = nativeHeader.Q<Label>();
+            var headerY = sourceTitle.worldBound.y;
+            var titleInset = sourceTitle.worldBound.x - nativeHeader.worldBound.x;
+            var original = Table.Query<Label>(className: "acmp-table-asset-name").ToList().First(label => label.text == assets[1].name);
+            var sourceColumn = Table.Query<VisualElement>(className: "unity-multi-column-header__column").ToList().Single(header => header.name == "asset");
+            var textInset = original.worldBound.x - sourceColumn.worldBound.x + original.resolvedStyle.paddingLeft;
+            Table.Q<ScrollView>().horizontalScroller.value = 400;
+            yield return null; yield return null; yield return null;
+            var fixedHeader = window.rootVisualElement.Q(className: "acmp-pinned-header").Q("header:asset");
+            Assert.AreEqual(headerY, fixedHeader.Q<Label>().worldBound.y, .5f);
+            Assert.AreEqual(titleInset, fixedHeader.Q<Label>().worldBound.x - fixedHeader.worldBound.x, .5f);
+            var pinned = window.rootVisualElement.Q("pinnedAssetNames").Query<Label>().ToList().First(label => label.text == original.text);
+            Assert.AreEqual(textInset, pinned.resolvedStyle.paddingLeft, .5f);
+            Assert.AreEqual(original.resolvedStyle.backgroundColor, pinned.resolvedStyle.backgroundColor);
+            var source = Cell(assets[1], typeof(Cost), "_amount");
+            var copy = window.rootVisualElement.Q("pinned:" + key).Q(source.name);
+            Assert.AreEqual(source.resolvedStyle.backgroundColor, copy.resolvedStyle.backgroundColor);
+            Assert.AreEqual(source.resolvedStyle.paddingLeft, copy.resolvedStyle.paddingLeft);
+            Pick(assets[0], typeof(Cost), "_amount");
+            Key(Table, KeyCode.C, '\0', EventModifiers.Control);
+            yield return null; yield return null;
+            var feedback = window.rootVisualElement.Q<HelpBox>("clipboardFeedback");
+            Assert.IsNotNull(feedback);
+            Assert.AreEqual(DisplayStyle.None, feedback.Q(className: "unity-help-box__icon").resolvedStyle.display);
+            Assert.AreEqual(0, feedback.resolvedStyle.backgroundColor.a);
         }
 
         [UnityTest]

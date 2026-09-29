@@ -117,6 +117,8 @@ namespace Anvelop.Components.Editor
             _queued = false;
             var root = rootVisualElement;
             root.Clear();
+            root.UnregisterCallback<KeyDownEvent>(TableEscape, TrickleDown.TrickleDown);
+            root.RegisterCallback<KeyDownEvent>(TableEscape, TrickleDown.TrickleDown);
             _groupLayoutQueued = false;
             ComponentsEditorUI.ApplyTheme(root);
             root.AddToClassList("acmp-table-window");
@@ -195,7 +197,8 @@ namespace Anvelop.Components.Editor
             _pinnedRows.Clear();
             _pinnedNames = new VisualElement { name = "pinnedAssetNames", pickingMode = PickingMode.Ignore };
             _pinnedNames.AddToClassList("acmp-pinned-names");
-            _pinnedHeader = CreateColumnHeader("asset", "Asset", null, "", false);
+            _pinnedHeader = new VisualElement();
+            _pinnedHeader.Add(CreateColumnHeader("asset", "Asset", null, "", false));
             _pinnedHeader.AddToClassList("acmp-pinned-header");
             AddPinnedResizeHandle(_pinnedHeader, "asset");
             grid.Add(_pinnedNames); grid.Add(_pinnedHeader);
@@ -335,6 +338,7 @@ namespace Anvelop.Components.Editor
                 bindCell = (element, index) =>
                 {
                     ((Label)element).text = _visible[index].name;
+                    element.EnableInClassList("acmp-table-row-alternate", index % 2 != 0);
                     element.tooltip = AssetDatabase.GetAssetPath(_visible[index]);
                     element.userData = _visible[index];
                     QueueGroupLayout();
@@ -431,6 +435,7 @@ namespace Anvelop.Components.Editor
             _pinnedNames.style.width = width; _pinnedNames.style.height = viewport.height;
             _pinnedHeader.style.left = origin.x; _pinnedHeader.style.top = 0;
             _pinnedHeader.style.width = width; _pinnedHeader.style.height = origin.y;
+            AlignPinnedHeader(_pinnedHeader, nativeHeader);
             foreach (var pair in _pinnedRows)
             {
                 var asset = pair.Key.userData as Object;
@@ -441,8 +446,10 @@ namespace Anvelop.Components.Editor
                 pair.Value.text = pair.Key.text; pair.Value.tooltip = pair.Key.tooltip;
                 pair.Value.style.top = pair.Key.worldBound.yMin - viewport.yMin;
                 pair.Value.style.height = pair.Key.worldBound.height;
+                pair.Value.style.paddingLeft = pair.Key.worldBound.xMin - (nativeHeader?.worldBound.xMin ?? pair.Key.worldBound.xMin)
+                    + pair.Key.resolvedStyle.paddingLeft;
                 pair.Value.EnableInClassList("acmp-pinned-name-selected", _selected.Contains(asset));
-                pair.Value.EnableInClassList("acmp-pinned-name-alternate", _visible.IndexOf(asset) % 2 != 0);
+                pair.Value.EnableInClassList("acmp-table-row-alternate", _visible.IndexOf(asset) % 2 != 0);
             }
             UpdatePinnedColumns();
         }
@@ -522,6 +529,7 @@ namespace Anvelop.Components.Editor
                 {
                     UnbindCell(cell);
                     StyleComponentColumn(cell, key, type);
+                    cell.EnableInClassList("acmp-table-row-alternate", index % 2 != 0);
                     var binding = new CellBinding(this, cell, _visible[index], type, relativePath, complex);
                     cell.userData = binding; _cells.Add(binding);
                     AddPinnedCell(cell, type, relativePath, complex, _visible[index]);
@@ -574,6 +582,7 @@ namespace Anvelop.Components.Editor
             PruneCellSelection();
             _selected = assets.Where(asset => asset != null && _visible.Contains(asset)).Distinct().ToList();
             _table.SetSelectionWithoutNotify(_selected.Select(asset => _visible.IndexOf(asset)));
+            _table.Focus();
             UpdateSummary(); ShowDetails();
         }
 

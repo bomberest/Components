@@ -285,6 +285,7 @@ are selected, keeping the grid steady during range selection.
 
 - Click a value to select it; **Ctrl/Cmd-click** adds/removes individual cells.
 - **Shift-click** or drag selects a rectangle across visible rows and columns.
+- Click **Asset** to select all visible assets; **Escape** clears asset or cell selection.
 - Click a field header or **Column** to select that field across visible assets.
 - Arrows and **Tab** move between cells; Shift+arrows extend the selection.
 - **Double-click / F2** edits an individual cell. Cells show native Unity fields,

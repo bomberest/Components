@@ -82,6 +82,15 @@ namespace Anvelop.Components.Editor
             evt.StopImmediatePropagation(); evt.PreventDefault();
         }
 
+        private void TableEscape(KeyDownEvent evt)
+        {
+            if (evt.keyCode != KeyCode.Escape || _cells.Any(cell => cell.Editing)) return;
+            if (_selected.Count == 0 && _selectedCells.Count == 0) return;
+            SetSelection(Array.Empty<UnityEngine.Object>());
+            _table.Focus();
+            evt.StopPropagation(); evt.PreventDefault();
+        }
+
         private void CellKeyDown(KeyDownEvent evt)
         {
             var current = _activeCell ?? _selectedCells.LastOrDefault();

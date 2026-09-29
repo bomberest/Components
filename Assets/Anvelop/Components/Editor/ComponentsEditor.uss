@@ -1,5 +1,7 @@
 .acmp-dark {
     --acmp-panel: rgb(48, 49, 52);
+    --acmp-table-row: rgb(56, 56, 56);
+    --acmp-table-row-alt: rgb(60, 60, 60);
     --acmp-border: rgb(65, 67, 71);
     --acmp-muted: rgb(168, 173, 182);
     --acmp-hover: rgb(57, 61, 68);
@@ -10,6 +12,8 @@
 
 .acmp-light {
     --acmp-panel: rgb(235, 236, 239);
+    --acmp-table-row: rgb(235, 235, 235);
+    --acmp-table-row-alt: rgb(228, 228, 228);
     --acmp-border: rgb(193, 197, 204);
     --acmp-muted: rgb(82, 89, 102);
     --acmp-hover: rgb(215, 225, 238);
@@ -834,7 +838,7 @@
     border-right-width: 1px;
     border-right-color: var(--acmp-border);
 }
-.acmp-pinned-header { margin: 0; padding-left: 8px; -unity-text-align: middle-left; -unity-font-style: bold; }
+.acmp-pinned-header { margin: 0; }
 .acmp-pinned-name {
     position: absolute;
     left: 0;
@@ -844,10 +848,8 @@
     -unity-text-align: middle-left;
     overflow: hidden;
     text-overflow: ellipsis;
-    border-bottom-width: 1px;
-    border-bottom-color: var(--acmp-border);
 }
-.acmp-pinned-name-alternate { background-color: var(--acmp-hover); }
+
 .acmp-pinned-name-selected { background-color: var(--acmp-list-selection); color: var(--acmp-accent); -unity-font-style: bold; }
 
 
@@ -875,7 +877,20 @@
 .acmp-column-pin:hover { background-color: var(--acmp-hover); }
 .acmp-column-pinned { color: var(--acmp-accent); }
 .acmp-pin-icon { width: 16px; height: 16px; }
-.acmp-pinned-column, .acmp-pinned-column-header { position: absolute; overflow: hidden; background-color: var(--acmp-panel); border-right-width: 1px; border-right-color: var(--acmp-accent); }
+.acmp-pinned-column, .acmp-pinned-column-header { position: absolute; overflow: hidden; background-color: var(--acmp-panel); border-right-width: 1px; border-right-color: var(--acmp-border); }
 .acmp-pinned-cell { position: absolute; left: 0; right: 0; }
 .acmp-pinned-group { height: 27px; flex-shrink: 0; margin: 0; padding: 0 8px; -unity-text-align: middle-left; -unity-font-style: bold; overflow: hidden; text-overflow: ellipsis; background-color: var(--acmp-hover); }
 .acmp-pinned-resize { position: absolute; right: 0; top: 0; bottom: 0; width: 4px; cursor: resize-horizontal; }
+
+.acmp-table-window .acmp-table-asset-name,
+.acmp-table-window .acmp-table-cell,
+.acmp-table-window .acmp-pinned-name { background-color: var(--acmp-table-row); }
+.acmp-table-window .acmp-table-row-alternate { background-color: var(--acmp-table-row-alt); }
+.acmp-table-window .unity-collection-view__item--selected .acmp-table-asset-name,
+.acmp-table-window .acmp-pinned-name-selected,
+.acmp-table-window .unity-collection-view__item--selected .acmp-table-cell,
+.acmp-table-window .acmp-table-row-selected { background-color: var(--acmp-list-selection); }
+.acmp-table-window .acmp-table-cell.acmp-table-cell-selected { background-color: var(--acmp-hover); }
+.acmp-table-feedback > .unity-help-box { margin: 2px 0; padding: 2px 0; border-width: 0; background-color: transparent; }
+.acmp-table-feedback .unity-help-box__icon { display: none; }
+.acmp-table-feedback .unity-help-box__label { margin: 0; padding: 0; font-size: 11px; color: var(--acmp-muted); }
