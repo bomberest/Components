@@ -100,8 +100,98 @@ namespace Anvelop.Components.Tests
             yield return WaitFor(() => Table.itemsSource.Count == 1);
             yield return null; yield return null;
             CollectionAssert.AreEqual(new[] { assets[2].name }, names.Query<Label>().ToList().Where(label => !label.ClassListContains("acmp-hidden")).Select(label => label.text));
-            window.rootVisualElement.Q<Toggle>("pinAssetNames").value = false;
-            Assert.IsTrue(names.ClassListContains("acmp-hidden"));
+            Click(window.rootVisualElement.Q(className: "acmp-pinned-header").Q<Button>("pin:asset"));
+            yield return WaitFor(() => names.ClassListContains("acmp-hidden"));
+        }
+
+        [UnityTest]
+        public IEnumerator PinnedField_RemainsEditableAndAlignedAfterScrollResizeAndUnpin()
+        {
+            window.position = new Rect(40, 40, 900, 500);
+            yield return Ready(assets[0], typeof(Cost), "_amount");
+            var key = typeof(Cost).FullName + ":_amount";
+            Click(Table.Q<Button>("pin:" + key));
+            yield return WaitFor(() => window.rootVisualElement.Q("pinned:" + key) != null);
+            var scroll = Table.Q<ScrollView>();
+            scroll.horizontalScroller.value = 500;
+            var pinned = window.rootVisualElement.Q("pinned:" + key);
+            yield return WaitFor(() => !pinned.ClassListContains("acmp-hidden") && pinned.worldBound.width > 0);
+            yield return null; yield return null;
+            Assert.AreEqual(window.rootVisualElement.Q("pinnedAssetNames").worldBound.xMax, pinned.worldBound.xMin, 1);
+            var copy = pinned.Q<IntegerField>();
+            var ownerIndex = Array.FindIndex(assets, asset => { asset.Components.TryGet(out Cost cost); return cost.Amount == copy.value; });
+            using (var evt = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = copy.worldBound.center })) copy.SendEvent(evt);
+            using (var evt = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = copy.worldBound.center })) copy.SendEvent(evt);
+            yield return WaitFor(() => Details.Q<IntegerField>() != null);
+            yield return TypeValue(Details.Q<IntegerField>(), "67");
+            Click(Details.Q<Button>("applyCellValue"));
+            yield return WaitFor(() => Cost(ownerIndex) == 67 && copy.value == 67);
+            var resize = window.rootVisualElement.Q("resize:" + key);
+            var start = resize.worldBound.center;
+            using (var evt = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = start })) resize.SendEvent(evt);
+            using (var evt = PointerMoveEvent.GetPooled(new Event { type = EventType.MouseDrag, button = 0, mousePosition = start + new Vector2(40, 0) })) resize.SendEvent(evt);
+            using (var evt = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = start + new Vector2(40, 0) })) resize.SendEvent(evt);
+            yield return WaitFor(() => Mathf.Abs(pinned.worldBound.width - 250) < 1);
+            var pin = window.rootVisualElement.Query<Button>("pin:" + key).ToList().Last();
+            Click(pin);
+            yield return WaitFor(() => window.rootVisualElement.Q("pinned:" + key) == null);
+            Assert.AreEqual(67, Cost(ownerIndex));
+        }
+
+        [UnityTest]
+        public IEnumerator MultiplePins_PreserveVisualNavigationAndInlineEditingAfterRebuild()
+        {
+            Columns(typeof(Cost).FullName + ":_amount", typeof(TableCellValues).FullName + ":amount", typeof(TableCellValues).FullName + ":weight", typeof(TableCellValues).FullName + ":text");
+            yield return Ready(assets[0], typeof(Cost), "_amount");
+            var amount = typeof(TableCellValues).FullName + ":amount";
+            var weight = typeof(TableCellValues).FullName + ":weight";
+            Click(Table.Q<Button>("pin:" + amount));
+            yield return WaitFor(() => window.rootVisualElement.Q("pinned:" + amount) != null);
+            Click(Table.Q<Button>("pin:" + weight));
+            yield return WaitFor(() => window.rootVisualElement.Q("pinned:" + weight) != null);
+            window.CreateGUI();
+            yield return null; yield return null;
+            var scroll = Table.Q<ScrollView>(); scroll.horizontalScroller.value = 600;
+            var pinned = window.rootVisualElement.Q("pinned:" + amount);
+            yield return WaitFor(() => pinned != null && !pinned.ClassListContains("acmp-hidden"));
+            yield return null; yield return null;
+            var next = window.rootVisualElement.Q("pinned:" + weight);
+            Assert.AreEqual(pinned.worldBound.xMax, next.worldBound.xMin, 1);
+            var cell = pinned.Q("cell:" + assets[0].GetInstanceID() + ":" + amount);
+            using (var evt = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = cell.worldBound.center })) cell.SendEvent(evt);
+            using (var evt = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = cell.worldBound.center })) cell.SendEvent(evt);
+            Key(Table, KeyCode.RightArrow, '\0');
+            Assert.IsTrue(next.Q("cell:" + assets[0].GetInstanceID() + ":" + weight).ClassListContains("acmp-table-cell-selected"));
+            Key(Table, KeyCode.LeftArrow, '\0');
+            Key(Table, KeyCode.F2, '\0');
+            yield return null; yield return null;
+            yield return TypeValue(cell.Q<IntegerField>(), "82", false);
+            yield return WaitFor(() => Values(0).amount == 82);
+            Assert.AreEqual(101, Values(1).amount);
+            window.rootVisualElement.Q<ToolbarSearchField>("assetFilter").value = folder + " Row1";
+            yield return WaitFor(() => Table.itemsSource.Count == 1);
+            yield return null; yield return null;
+            Assert.AreEqual(1, pinned.Query<IntegerField>().ToList().Count);
+            Assert.AreEqual(101, pinned.Q<IntegerField>().value);
+        }
+
+        [UnityTest]
+        public IEnumerator CompactToolbar_InspectorTogglePersistsAcrossRebuild()
+        {
+            yield return Ready(assets[0], typeof(Cost), "_amount");
+            Assert.IsTrue(Details.ClassListContains("acmp-hidden"));
+            Assert.IsNull(window.rootVisualElement.Q("tableHint"));
+            var toggle = window.rootVisualElement.Q<Button>("showInspector");
+            Click(toggle);
+            yield return null;
+            Assert.IsTrue(toggle.ClassListContains("acmp-inspector-open"));
+            window.CreateGUI();
+            yield return Ready(assets[0], typeof(Cost), "_amount");
+            toggle = window.rootVisualElement.Q<Button>("showInspector");
+            Assert.IsTrue(toggle.ClassListContains("acmp-inspector-open"));
+            Click(toggle);
+            yield return null;
+            Assert.IsFalse(toggle.ClassListContains("acmp-inspector-open"));
         }
 
         [UnityTest]

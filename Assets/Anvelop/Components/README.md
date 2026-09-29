@@ -271,8 +271,15 @@ Rows are assets; columns are serialized component fields, with two-line headers
 showing component and field names. Resize or hide columns using the native header
 controls; wide tables scroll horizontally. Hover an asset name to see its path.
 The filter matches name/path, ignores case, and requires every space-separated
-word to match. **All / None / Invert** select visible assets; **Select in Project**
-transfers them to Unity. Hidden rows are removed from both kinds of selection.
+word to match. The **Select** menu contains **All assets / No assets / Invert assets** and **Select in Project**, which
+transfers selected assets to Unity. Hidden rows are removed from both kinds of selection.
+
+Every column header has a pin button. Pinned columns move to the left and remain
+visible while scrolling; click the pin again to release a column, or use
+**Select → Unpin all columns**. Names are pinned by default. Pin choices and the
+Inspector state survive an editor reload. The **?** button opens the control and
+keyboard reference. The common-value bar appears below the table only while cells
+are selected, keeping the grid steady during range selection.
 
 ### Working with cells
 
@@ -282,7 +289,7 @@ transfers them to Unity. Hidden rows are removed from both kinds of selection.
 - Arrows and **Tab** move between cells; Shift+arrows extend the selection.
 - **Double-click / F2** edits an individual cell. Cells show native Unity fields,
   including color previews, object pickers, checkboxes and enum menus.
-- **Enter** focuses the common-value input above the table. **Apply to N cells**
+- **Enter** focuses the common-value input below the table. **Apply to N cells**
   assigns that value to all selected fields. **Clear cells / Escape** clears selection.
 
 The common-value input supports fields with different names, including several
@@ -303,9 +310,9 @@ and Min/Range constraints, before writing. Each operation is one Undo action.
 
 ### Components and complex fields
 
-The table uses the full width by default. Enable **Inspector** to open the regular
+The table uses the full width by default. Click the narrow **Inspector** tab on the right to open the regular
 Components editor for selected assets. Click asset names with Ctrl/Cmd or Shift,
-or use All/None/Invert, to edit those assets together in the inspector.
+or use the Select menu, to edit those assets together in the inspector.
 **Edit…** opens complex fields and arrays in that panel while preserving a selected
 group when the clicked asset belongs to it. Missing components have an **Add
 component** button, using the normal defaults and Undo. Linked values show **↗**

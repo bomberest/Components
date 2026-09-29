@@ -104,3 +104,10 @@ Inspected 2026-09-25, starting commit `7825bcd`.
   Plain field-value copying remains TSV. Ctrl/Cmd+Shift+C copies a component link;
   Ctrl/Cmd+Shift+V exposes Paste Special. Default copy/paste of a shared cell preserves
   its link. Component-level operations are explicitly labelled as whole-component.
+
+- Table controls are compact: Select menu beside search, contextual cell actions,
+  common-value bar below the grid, shortcut reference under ?, and a right-side
+  Inspector tab. Every column has a header pin. Pins reorder the visual columns;
+  range selection, navigation and clipboard use that display order. Frozen field
+  views reuse CellBinding with independent disposable edit sessions and follow the
+  virtualized native rows. Pin and inspector state are serialized on the window.

@@ -106,8 +106,8 @@ namespace Anvelop.Components.Tests
         {
             Filter.value = folder + " GroupA";
             yield return WaitFor(() => Table.itemsSource.Count == 3);
-            Click(window.rootVisualElement.Q<Button>("selectAll"));
-            window.rootVisualElement.Q<Toggle>("showInspector").value = true;
+            SelectMenu("All assets");
+            Click(window.rootVisualElement.Q<Button>("showInspector"));
             Assert.AreEqual(3, Table.selectedIndices.Count());
             VisualElement cost = null;
             yield return WaitFor(() => (cost = Details.Query<VisualElement>(className: "acmp-row").ToList().FirstOrDefault(row => row.userData as Type == typeof(Cost))) != null);
@@ -121,11 +121,11 @@ namespace Anvelop.Components.Tests
             Undo.FlushUndoRecordObjects(); Undo.PerformUndo();
             yield return WaitFor(() => assets.Take(3).Select(Amount).SequenceEqual(new[] { 0, 1, 2 }));
             Table.SetSelection(new[] { 0 });
-            Click(window.rootVisualElement.Q<Button>("selectInvert"));
+            SelectMenu("Invert assets");
             CollectionAssert.AreEqual(new[] { 1, 2 }, Table.selectedIndices);
             Filter.value = folder;
             Assert.AreEqual(2, Table.selectedIndices.Count());
-            Click(window.rootVisualElement.Q<Button>("selectNone"));
+            SelectMenu("No assets");
             window.Refresh(true); window.CreateGUI();
             Assert.IsEmpty(Table.selectedIndices);
             Assert.AreEqual(folder, Filter.value);
@@ -191,8 +191,8 @@ namespace Anvelop.Components.Tests
             }
             window.Refresh(true);
             yield return WaitFor(() => Table.itemsSource.Count == 100);
-            Click(window.rootVisualElement.Q<Button>("selectAll"));
-            window.rootVisualElement.Q<Toggle>("showInspector").value = true;
+            SelectMenu("All assets");
+            Click(window.rootVisualElement.Q<Button>("showInspector"));
             VisualElement row = null;
             yield return WaitFor(() => (row = Details.Query<VisualElement>(className: "acmp-row").ToList()
                 .FirstOrDefault(element => element.userData as Type == typeof(Cost))) != null);
@@ -235,6 +235,9 @@ namespace Anvelop.Components.Tests
             using (var evt = KeyDownEvent.GetPooled(new Event { type = EventType.KeyDown, keyCode = key, character = character })) input.SendEvent(evt);
             using (var evt = KeyUpEvent.GetPooled(new Event { type = EventType.KeyUp, keyCode = key, character = character })) input.SendEvent(evt);
         }
+        private void SelectMenu(string action) => window.rootVisualElement.Q<ToolbarMenu>("assetSelection").menu.MenuItems()
+            .OfType<DropdownMenuAction>().Single(item => item.name == action).Execute();
+
         private static void Click(Button button)
         {
             using (var evt = MouseDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = button.worldBound.center })) button.SendEvent(evt);

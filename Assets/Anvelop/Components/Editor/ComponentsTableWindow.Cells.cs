@@ -15,6 +15,7 @@ namespace Anvelop.Components.Editor
         private ComponentEditBuffer _cellDraft;
         private SerializedObject _cellDraftSerialized;
         private Label _cellCount;
+        private VisualElement _cellActions;
         private string _cellEditorKey;
         private bool _draggingCells;
         private bool _cellPointerCaptured;
@@ -23,6 +24,8 @@ namespace Anvelop.Components.Editor
 
         private void ConfigureCellToolbar(VisualElement toolbar)
         {
+            _cellActions = new VisualElement(); _cellActions.AddToClassList("acmp-cell-actions");
+            toolbar.Add(_cellActions); toolbar = _cellActions;
             _cellCount = ComponentsEditorUI.Text("", "acmp-muted"); toolbar.Add(_cellCount);
             var column = ComponentsEditorUI.Button("Column", SelectCellColumn); column.name = "selectCellColumn"; toolbar.Add(column);
             var clear = ComponentsEditorUI.Button("Clear cells", () => { _selectedCells.Clear(); UpdateCellSelection(); });
@@ -96,7 +99,7 @@ namespace Anvelop.Components.Editor
             }
             if (_cells.Any(cell => cell.Editing)) return;
             if (evt.keyCode == KeyCode.F2)
-                _cells.FirstOrDefault(cell => cell.Target.Key == current.Key)?.BeginEdit();
+                _cells.Where(cell => cell.Target.Key == current.Key).OrderByDescending(cell => cell.VisiblePinned).FirstOrDefault()?.BeginEdit();
             else if (evt.keyCode == KeyCode.Return)
                 _cellEditor.Q("unity-text-input")?.Q<TextElement>()?.Focus();
             else if (evt.keyCode == KeyCode.Escape)
@@ -129,7 +132,7 @@ namespace Anvelop.Components.Editor
             evt.StopPropagation(); evt.PreventDefault();
         }
 
-        private List<ComponentTableCell> VisibleFields() => _table.columns
+        private List<ComponentTableCell> VisibleFields() => OrderedColumns()
             .Where(column => column.visible && _columnFields.ContainsKey(column.name))
             .Select(column => _columnFields[column.name]).ToList();
 
@@ -198,7 +201,8 @@ namespace Anvelop.Components.Editor
             if (_cellAnchor != null && !CellVisible(_cellAnchor)) _cellAnchor = null;
             if (_activeCell != null && !CellVisible(_activeCell)) _activeCell = null;
             foreach (var cell in _cells) cell.UpdateSelection();
-            if (_cellCount != null) _cellCount.text = $"{_selectedCells.Count} cells selected";
+            if (_cellCount != null) _cellCount.text = $"{_selectedCells.Count} selected";
+            _cellActions?.EnableInClassList("acmp-hidden", _selectedCells.Count == 0);
         }
 
         private void UpdateCellSelection()
@@ -224,13 +228,11 @@ namespace Anvelop.Components.Editor
             var key = "cells:" + _containerPath + ":" + string.Join("|", _selectedCells.Select(cell => cell.Key));
             if (_cellEditor == null || _cellEditorKey == key) return;
             ReleaseCellDraft(); _cellEditorKey = key;
+            _cellEditor.EnableInClassList("acmp-hidden", _selectedCells.Count == 0);
+            _tableFeedback.Clear();
+            if (_selectedCells.Count == 0) return;
             var line = new VisualElement(); line.AddToClassList("acmp-cell-edit-line"); _cellEditor.Add(line);
             line.Add(ComponentsEditorUI.Text(_selectedCells.Count == 0 ? "Value" : $"{_selectedCells.Count} cells", "acmp-section-title"));
-            if (_selectedCells.Count == 0)
-            {
-                line.Add(ComponentsEditorUI.Text("Select cells to edit a common value. Linked values are read-only.", "acmp-muted"));
-                return;
-            }
             if (_selectedCells.Any(cell => !ComponentTableCells.CanSelect(cell, _containerPath)))
             {
                 line.Add(ComponentsEditorUI.Text("Includes shared or read-only fields · right-click to change source or make a local copy.", "acmp-muted"));
