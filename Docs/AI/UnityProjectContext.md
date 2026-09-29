@@ -112,6 +112,34 @@ Inspected 2026-09-25, starting commit `7825bcd`.
   views reuse CellBinding with independent disposable edit sessions and follow the
   virtualized native rows. Pin and inspector state are serialized on the window.
 
+- The table search accepts value conditions beside plain words: amount > 20,
+  cost.amount <= 3, title ~ gun, prefab = Gun. ComponentTableFilter compiles the
+  query, resolves field names against every column (hidden ones included) by path,
+  component name or full type name ignoring case and separators, and evaluates the
+  conditions per asset through the same SerializedObject and shared-reference
+  resolution the cells use. A bare field name matches every component that owns it,
+  conditions and words are ANDed, unknown or non-comparable fields are reported in
+  a hint label beside the search box, and the plain word-only path stays free of
+  SerializedObject work.
+
+- The same search box completes what can come next. ComponentTableFilterCompletion
+  reads the token at the caret and offers comparable column names (bare, then
+  component-qualified), the operators that column type supports, and enum or
+  boolean values; it shares normalization and operator support with the filter so a
+  suggestion is always a valid condition. ComponentsTableWindow.Filter hosts the
+  popup: Up / Down move, Enter or Tab complete at the caret, click completes,
+  Escape closes it before TableEscape can clear the selection, and the caret is
+  read and restored through ITextSelection on the field's "unity-text-input"
+  element (Unity 2022 exposes no public text edition caret). Key releases are part
+  of the contract: a release of a key the popup acted on must not refresh the list,
+  and rebuilding only when the suggestion list actually changes keeps the
+  highlighted row from jumping back to the first entry. Escape remembers the query
+  it dismissed so refreshes keep the list closed until the text changes. Unity
+  blurs the focused element on pointer down over anything that cannot take focus,
+  which a suggestion row cannot, so applying a completion refocuses the field,
+  restores the caret, and finishes the restore on the pointer release that follows
+  the click.
+
 - Table refreshes separate column layout from row content. The column signature
   (container, ordered component types, field paths, complex flag, title) is only
   recomputed when the set of component types changes, so a component added to one

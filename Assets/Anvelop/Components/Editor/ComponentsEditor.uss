@@ -8,6 +8,7 @@
     --acmp-accent: rgb(103, 169, 245);
     --acmp-list-text: rgb(210, 210, 210);
     --acmp-list-selection: rgb(61, 63, 67);
+    --acmp-warn: rgb(226, 178, 84);
 }
 
 .acmp-light {
@@ -20,6 +21,7 @@
     --acmp-accent: rgb(30, 91, 170);
     --acmp-list-text: rgb(40, 40, 40);
     --acmp-list-selection: rgb(216, 219, 224);
+    --acmp-warn: rgb(158, 96, 6);
 }
 
 .acmp-root {
@@ -857,6 +859,26 @@
 .acmp-table-tools { flex-wrap: nowrap; }
 .acmp-table-tools > .acmp-search { flex-grow: 1; min-width: 120px; margin-right: 6px; }
 .acmp-table-tools > .acmp-muted { margin-right: 10px; white-space: nowrap; }
+.acmp-table-tools > .acmp-filter-hint { color: var(--acmp-warn); margin-right: 10px; white-space: nowrap; }
+
+.acmp-filter-popup {
+    position: absolute;
+    background-color: var(--acmp-panel);
+    border-width: 1px;
+    border-color: var(--acmp-border);
+    border-radius: 3px;
+    padding: 2px;
+    max-height: 260px;
+}
+.acmp-filter-option {
+    padding: 2px 6px;
+    color: var(--acmp-list-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.acmp-filter-option:hover { background-color: var(--acmp-hover); }
+.acmp-filter-option-selected { background-color: var(--acmp-list-selection); color: var(--acmp-accent); }
 .acmp-table-window .acmp-button { min-height: 22px; margin-top: 1px; margin-bottom: 1px; }
 .acmp-cell-actions { flex-direction: row; align-items: center; flex-shrink: 0; margin-left: 6px; }
 .acmp-cell-actions > .acmp-muted { margin-right: 4px; white-space: nowrap; }

@@ -36,6 +36,7 @@ namespace Anvelop.Components.Editor
         private Button _inspectorToggle;
         private readonly Dictionary<string, ComponentTableCell> _columnFields = new Dictionary<string, ComponentTableCell>();
         private Label _summary;
+        private Label _filterHint;
         private HelpBox _message;
         private PopupField<string> _containers;
         private SerializedObject _selectionObject;
@@ -157,11 +158,21 @@ namespace Anvelop.Components.Editor
             });
             var filters = new VisualElement(); filters.AddToClassList("acmp-window-toolbar");
             filters.AddToClassList("acmp-table-tools");
-            var search = new ToolbarSearchField { name = "assetFilter", value = _query, tooltip = "Filter assets by name or path. Space-separated words must all match." };
+            var search = new ToolbarSearchField
+            {
+                name = "assetFilter", value = _query,
+                tooltip = "Filter assets by name or path. Space-separated words must all match.\n" +
+                    "Compare component values too: amount > 20, ammo.amount <= 3, title ~ gun, prefab = Gun."
+            };
             search.AddToClassList("acmp-search"); filters.Add(search);
+            ConfigureFilterCompletion(search);
             _summary = ComponentsEditorUI.Text("", "acmp-muted"); filters.Add(_summary);
+            _filterHint = ComponentsEditorUI.Text("", "acmp-muted"); _filterHint.name = "filterHint";
+            _filterHint.AddToClassList("acmp-filter-hint");
+            _filterHint.EnableInClassList("acmp-hidden", true);
+            filters.Add(_filterHint);
             root.Add(filters);
-            search.RegisterValueChangedCallback(evt => { _query = evt.newValue; ApplyFilter(); });
+            search.RegisterValueChangedCallback(evt => { _query = evt.newValue; ApplyFilter(); RefreshCompletion(); });
             var selectionMenu = new ToolbarMenu { text = "Select", name = "assetSelection", tooltip = "Select asset rows or cells" };
             selectionMenu.menu.AppendAction("All assets", _ => SetSelection(_visible));
             selectionMenu.menu.AppendAction("No assets", _ => SetSelection(Array.Empty<Object>()));
@@ -654,9 +665,13 @@ namespace Anvelop.Components.Editor
 
         private void ApplyFilter(bool rebuild = false)
         {
-            var words = (_query ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-            var filtered = _assets.Where(asset => words.All(word => (asset.name + " " + AssetDatabase.GetAssetPath(asset))
-                .IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0)).ToList();
+            var filter = ComponentTableFilter.Compile(_query, _containerPath, _columnFields.Values);
+            var filtered = _assets.Where(asset => filter.Matches(asset, AssetDatabase.GetAssetPath(asset))).ToList();
+            if (_filterHint != null)
+            {
+                _filterHint.text = filter.Problems;
+                _filterHint.EnableInClassList("acmp-hidden", _filterHint.text.Length == 0);
+            }
             var changed = !_visible.SequenceEqual(filtered);
             _changingSelection = true;
             if (changed || rebuild)

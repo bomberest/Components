@@ -94,6 +94,9 @@ namespace Anvelop.Components.Editor
         internal static string Compatibility(ComponentTableCell cell, SerializedProperty property) =>
             property.propertyType + ":" + property.type + ":" + Field(cell)?.FieldType.AssemblyQualifiedName;
 
+        /// <summary>Declared type of the field a column points at, or null when it is not a leaf field.</summary>
+        internal static Type FieldType(ComponentTableCell cell) => Field(cell)?.FieldType;
+
         // Resolve each path afresh: sorting, Undo, filtering and shared-source changes
         // must never redirect an edit to a different component or write through a link.
         internal static string Apply(IReadOnlyList<ComponentTableCell> cells, string containerPath,

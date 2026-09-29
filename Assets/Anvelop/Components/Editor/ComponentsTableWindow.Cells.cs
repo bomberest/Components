@@ -84,8 +84,18 @@ namespace Anvelop.Components.Editor
 
         private void TableEscape(KeyDownEvent evt)
         {
-            if (evt.keyCode != KeyCode.Escape || _cells.Any(cell => cell.Editing)) return;
+            if (evt.keyCode != KeyCode.Escape) return;
+            // Escape closes the filter suggestions before it clears a table selection,
+            // and keeps them closed while the query stays the same.
+            if (CompletionOpen)
+            {
+                DismissCompletion();
+                evt.StopPropagation(); evt.PreventDefault();
+                return;
+            }
+            if (_cells.Any(cell => cell.Editing)) return;
             if (_selected.Count == 0 && _selectedCells.Count == 0) return;
+            DismissCompletion();
             SetSelection(Array.Empty<UnityEngine.Object>());
             _table.Focus();
             evt.StopPropagation(); evt.PreventDefault();

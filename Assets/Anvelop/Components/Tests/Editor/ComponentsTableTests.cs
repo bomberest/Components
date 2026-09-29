@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using Anvelop.Components.Editor;
 using Anvelop.Components.Samples;
@@ -13,6 +14,17 @@ using Object = UnityEngine.Object;
 
 namespace Anvelop.Components.Tests
 {
+    public enum FilterProbeMode { Single, Burst, Auto }
+
+    [Serializable]
+    public sealed class FilterProbeComponent : IComponent
+    {
+        public int count;
+        public bool enabled;
+        public FilterProbeMode mode;
+        public string label;
+    }
+
     public sealed class ComponentsTableTests
     {
         private string folder;
@@ -260,6 +272,216 @@ namespace Anvelop.Components.Tests
             Assert.IsNotNull(CostCell(assets[0])?.Q<IntegerField>(), "The changed row must show the added component without a column rebuild.");
             Assert.AreSame(untouched, CostCell(assets[1])?.Q<IntegerField>(),
                 "Component changes on one row must not recreate the cells of untouched rows.");
+        }
+
+        [UnityTest]
+        public IEnumerator ValueFilter_ComparesNumbersByFieldAndComponentName()
+        {
+            yield return WaitFor(() => Table.itemsSource.Count == 6);
+            Filter.value = folder + " amount > 3";
+            yield return WaitFor(() => Table.itemsSource.Count == 2);
+            CollectionAssert.AreEqual(new[] { assets[4], assets[5] }, Table.itemsSource.Cast<Object>().ToArray());
+
+            // A second component with the same field name: the bare name covers both,
+            // the qualified name selects one of them.
+            assets[1].Components.Add<Ammo>().Amount = 40;
+            assets[2].Components.Add<Ammo>().Amount = 5;
+            EditorUtility.SetDirty(assets[1]); EditorUtility.SetDirty(assets[2]);
+            window.Refresh(true);
+            yield return WaitFor(() => Table.itemsSource.Count == 4);
+            Filter.value = folder + " ammo.amount > 20";
+            yield return WaitFor(() => Table.itemsSource.Count == 1);
+            CollectionAssert.AreEqual(new[] { assets[1] }, Table.itemsSource.Cast<Object>().ToArray());
+            Filter.value = folder + " cost.amount <= 1";
+            yield return WaitFor(() => Table.itemsSource.Count == 2);
+            CollectionAssert.AreEqual(new[] { assets[0], assets[1] }, Table.itemsSource.Cast<Object>().ToArray());
+            Filter.value = folder + " ammo.amount = 40";
+            yield return WaitFor(() => Table.itemsSource.Count == 1);
+            // Rows without that component never match a condition, not even "!=".
+            Filter.value = folder + " ammo.amount != 40";
+            yield return WaitFor(() => Table.itemsSource.Count == 1);
+            CollectionAssert.AreEqual(new[] { assets[2] }, Table.itemsSource.Cast<Object>().ToArray());
+        }
+
+        [UnityTest]
+        public IEnumerator ValueFilter_ComparesTextAndReportsFieldsItCannotUse()
+        {
+            var hint = window.rootVisualElement.Q<Label>("filterHint");
+            Assert.IsNotNull(hint);
+            yield return WaitFor(() => Table.itemsSource.Count == 6);
+            Assert.IsTrue(hint.ClassListContains("acmp-hidden"), "A clean query shows no filter hint.");
+
+            assets[0].Components.TryGet(out TitleLocalization title); title.Key = "heavy gun";
+            EditorUtility.SetDirty(assets[0]);
+            window.Refresh(true);
+            Filter.value = folder + " key = \"heavy gun\"";
+            yield return WaitFor(() => Table.itemsSource.Count == 1);
+            CollectionAssert.AreEqual(new[] { assets[0] }, Table.itemsSource.Cast<Object>().ToArray());
+            Assert.IsTrue(hint.ClassListContains("acmp-hidden"));
+
+            Filter.value = folder + " titlelocalization.key ~ title_1";
+            yield return WaitFor(() => Table.itemsSource.Count == 1);
+            CollectionAssert.AreEqual(new[] { assets[1] }, Table.itemsSource.Cast<Object>().ToArray());
+
+            Filter.value = folder + " nosuchfield > 1";
+            yield return WaitFor(() => Table.itemsSource.Count == 0);
+            StringAssert.Contains("nosuchfield", hint.text);
+            Assert.IsFalse(hint.ClassListContains("acmp-hidden"));
+
+            Filter.value = folder + " key > 1";
+            yield return WaitFor(() => Table.itemsSource.Count == 0);
+            StringAssert.Contains("cannot compare", hint.text);
+
+            Filter.value = folder;
+            yield return WaitFor(() => Table.itemsSource.Count == 6);
+            Assert.IsTrue(hint.ClassListContains("acmp-hidden"));
+        }
+
+        [Test]
+        public void FilterCompletion_SuggestsFieldsOperatorsAndValues()
+        {
+            var fields = new List<ComponentTableCell>
+            {
+                new ComponentTableCell(null, typeof(Cost), "_amount"),
+                new ComponentTableCell(null, typeof(Ammo), "_amount"),
+                new ComponentTableCell(null, typeof(TitleLocalization), "_key"),
+                new ComponentTableCell(null, typeof(FilterProbeComponent), "count"),
+                new ComponentTableCell(null, typeof(FilterProbeComponent), "enabled"),
+                new ComponentTableCell(null, typeof(FilterProbeComponent), "mode"),
+                new ComponentTableCell(null, typeof(FilterProbeComponent), "label")
+            };
+
+            // Fields: the bare name ranks before the component-qualified ones, and
+            // columns that share no text with the token are left out.
+            var names = ComponentTableFilterCompletion.Suggest("am", 2, fields).Items;
+            Assert.AreEqual("amount", names[0]);
+            CollectionAssert.Contains(names, "Ammo.amount");
+            Assert.IsFalse(names.Contains("key"));
+
+            // Operators follow the field type.
+            CollectionAssert.AreEqual(new[] { "> ", ">= ", "< ", "<= ", "= ", "!= " },
+                ComponentTableFilterCompletion.Suggest("count ", 6, fields).Items);
+            CollectionAssert.AreEqual(new[] { "= ", "!= ", "~ ", "!~ " },
+                ComponentTableFilterCompletion.Suggest("label ", 6, fields).Items);
+
+            // Values: enums and booleans are enumerated, numbers are typed by hand.
+            CollectionAssert.AreEqual(new[] { "Single", "Burst", "Auto" },
+                ComponentTableFilterCompletion.Suggest("mode = ", 7, fields).Items);
+            CollectionAssert.AreEqual(new[] { "true", "false" },
+                ComponentTableFilterCompletion.Suggest("enabled = ", 10, fields).Items);
+            Assert.IsEmpty(ComponentTableFilterCompletion.Suggest("count > ", 8, fields).Items);
+
+            // The caret picks the token, not the end of the text.
+            var middle = ComponentTableFilterCompletion.Suggest("key mode", 3, fields);
+            CollectionAssert.Contains(middle.Items, "key");
+            Assert.AreEqual(0, middle.Start);
+            Assert.AreEqual(3, middle.End);
+        }
+
+        [UnityTest]
+        public IEnumerator FilterCompletion_PopupCompletesAndClosesBeforeClearingSelection()
+        {
+            var popup = window.rootVisualElement.Q("filterCompletion");
+            var input = Filter.Q("unity-text-input");
+            Assert.IsNotNull(popup, "The filter popup exists.");
+            Assert.IsNotNull(input, "The search field exposes its text input.");
+            SelectMenu("All assets");
+            Assert.IsNotEmpty(Table.selectedIndices);
+            input.Focus();
+            Filter.value = folder + " am";
+            CaretToEnd(Filter);
+            Press(input, KeyCode.RightArrow);
+            yield return WaitFor(() => !popup.ClassListContains("acmp-hidden") && popup.childCount > 0);
+            var suggestion = (popup.Children().First() as Label)?.text;
+            Assert.IsFalse(string.IsNullOrEmpty(suggestion));
+            var before = Filter.value;
+            Press(input, KeyCode.Return);
+            yield return null;
+            Assert.AreNotEqual(before, Filter.value, "Enter completes the highlighted suggestion.");
+            StringAssert.Contains(suggestion, Filter.value);
+            Assert.IsTrue(popup.ClassListContains("acmp-hidden"), "The popup closes after completing.");
+
+            // Escape only closes the suggestions; the table selection survives.
+            Filter.value = folder;
+            SelectMenu("All assets");
+            input.Focus();
+            Filter.value = folder + " am";
+            CaretToEnd(Filter);
+            Press(input, KeyCode.RightArrow);
+            yield return WaitFor(() => !popup.ClassListContains("acmp-hidden"));
+            Press(input, KeyCode.Escape);
+            yield return null;
+            Assert.IsTrue(popup.ClassListContains("acmp-hidden"), "Escape closes the suggestions.");
+            Assert.IsNotEmpty(Table.selectedIndices, "Escape must not clear the selection while completing.");
+        }
+
+        [UnityTest]
+        public IEnumerator FilterCompletion_ArrowKeysKeepTheHighlightedRow()
+        {
+            var popup = window.rootVisualElement.Q("filterCompletion");
+            var input = Filter.Q("unity-text-input");
+            Assert.IsNotNull(popup);
+            Assert.IsNotNull(input);
+            input.Focus();
+            Filter.value = folder + " am";
+            CaretToEnd(Filter);
+            Press(input, KeyCode.RightArrow);
+            yield return WaitFor(() => !popup.ClassListContains("acmp-hidden") && popup.childCount > 1);
+            Assert.IsTrue(Highlighted(popup, 0), "The first suggestion starts highlighted.");
+            Press(input, KeyCode.DownArrow);
+            yield return null;
+            Assert.IsTrue(Highlighted(popup, 1), "Down moves the highlight to the next suggestion.");
+            Assert.IsFalse(Highlighted(popup, 0), "The release of the key must not reset the list.");
+            Press(input, KeyCode.DownArrow);
+            yield return null;
+            Assert.IsTrue(Highlighted(popup, 2));
+            Press(input, KeyCode.UpArrow);
+            yield return null;
+            Assert.IsTrue(Highlighted(popup, 1), "Up moves the highlight back.");
+        }
+
+        [UnityTest]
+        public IEnumerator FilterCompletion_ClickKeepsFocusInTheSearchBox()
+        {
+            var popup = window.rootVisualElement.Q("filterCompletion");
+            var input = Filter.Q("unity-text-input");
+            Assert.IsNotNull(popup);
+            Assert.IsNotNull(input);
+            input.Focus();
+            Filter.value = folder + " am";
+            CaretToEnd(Filter);
+            Press(input, KeyCode.RightArrow);
+            yield return WaitFor(() => !popup.ClassListContains("acmp-hidden") && popup.childCount > 1);
+            var suggestion = (popup.Children().First() as Label)?.text;
+            var row = popup.Children().First();
+            using (var down = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = row.worldBound.center })) row.SendEvent(down);
+            yield return null;
+            // The popup is gone by now, so the release lands on the table like a real click.
+            using (var up = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = Table.worldBound.center })) Table.SendEvent(up);
+            yield return null;
+            Assert.IsTrue(popup.ClassListContains("acmp-hidden"), "The list closes after a click.");
+            StringAssert.Contains(suggestion, Filter.value);
+            var focused = input.panel?.focusController?.focusedElement as VisualElement;
+            Assert.IsTrue(focused != null && (Filter == focused || Filter.Contains(focused)),
+                "The search field keeps focus so typing can continue after a click.");
+        }
+
+        private static bool Highlighted(VisualElement popup, int index) =>
+            popup.Children().ElementAt(index).ClassListContains("acmp-filter-option-selected");
+
+        private void CaretToEnd(ToolbarSearchField search)
+        {
+            var length = search.value?.Length ?? 0;
+            var input = search.Q("unity-text-input");
+            if (input is ITextSelection selection) { selection.selectIndex = length; selection.cursorIndex = length; return; }
+            if (input?.Q<TextElement>()?.selection is ITextSelection nested)
+            { nested.selectIndex = length; nested.cursorIndex = length; }
+        }
+
+        private static void Press(VisualElement element, KeyCode key)
+        {
+            using (var down = KeyDownEvent.GetPooled(new Event { type = EventType.KeyDown, keyCode = key })) element.SendEvent(down);
+            using (var up = KeyUpEvent.GetPooled(new Event { type = EventType.KeyUp, keyCode = key })) element.SendEvent(up);
         }
 
         private Label AssetName(Object asset) => Table.Query<Label>(className: "acmp-table-asset-name").ToList()

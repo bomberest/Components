@@ -275,6 +275,23 @@ The filter matches name/path, ignores case, and requires every space-separated
 word to match. The **Select** menu contains **All assets / No assets / Invert assets** and **Select in Project**, which
 transfers selected assets to Unity. Hidden rows are removed from both kinds of selection.
 
+A word can also be a value condition on a component field, for example
+`amount > 20`, `ammo.amount <= 3`, `title ~ gun` or `prefab = Gun`. Conditions and
+words are combined with AND. The operators are `=`, `!=`, `>`, `>=`, `<`, `<=` for
+values and `~` (contains) or `!~` (does not contain) for text, enums and object
+references. Field names match the column header, either as the field alone or with
+the component name in front, so `amount` covers every component that owns an
+`amount` field while `cost.amount` selects one of them; `==` is accepted for `=`
+and quoted values keep spaces. A row only matches a condition when the component
+that owns the field exists on it, shared components are compared through their
+resolved value, and fields that cannot be compared — or that match no column — are
+reported next to the search box.
+
+While the search box is focused it suggests what can come next: field names, then
+the operators the field supports, then its enum or boolean values. **Up / Down**
+picks a suggestion, **Enter** or **Tab** completes it at the caret, a click does the
+same, and **Escape** closes the list before it would clear the table selection.
+
 Every column header has a pin button. Pinned columns move to the left and remain
 visible while scrolling; click the pin again to release a column, or use
 **Select → Unpin all columns**. Names are pinned by default. Pin choices and the
