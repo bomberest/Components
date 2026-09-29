@@ -111,3 +111,13 @@ Inspected 2026-09-25, starting commit `7825bcd`.
   range selection, navigation and clipboard use that display order. Frozen field
   views reuse CellBinding with independent disposable edit sessions and follow the
   virtualized native rows. Pin and inspector state are serialized on the window.
+
+- Table refreshes separate column layout from row content. The column signature
+  (container, ordered component types, field paths, complex flag, title) is only
+  recomputed when the set of component types changes, so a component added to one
+  row never rebuilds the columns. Rows whose component list or link state changed
+  rebuild their own cells through CellBinding.Rebuild; every other row keeps its
+  bound fields and only syncs values. Genuine column changes still need
+  columns.Clear plus per-column Add, and Unity rebuilds the whole list view
+  synchronously for each of those; cell content is therefore suppressed until the
+  header is complete, and a single Rebuild in ApplyFilter binds the grid once.

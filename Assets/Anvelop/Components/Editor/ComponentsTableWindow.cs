@@ -40,7 +40,15 @@ namespace Anvelop.Components.Editor
         private PopupField<string> _containers;
         private SerializedObject _selectionObject;
         private string _detailsKey;
-        private string _structureKey;
+        // Column layout and per-asset component lists change independently. Names,
+        // fields and links can change without touching a single column, so they are
+        // tracked separately: columns are only rebuilt when their own key set moves.
+        private string _columnSignature;
+        private string _columnTypeKey;
+        private Dictionary<Object, string> _contents = new Dictionary<Object, string>();
+        // Unity rebuilds the whole list view synchronously for every column added,
+        // removed or reordered, so cell content is skipped until the layout is final.
+        private bool _suppressCellBinding;
         private bool _changingSelection;
         private bool _queued;
         private bool _rescan;
@@ -112,7 +120,7 @@ namespace Anvelop.Components.Editor
             ReleaseDetails();
             ReleaseCellDraft();
             ReleaseCells();
-            _structureKey = null;
+            ResetStructureCache();
             _componentGroups = null;
             _queued = false;
             var root = rootVisualElement;
@@ -143,7 +151,7 @@ namespace Anvelop.Components.Editor
             {
                 _containerPath = evt.newValue;
                 _selectedCells.Clear(); _cellAnchor = null;
-                _structureKey = null;
+                ResetStructureCache();
                 ReleaseDetails();
                 Refresh(false);
             });
@@ -265,6 +273,9 @@ namespace Anvelop.Components.Editor
         internal void Refresh(bool rescan)
         {
             if (_table == null) return;
+            // Column surgery rebinds cells repeatedly; a re-entrant refresh would run
+            // against a half-built header, so it is deferred to the next tick.
+            if (_suppressCellBinding) { QueueRefresh(rescan); return; }
             var type = AssetType;
             var valid = type != null && typeof(ScriptableObject).IsAssignableFrom(type) && !string.IsNullOrEmpty(_containerPath);
             if (rescan || !valid)
@@ -285,83 +296,94 @@ namespace Anvelop.Components.Editor
                 : _assets.Count == 0 ? "No assets of this exact type were found under Assets." : "";
             _message.EnableInClassList("acmp-hidden", _message.text.Length == 0);
             var samples = new Dictionary<Type, IComponent>();
-            var signature = new StringBuilder(_containerPath);
+            var contents = new Dictionary<Object, string>();
+            var changed = new List<Object>();
             foreach (var asset in _assets)
             {
-                signature.Append(asset.GetInstanceID()).Append(asset.name);
+                var content = new StringBuilder();
                 using (var serialized = new SerializedObject(asset))
                 {
                     var container = ComponentRequirementsValidator.FindContainer(serialized, _containerPath);
-                    if (container == null) continue;
-                    var list = ComponentEditorOperations.List(container);
-                    for (var i = 0; i < list.arraySize; i++)
+                    var list = container == null ? null : ComponentEditorOperations.List(container);
+                    for (var i = 0; list != null && i < list.arraySize; i++)
                     {
                         var raw = list.GetArrayElementAtIndex(i).managedReferenceValue as IComponent;
                         var componentType = Components.ComponentType(raw);
                         var value = Components.Resolve(raw);
-                        signature.Append('|').Append(componentType?.AssemblyQualifiedName);
+                        content.Append('|').Append(componentType?.AssemblyQualifiedName);
                         if (raw is SharedComponentReference reference)
-                            signature.Append("shared:").Append(reference.Source != null ? reference.Source.GetInstanceID() : 0).Append(value == null);
+                            content.Append("shared:").Append(reference.Source != null ? reference.Source.GetInstanceID() : 0).Append(value == null);
                         if (componentType != null && (!samples.ContainsKey(componentType) || samples[componentType] == null)) samples[componentType] = value;
                     }
                 }
+                contents[asset] = content.ToString();
+                if (!_contents.TryGetValue(asset, out var previous) || previous != contents[asset]) changed.Add(asset);
             }
-            if (_structureKey != signature.ToString())
+            _contents = contents;
+            // Reading every serialized field of a component type is only needed to
+            // discover columns, so it runs when the set of component types changes.
+            // A type that only exists as broken links has no readable fields and gets
+            // a status column, so its resolvable state belongs to the key as well.
+            var typeKey = string.Join("|", samples.OrderBy(pair => pair.Key.AssemblyQualifiedName, StringComparer.Ordinal)
+                .Select(pair => pair.Key.AssemblyQualifiedName + (pair.Value == null ? ":broken" : ":ok")));
+            if (_columnTypeKey != typeKey || _columnSignature == null)
             {
-                _structureKey = signature.ToString();
-                _changingSelection = true;
-                BuildColumns(samples);
-                ApplyFilter(true);
+                var specs = CollectColumnSpecs(samples);
+                var signature = ColumnSignature(specs);
+                _columnTypeKey = typeKey;
+                if (_columnSignature != signature)
+                {
+                    _columnSignature = signature;
+                    _changingSelection = true;
+                    ApplyColumns(specs);
+                    ApplyFilter(true);
+                    return;
+                }
             }
-            else
-            {
-                foreach (var cell in _cells.ToArray()) cell.Sync();
-                ApplyFilter(false);
-            }
+            // Column structure is intact: only rows whose component list changed need
+            // their cells rebuilt, everything else keeps its bound fields.
+            foreach (var cell in _cells.ToArray())
+                if (changed.Contains(cell.Target.Owner)) cell.Rebuild();
+                else cell.Sync();
+            ApplyFilter(false);
         }
 
-        private void BuildColumns(Dictionary<Type, IComponent> samples)
+        private void ResetStructureCache()
         {
-            var preferences = _table.columns.ToDictionary(column => column.name, column => (column.width, column.visible));
-            ReleaseCells();
-            ClearPinnedColumnViews();
-            _table.columns.Clear();
-            _columnFields.Clear();
-            _groupLabels.Clear();
-            _groupSegments.Clear();
-            _componentGroups.Clear();
-            _table.columns.Add(new Column
-            {
-                name = "asset", title = "Asset", width = 180, minWidth = 120,
-                makeHeader = () => CreateColumnHeader("asset", "Asset", null, "", false),
-                makeCell = MakeAssetName,
-                bindCell = (element, index) =>
-                {
-                    ((Label)element).text = _visible[index].name;
-                    element.EnableInClassList("acmp-table-row-alternate", index % 2 != 0);
-                    element.tooltip = AssetDatabase.GetAssetPath(_visible[index]);
-                    element.userData = _visible[index];
-                    QueueGroupLayout();
-                },
-                destroyCell = element =>
-                {
-                    if (_pinnedRows.TryGetValue((Label)element, out var pinned)) pinned.RemoveFromHierarchy();
-                    _pinnedRows.Remove((Label)element);
-                }
-            });
+            _columnSignature = null;
+            _columnTypeKey = null;
+            _contents.Clear();
+        }
+
+        private sealed class ColumnSpec
+        {
+            internal readonly Type ComponentType;
+            internal readonly string Path;
+            internal readonly string Title;
+            internal readonly bool Complex;
+            internal ColumnSpec(Type componentType, string path, string title, bool complex)
+            { ComponentType = componentType; Path = path; Title = title; Complex = complex; }
+            internal string Key => ComponentType.FullName + ":" + Path;
+        }
+
+        private static string ColumnSignature(List<ColumnSpec> specs)
+        {
+            var signature = new StringBuilder(1024);
+            foreach (var spec in specs)
+                signature.Append(spec.Key).Append(spec.Complex ? '!' : '.').Append(spec.Title).Append('\n');
+            return signature.ToString();
+        }
+
+        private List<ColumnSpec> CollectColumnSpecs(Dictionary<Type, IComponent> samples)
+        {
+            var specs = new List<ColumnSpec>();
             var buffer = CreateInstance<ComponentEditBuffer>();
             buffer.hideFlags = ComponentEditBuffer.BufferFlags;
             try
             {
                 foreach (var pair in samples.OrderBy(pair => pair.Key.Name, StringComparer.OrdinalIgnoreCase))
                 {
-                    var group = new Label(ObjectNames.NicifyVariableName(pair.Key.Name))
-                    { name = "group:" + pair.Key.FullName, tooltip = pair.Key.FullName };
-                    group.AddToClassList("acmp-table-group");
-                    group.EnableInClassList("acmp-table-group-alternate", _groupLabels.Count % 2 != 0);
-                    _groupLabels.Add(pair.Key, group);
-                    _componentGroups.Add(group);
-                    if (pair.Value == null) { AddFieldColumn(pair.Key, "", "Status", true); continue; }
+                    if (pair.Value == null) { specs.Add(new ColumnSpec(pair.Key, "", "Status", true)); continue; }
                     buffer.value = pair.Value;
                     using (var serialized = new SerializedObject(buffer))
                     {
@@ -380,20 +402,71 @@ namespace Anvelop.Components.Editor
                                 || cursor.propertyType == SerializedPropertyType.Bounds || cursor.propertyType == SerializedPropertyType.BoundsInt
                                 || cursor.propertyType == SerializedPropertyType.Rect || cursor.propertyType == SerializedPropertyType.RectInt
                                 || EditorGUI.GetPropertyHeight(cursor, GUIContent.none, true) > 26;
-                            AddFieldColumn(pair.Key, relative, ObjectNames.NicifyVariableName(relative.Replace('.', ' ')), complex);
+                            specs.Add(new ColumnSpec(pair.Key, relative, ObjectNames.NicifyVariableName(relative.Replace('.', ' ')), complex));
                             count++;
                         }
-                        if (count == 0) AddFieldColumn(pair.Key, "", "", true);
+                        if (count == 0) specs.Add(new ColumnSpec(pair.Key, "", "", true));
                     }
                 }
             }
             finally { buffer.value = null; DestroyImmediate(buffer); }
-            foreach (var column in _table.columns)
-                if (preferences.TryGetValue(column.name, out var preference))
-                { column.width = preference.width; column.visible = preference.visible; }
-            _displayColumnKeys = _table.columns.Select(column => column.name).ToList();
-            OrderPinnedColumns();
-            QueueGroupLayout();
+            return specs;
+        }
+
+        private void ApplyColumns(List<ColumnSpec> specs)
+        {
+            var preferences = _table.columns.ToDictionary(column => column.name, column => (column.width, column.visible));
+            ReleaseCells();
+            _suppressCellBinding = true;
+            try
+            {
+                ClearPinnedColumnViews();
+                _table.columns.Clear();
+                _columnFields.Clear();
+                _groupLabels.Clear();
+                _groupSegments.Clear();
+                _componentGroups.Clear();
+                _table.columns.Add(new Column
+                {
+                    name = "asset", title = "Asset", width = 180, minWidth = 120,
+                    makeHeader = () => CreateColumnHeader("asset", "Asset", null, "", false),
+                    makeCell = MakeAssetName,
+                    bindCell = (element, index) =>
+                    {
+                        if (_suppressCellBinding) return;
+                        ((Label)element).text = _visible[index].name;
+                        element.EnableInClassList("acmp-table-row-alternate", index % 2 != 0);
+                        element.tooltip = AssetDatabase.GetAssetPath(_visible[index]);
+                        element.userData = _visible[index];
+                        QueueGroupLayout();
+                    },
+                    destroyCell = element =>
+                    {
+                        if (_pinnedRows.TryGetValue((Label)element, out var pinned)) pinned.RemoveFromHierarchy();
+                        _pinnedRows.Remove((Label)element);
+                    }
+                });
+                foreach (var spec in specs)
+                {
+                    if (!_groupLabels.ContainsKey(spec.ComponentType))
+                    {
+                        var group = new Label(ObjectNames.NicifyVariableName(spec.ComponentType.Name))
+                        { name = "group:" + spec.ComponentType.FullName, tooltip = spec.ComponentType.FullName };
+                        group.AddToClassList("acmp-table-group");
+                        group.EnableInClassList("acmp-table-group-alternate", _groupLabels.Count % 2 != 0);
+                        _groupLabels.Add(spec.ComponentType, group);
+                        _componentGroups.Add(group);
+                    }
+                    AddFieldColumn(spec);
+                }
+                foreach (var column in _table.columns)
+                    if (preferences.TryGetValue(column.name, out var preference))
+                    { column.width = preference.width; column.visible = preference.visible; }
+                _displayColumnKeys = _table.columns.Select(column => column.name).ToList();
+                OrderPinnedColumns();
+                QueueGroupLayout();
+            }
+            finally { _suppressCellBinding = false; }
         }
 
         private VisualElement MakeAssetName()
@@ -535,9 +608,13 @@ namespace Anvelop.Components.Editor
                 && group.ClassListContains("acmp-table-group-alternate"));
         }
 
-        private void AddFieldColumn(Type type, string relativePath, string title, bool complex)
+        private void AddFieldColumn(ColumnSpec spec)
         {
-            var key = type.FullName + ":" + relativePath;
+            var key = spec.Key;
+            var type = spec.ComponentType;
+            var relativePath = spec.Path;
+            var title = spec.Title;
+            var complex = spec.Complex;
             _columnFields[key] = new ComponentTableCell(null, type, relativePath);
             _table.columns.Add(new Column
             {
@@ -548,6 +625,7 @@ namespace Anvelop.Components.Editor
                 bindCell = (cell, index) =>
                 {
                     UnbindCell(cell);
+                    if (_suppressCellBinding) return;
                     StyleComponentColumn(cell, key, type);
                     cell.EnableInClassList("acmp-table-row-alternate", index % 2 != 0);
                     var binding = new CellBinding(this, cell, _visible[index], type, relativePath, complex);
@@ -652,6 +730,7 @@ namespace Anvelop.Components.Editor
         private sealed class CellBinding : IDisposable
         {
             private readonly VisualElement cell;
+            private readonly bool complex;
             private ComponentMultiEditSession session;
             private PropertyField field;
             private ContextualMenuManipulator contextMenu;
@@ -664,13 +743,39 @@ namespace Anvelop.Components.Editor
             internal CellBinding(ComponentsTableWindow window, VisualElement cell, Object asset, Type type, string path, bool complex)
             {
                 this.cell = cell;
-                cell.RemoveFromClassList("acmp-table-cell-selected");
-                cell.RemoveFromClassList("acmp-table-cell-shared");
+                this.complex = complex;
                 this.window = window;
                 Target = new ComponentTableCell(asset, type, path);
                 contextMenu = new ContextualMenuManipulator(evt => window.BuildCellMenu(evt.menu, Target));
                 cell.AddManipulator(contextMenu);
                 cell.name = "cell:" + asset.GetInstanceID() + ":" + type.FullName + ":" + path;
+                BuildContent();
+            }
+
+            // Recreates the content of this cell on its existing element. A component
+            // appearing, disappearing or changing its link only affects its own row,
+            // so the rest of the grid keeps its bound fields.
+            internal void Rebuild()
+            {
+                ReleaseContent();
+                BuildContent();
+            }
+
+            private void ReleaseContent()
+            {
+                cell.Unbind(); cell.Clear();
+                session?.Dispose(); session = null;
+                field = null; Editing = false; Selectable = false;
+                cell.RemoveFromClassList("acmp-table-cell-selected");
+                cell.RemoveFromClassList("acmp-table-cell-shared");
+            }
+
+            private void BuildContent()
+            {
+                var asset = Target.Owner;
+                var type = Target.ComponentType;
+                var path = Target.Path;
+                if (asset == null || type == null) return;
                 using (var serialized = new SerializedObject(asset))
                 {
                     var container = ComponentRequirementsValidator.FindContainer(serialized, window._containerPath);
@@ -753,9 +858,8 @@ namespace Anvelop.Components.Editor
             }
             public void Dispose()
             {
-                if (contextMenu != null) cell.RemoveManipulator(contextMenu);
-                cell.Unbind(); cell.Clear();
-                session?.Dispose(); session = null;
+                if (contextMenu != null) { cell.RemoveManipulator(contextMenu); contextMenu = null; }
+                ReleaseContent();
             }
         }
     }

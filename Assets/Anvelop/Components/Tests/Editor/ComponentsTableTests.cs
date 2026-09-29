@@ -244,6 +244,24 @@ namespace Anvelop.Components.Tests
                 "Pinned asset names must forward the double-click to the table row.");
         }
 
+        [UnityTest]
+        public IEnumerator ComponentChangeOnOneRow_KeepsOtherRowsBoundAndShowsTheNewField()
+        {
+            IntegerField untouched = null;
+            yield return WaitFor(() => (untouched = CostCell(assets[1])?.Q<IntegerField>())?.worldBound.width > 0);
+            Assert.IsNotNull(CostCell(assets[0])?.Q<IntegerField>(), "Every row shares the Cost column.");
+            // Add and remove a component on a single row: the column set never changes,
+            // so the grid must update in place instead of rebuilding every cell.
+            ComponentEditorOperations.Remove(new Object[] { assets[0] }, "_components", typeof(Cost));
+            window.Refresh(false);
+            yield return WaitFor(() => CostCell(assets[0])?.Q<IntegerField>() == null);
+            ComponentEditorOperations.Add(new Object[] { assets[0] }, "_components", typeof(Cost));
+            window.Refresh(false);
+            Assert.IsNotNull(CostCell(assets[0])?.Q<IntegerField>(), "The changed row must show the added component without a column rebuild.");
+            Assert.AreSame(untouched, CostCell(assets[1])?.Q<IntegerField>(),
+                "Component changes on one row must not recreate the cells of untouched rows.");
+        }
+
         private Label AssetName(Object asset) => Table.Query<Label>(className: "acmp-table-asset-name").ToList()
             .FirstOrDefault(label => ReferenceEquals(label.userData, asset));
 
