@@ -304,6 +304,10 @@ The filter matches name/path, ignores case, and requires every space-separated
 word to match. The **Selection** menu contains **All assets / No assets / Invert assets** and **Select in Project**, which
 transfers selected assets to Unity. Hidden rows are removed from both kinds of selection.
 Separators distinguish asset-row selection, cell selection and navigation to Project.
+Drag through names in the **Asset** column to select a row range; dragging back
+shrinks it. **Ctrl/Cmd-drag** adds the range to the current selection. Holding near
+the top or bottom edge scrolls through more rows. This also works with pinned names;
+ordinary click, Ctrl/Cmd-click and Shift-click remain available.
 
 **File → Export selected rows as TSV** copies selected asset rows to the clipboard
 and is disabled when no rows are selected. **File → Export all visible rows as TSV**

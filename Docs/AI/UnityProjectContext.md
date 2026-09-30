@@ -87,6 +87,12 @@ Inspected 2026-09-25, starting commit `7825bcd`.
   All/None/Invert operate on visible rows. Stable value refresh preserves cells;
   structural changes rebuild them. Shared-reference fields stay read-only.
 - Table cell selection is always active and stores owner/type/field identities.
+  Asset-name dragging selects row ranges in native and pinned views. Ctrl/Cmd-drag
+  unions the range with the initial row selection, and edge holding scrolls while
+  dragging. Pointer capture starts after a movement threshold on the stable root,
+  not a recycled label; release suppresses the native list's single-row selection.
+  Capture loss, Escape, filtering/reordering, GUI recreation and close stop the
+  scheduled scrolling. Native click and modifier-click selection stay in the list.
   Ctrl/Cmd toggles arbitrary cells; Shift/drag selects rectangles over visible
   columns. Field headers select columns; arrows/Tab navigate, F2/double-click opens
   inline input, Enter focuses the common-value bar. Cells render bound native Unity fields, including ColorField and ObjectField.

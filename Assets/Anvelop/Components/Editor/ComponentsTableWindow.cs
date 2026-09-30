@@ -89,6 +89,7 @@ namespace Anvelop.Components.Editor
 
         private void OnDisable()
         {
+            CancelRowDrag();
             EditorApplication.projectChanged -= ProjectChanged;
             Undo.undoRedoPerformed -= ValuesChanged;
             ObjectChangeEvents.changesPublished -= ObjectsChanged;
@@ -135,6 +136,7 @@ namespace Anvelop.Components.Editor
 
         public void CreateGUI()
         {
+            CancelRowDrag();
             ReleaseDetails();
             ReleaseCellDraft();
             ReleaseCells();
@@ -536,7 +538,7 @@ namespace Anvelop.Components.Editor
             if (evt.button != 0 || !(label.userData is Object asset)) return;
             // Any click on a name targets the row inspector; a double click opens it.
             SelectInspectorTab(InspectorTab.Rows);
-            if (evt.clickCount != 2) return;
+            if (evt.clickCount != 2) { BeginRowDrag(evt, asset); return; }
             OpenInspector(asset);
             evt.StopPropagation();
         }
@@ -719,6 +721,7 @@ namespace Anvelop.Components.Editor
             _changingSelection = true;
             if (changed || rebuild)
             {
+                CancelRowDrag();
                 if (_cells.Any(cell => cell.Editing))
                 {
                     foreach (var cell in _cells.Where(cell => cell.Editing).ToArray()) cell.EndEdit();

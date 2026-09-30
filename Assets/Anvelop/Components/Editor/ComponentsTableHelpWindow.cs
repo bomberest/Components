@@ -26,7 +26,7 @@ namespace Anvelop.Components.Editor
             new Topic("Selection",
                 ("Select cells", "Click a cell. Ctrl/Cmd-click adds or removes a cell. Shift-click selects a range; dragging selects a rectangle."),
                 ("Select a whole field", "Click its column heading, or select a cell and choose Selection → Select column."),
-                ("Select asset rows", "Click an asset name. Ctrl/Cmd-click adds rows; Shift-click selects a range. Click the Asset heading to select all visible rows."),
+                ("Select asset rows", "Click an asset name or drag through the Asset column to select a range of rows. Ctrl/Cmd-drag adds the range to existing selection. Hold near the top or bottom edge to scroll. Ctrl/Cmd-click adds rows; Shift-click selects a range. Click the Asset heading to select all visible rows."),
                 ("Use the Selection menu", "All assets selects every visible row. No assets clears the selection. Invert assets swaps selected and unselected rows. Select in Project highlights selected assets in Unity."),
                 ("Clear the selection", "Selection → Clear cells clears only cells. Escape clears both cells and asset rows. If search suggestions are open, the first Escape closes them.")),
             new Topic("Editing",

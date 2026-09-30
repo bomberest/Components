@@ -23,6 +23,7 @@ namespace Anvelop.Components.Editor
 
         private void ConfigureCellSelection(VisualElement statusBar)
         {
+            ConfigureRowDragging();
             _cellCount = ComponentsEditorUI.Text("", "acmp-muted"); _cellCount.name = "selectedCellCount";
             statusBar.Add(_cellCount);
             rootVisualElement.UnregisterCallback<PointerDownEvent>(CellPointerDown, TrickleDown.TrickleDown);
@@ -35,6 +36,7 @@ namespace Anvelop.Components.Editor
 
         private void CellPointerDown(PointerDownEvent evt)
         {
+            CancelRowDrag();
             _draggingCells = false; _cellPointerCaptured = false;
             if (evt.button != 0) return;
             var element = evt.target as VisualElement;
@@ -100,6 +102,7 @@ namespace Anvelop.Components.Editor
 
         private void CellPointerUp(PointerUpEvent evt)
         {
+            if (EndRowDrag(evt)) return;
             _draggingCells = false;
             if (!_cellPointerCaptured) return;
             // The native list also selects rows on release. Consume the matching
@@ -111,6 +114,7 @@ namespace Anvelop.Components.Editor
         private void TableEscape(KeyDownEvent evt)
         {
             if (evt.keyCode != KeyCode.Escape) return;
+            CancelRowDrag();
             // Escape closes the filter suggestions before it clears a table selection,
             // and keeps them closed while the query stays the same.
             if (CompletionOpen)

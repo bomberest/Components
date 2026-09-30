@@ -72,6 +72,86 @@ namespace Anvelop.Components.Tests
         }
 
         [UnityTest]
+        public IEnumerator AssetRows_DragSelectsRangesAndKeepsModifierClicks() => ExerciseRowDragging(false);
+
+        [UnityTest]
+        public IEnumerator AssetRows_PinnedDragSelectsRangesAndKeepsModifierClicks() => ExerciseRowDragging(true);
+
+        private IEnumerator ExerciseRowDragging(bool pinned)
+        {
+            window.position = new Rect(40, 40, 900, 500);
+            yield return Ready(assets[0], typeof(Cost), "_amount");
+            Table.Q<ScrollView>().horizontalScroller.value = pinned ? 450 : 0;
+            yield return null; yield return null;
+            Func<int, Label> name = index => (pinned ? window.rootVisualElement.Q("pinnedAssetNames") : (VisualElement)Table)
+                .Query<Label>(className: pinned ? "acmp-pinned-name" : "acmp-table-asset-name").ToList().Single(label => label.text == assets[index].name);
+            RowPointer(name(1), EventType.MouseDown, name(1).worldBound.center);
+            RowPointer(name(3), EventType.MouseDrag, name(3).worldBound.center);
+            yield return null;
+            CollectionAssert.AreEqual(new[] { assets[1], assets[2], assets[3] }, Table.selectedItems);
+            RowPointer(window.rootVisualElement, EventType.MouseDrag, name(2).worldBound.center);
+            yield return null;
+            CollectionAssert.AreEqual(new[] { assets[1], assets[2] }, Table.selectedItems, "Dragging back shrinks the range.");
+            RowPointer(window.rootVisualElement, EventType.MouseUp, name(2).worldBound.center);
+            yield return null;
+            CollectionAssert.AreEqual(new[] { assets[1], assets[2] }, Table.selectedItems, "Release must not collapse the dragged range.");
+            Assert.IsFalse(window.rootVisualElement.HasPointerCapture(PointerId.mousePointerId));
+            Assert.IsEmpty(window.GetContext().SelectedCells);
+            RowPointer(name(0), EventType.MouseDown, name(0).worldBound.center);
+            RowPointer(name(0), EventType.MouseUp, name(0).worldBound.center);
+            yield return null;
+            CollectionAssert.AreEqual(new[] { assets[0] }, Table.selectedItems);
+            RowPointer(name(2), EventType.MouseDown, name(2).worldBound.center, EventModifiers.Shift);
+            RowPointer(name(2), EventType.MouseUp, name(2).worldBound.center, EventModifiers.Shift);
+            yield return null;
+            CollectionAssert.AreEquivalent(new[] { assets[0], assets[1], assets[2] }, Table.selectedItems);
+            var additive = Application.platform == RuntimePlatform.OSXEditor ? EventModifiers.Command : EventModifiers.Control;
+            RowPointer(name(3), EventType.MouseDown, name(3).worldBound.center, additive);
+            RowPointer(name(3), EventType.MouseUp, name(3).worldBound.center, additive);
+            yield return null;
+            CollectionAssert.AreEquivalent(assets, Table.selectedItems);
+            RowPointer(name(0), EventType.MouseDown, name(0).worldBound.center);
+            RowPointer(name(0), EventType.MouseUp, name(0).worldBound.center);
+            RowPointer(name(2), EventType.MouseDown, name(2).worldBound.center, additive);
+            RowPointer(window.rootVisualElement, EventType.MouseDrag, name(3).worldBound.center, additive);
+            RowPointer(window.rootVisualElement, EventType.MouseUp, name(3).worldBound.center, additive);
+            yield return null;
+            CollectionAssert.AreEqual(new[] { assets[0], assets[2], assets[3] }, Table.selectedItems, "Ctrl/Cmd-drag adds the range to existing rows.");
+        }
+
+        [UnityTest]
+        public IEnumerator AssetRows_DragScrollsAndStopsAfterRelease()
+        {
+            window.position = new Rect(40, 40, 900, 500);
+            window.rootVisualElement.Q<ToolbarToggle>("simpleView").value = true;
+            yield return Ready(assets[0], typeof(Cost), "_amount");
+            Table.fixedItemHeight = 160; Table.Rebuild();
+            var scroll = Table.Q<ScrollView>();
+            yield return WaitFor(() => scroll.verticalScroller.highValue > 0);
+            yield return null; yield return null;
+            var first = Table.Query<Label>(className: "acmp-table-asset-name").ToList().Single(label => label.text == assets[0].name);
+            var edge = new Vector2(first.worldBound.center.x, scroll.contentViewport.worldBound.yMax - 2);
+            RowPointer(first, EventType.MouseDown, first.worldBound.center);
+            RowPointer(window.rootVisualElement, EventType.MouseDrag, edge);
+            yield return WaitFor(() => scroll.verticalScroller.value > 0 && Table.selectedItems.Cast<Object>().Contains(assets[3]));
+            RowPointer(window.rootVisualElement, EventType.MouseUp, edge);
+            CollectionAssert.AreEqual(assets, Table.selectedItems);
+            Assert.IsFalse(window.rootVisualElement.HasPointerCapture(PointerId.mousePointerId));
+            scroll.verticalScroller.value = 0;
+            var until = EditorApplication.timeSinceStartup + 0.15;
+            while (EditorApplication.timeSinceStartup < until) yield return null;
+            Assert.AreEqual(0, scroll.verticalScroller.value, "Autoscroll must stop on release.");
+        }
+
+        private static void RowPointer(VisualElement target, EventType type, Vector2 position, EventModifiers modifiers = EventModifiers.None)
+        {
+            var raw = new Event { type = type, button = 0, mousePosition = position, modifiers = modifiers };
+            if (type == EventType.MouseDown) { using (var evt = PointerDownEvent.GetPooled(raw)) target.SendEvent(evt); }
+            else if (type == EventType.MouseUp) { using (var evt = PointerUpEvent.GetPooled(raw)) target.SendEvent(evt); }
+            else { using (var evt = PointerMoveEvent.GetPooled(raw)) target.SendEvent(evt); }
+        }
+
+        [UnityTest]
         public IEnumerator PinnedNames_FollowRowsAndAllowSelectionAfterHorizontalScrolling()
         {
             window.position = new Rect(40, 40, 900, 500);
