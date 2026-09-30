@@ -325,6 +325,15 @@ type gets a Status column even if absent from every asset. Adding or repairing a
 component and Undo update the filtered rows. Optional missing components are not
 included in this filter.
 
+**Validation → Add missing required components to visible rows** adds all missing
+requirements to the current filtered rows. **Add missing required components to
+selected assets** limits the operation to the selected asset rows. Both include
+inherited requirements and use project defaults for new local components. Existing
+values and valid shared links stay unchanged; broken links are replaced with local
+components without modifying their sources. Read-only assets are skipped. A single
+Undo restores the entire operation, including broken links; the `is:missing` filter
+updates after adding, undoing or redoing components.
+
 Drag through names in the **Asset** column to select a row range; dragging back
 shrinks it. **Ctrl/Cmd-drag** adds the range to the current selection. Holding near
 the top or bottom edge scrolls through more rows. This also works with pinned names;

@@ -255,10 +255,10 @@ namespace Anvelop.Components.Tests
             window.rootVisualElement.Q<ToolbarToggle>("simpleView").value = true;
             window.Refresh(true); Columns(typeof(Cost).FullName + ":_amount");
             var search = window.rootVisualElement.Q<ToolbarSearchField>("assetFilter");
-            ExecuteMenu("View", "Show rows with missing required components");
+            ExecuteMenu("Validation", "Show rows with missing required components");
             Assert.AreEqual(folder + " is:missing", search.value);
             CollectionAssert.AreEqual(new[] { assets[1], assets[3] }, window.GetContext().VisibleAssets);
-            var menuAction = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:View").menu.MenuItems()
+            var menuAction = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:Validation").menu.MenuItems()
                 .OfType<DropdownMenuAction>().Single(action => action.name == "Show rows with missing required components");
             menuAction.UpdateActionStatus(null);
             Assert.IsTrue((menuAction.status & DropdownMenuAction.Status.Checked) != 0);
@@ -268,7 +268,7 @@ namespace Anvelop.Components.Tests
             Assert.AreSame(assets[3], window.GetContext().VisibleAssets[0]);
             Undo.FlushUndoRecordObjects(); Undo.PerformUndo();
             yield return WaitFor(() => window.GetContext().VisibleAssets.Count == 2);
-            ExecuteMenu("View", "Show rows with missing required components");
+            ExecuteMenu("Validation", "Show rows with missing required components");
             Assert.AreEqual(folder, search.value);
             CollectionAssert.AreEqual(assets, window.GetContext().VisibleAssets);
             search.value = folder + " IS:MISSING cost.amount > 0";
@@ -288,6 +288,117 @@ namespace Anvelop.Components.Tests
             var suggestion = ComponentTableFilterCompletion.Suggest("Row is:", 7, Array.Empty<ComponentTableCell>());
             CollectionAssert.Contains(suggestion.Items, "is:missing");
             Assert.AreEqual(4, suggestion.Start); Assert.AreEqual(7, suggestion.End);
+        }
+
+        [UnityTest]
+        public IEnumerator Requirements_AddAllMissingUsesDefaultsPreservesValuesAndLinks_AndUndoRedoRestoresRows()
+        {
+            var parent = Requirements("Parent", null, typeof(Ammo));
+            Requirements("Child", parent, typeof(Cost), typeof(Ammo));
+            assets[1].Components.Remove<Cost>();
+            assets[1].Components.Remove<TitleLocalization>();
+            var source = ScriptableObject.CreateInstance<ComponentsAsset>(); source.Container.Add<Cost>().Amount = 55;
+            AssetDatabase.CreateAsset(source, folder + "/Valid.asset");
+            var broken = ScriptableObject.CreateInstance<ComponentsAsset>(); broken.Container.Add<Cost>();
+            AssetDatabase.CreateAsset(broken, folder + "/Broken.asset");
+            ComponentEditorOperations.FromAsset(new Object[] { assets[2] }, "_components", typeof(Cost), source, true, true);
+            ComponentEditorOperations.FromAsset(new Object[] { assets[3] }, "_components", typeof(Cost), broken, true, true);
+            broken.Container.Remove<Cost>(); EditorUtility.SetDirty(broken);
+            var preset = ScriptableObject.CreateInstance<ComponentsAsset>();
+            preset.Container.Add<Cost>().Amount = 73; preset.Container.Add<Ammo>().Amount = 9;
+            AssetDatabase.CreateAsset(preset, folder + "/Defaults.asset");
+            var previousDefaults = ComponentDefaults.instance.Preset;
+            try
+            {
+                ComponentDefaults.instance.SetPreset(preset);
+                window.rootVisualElement.Q<ToolbarToggle>("simpleView").value = true;
+                window.Refresh(true);
+                var search = window.rootVisualElement.Q<ToolbarSearchField>("assetFilter");
+                search.value = folder + " is:missing";
+                yield return WaitFor(() => window.GetContext().VisibleAssets.Count == 4);
+                Table.SetSelection(new[] { 0 }); // Visible-rows command must not be limited to selection.
+                Undo.FlushUndoRecordObjects();
+                ExecuteMenu("Validation", "Add missing required components to visible rows");
+                yield return WaitFor(() => window.GetContext().VisibleAssets.Count == 0);
+                Assert.AreEqual(10, Cost(0)); Assert.AreEqual(73, Cost(1));
+                Assert.AreEqual(55, Cost(2)); Assert.AreEqual(73, Cost(3));
+                foreach (var asset in assets)
+                {
+                    Assert.IsTrue(asset.Components.TryGet(out Ammo ammo)); Assert.AreEqual(9, ammo.Amount);
+                    Assert.AreEqual(asset == assets[1] ? 3 : 4, asset.Components.Count, "No duplicate inherited requirements or broken-link entries.");
+                }
+                Assert.IsFalse(assets[1].Components.Has<TitleLocalization>(), "Optional missing components stay missing.");
+                Assert.IsTrue(assets[2].Components.TryGet(out Cost sharedCost));
+                Assert.AreSame(source.Container.FindLocal(typeof(Cost)), sharedCost);
+                Assert.AreEqual(55, ((Cost)source.Container.FindLocal(typeof(Cost))).Amount);
+                Assert.IsFalse(broken.Container.Has<Cost>(), "Repairing a link must not modify its source.");
+                using (var serialized = new SerializedObject(assets[2]))
+                    Assert.IsInstanceOf<SharedComponentReference>(ComponentEditorOperations.Find(serialized.FindProperty("_components"), typeof(Cost)).managedReferenceValue);
+                using (var serialized = new SerializedObject(assets[3]))
+                    Assert.IsInstanceOf<Cost>(ComponentEditorOperations.Find(serialized.FindProperty("_components"), typeof(Cost)).managedReferenceValue);
+                var action = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:Validation").menu.MenuItems()
+                    .OfType<DropdownMenuAction>().Single(item => item.name == "Add missing required components to visible rows");
+                yield return WaitFor(() => { action.UpdateActionStatus(null); return action.status == DropdownMenuAction.Status.Disabled; });
+                Undo.FlushUndoRecordObjects(); Undo.PerformUndo();
+                yield return WaitFor(() => window.GetContext().VisibleAssets.Count == 4);
+                Assert.IsTrue(assets.All(asset => !asset.Components.Has<Ammo>()), "One Undo restores every row and component type.");
+                Assert.IsFalse(assets[1].Components.Has<Cost>()); Assert.IsFalse(assets[3].Components.Has<Cost>());
+                using (var serialized = new SerializedObject(assets[3]))
+                {
+                    var reference = (SharedComponentReference)ComponentEditorOperations.Find(serialized.FindProperty("_components"), typeof(Cost)).managedReferenceValue;
+                    Assert.AreSame(broken, reference.Source);
+                }
+                Assert.AreEqual(10, Cost(0)); Assert.AreEqual(55, Cost(2));
+                Undo.PerformRedo();
+                yield return WaitFor(() => window.GetContext().VisibleAssets.Count == 0);
+                Assert.IsTrue(assets.All(asset => asset.Components.Has<Ammo>()));
+                Assert.AreEqual(73, Cost(1)); Assert.AreEqual(73, Cost(3));
+            }
+            finally { ComponentDefaults.instance.SetPreset(previousDefaults); }
+        }
+
+        [UnityTest]
+        public IEnumerator Requirements_AddMissingToVisibleRowsRespectsFilter()
+        {
+            Requirements("RequiredCost", null, typeof(Cost));
+            assets[1].Components.Remove<Cost>(); assets[3].Components.Remove<Cost>();
+            window.Refresh(true);
+            window.rootVisualElement.Q<ToolbarSearchField>("assetFilter").value = folder + " Row1 is:missing";
+            yield return WaitFor(() => window.GetContext().VisibleAssets.Count == 1);
+            ExecuteMenu("Validation", "Add missing required components to visible rows");
+            yield return WaitFor(() => window.GetContext().VisibleAssets.Count == 0);
+            Assert.IsTrue(assets[1].Components.Has<Cost>());
+            Assert.IsFalse(assets[3].Components.Has<Cost>(), "Hidden assets must remain unchanged.");
+            Assert.AreEqual(10, Cost(0)); Assert.AreEqual(12, Cost(2));
+        }
+
+        [UnityTest]
+        public IEnumerator Requirements_AddMissingToSelectedAssetsSkipsOtherRowsAndReadOnlyAssets()
+        {
+            Requirements("RequiredAmmo", null, typeof(Ammo));
+            window.Refresh(true);
+            yield return WaitFor(() => window.GetContext().VisibleAssets.Count == 4);
+            var action = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:Validation").menu.MenuItems()
+                .OfType<DropdownMenuAction>().Single(item => item.name == "Add missing required components to selected assets");
+            Table.ClearSelection(); action.UpdateActionStatus(null);
+            Assert.AreEqual(DropdownMenuAction.Status.Disabled, action.status);
+            var previousFlags = assets[3].hideFlags;
+            try
+            {
+                assets[3].hideFlags |= HideFlags.NotEditable;
+                Table.SetSelection(new[] { 3 }); action.UpdateActionStatus(null);
+                Assert.AreEqual(DropdownMenuAction.Status.Disabled, action.status);
+                Table.SetSelection(new[] { 1, 2, 3 }); action.UpdateActionStatus(null);
+                Assert.AreEqual(DropdownMenuAction.Status.Normal, action.status);
+                action.Execute();
+                yield return WaitFor(() => assets[1].Components.Has<Ammo>() && assets[2].Components.Has<Ammo>());
+                Assert.IsFalse(assets[0].Components.Has<Ammo>(), "Unselected assets stay unchanged.");
+                Assert.IsFalse(assets[3].Components.Has<Ammo>(), "Read-only assets stay unchanged.");
+                yield return WaitFor(() => { action.UpdateActionStatus(null); return action.status == DropdownMenuAction.Status.Disabled; });
+                Undo.FlushUndoRecordObjects(); Undo.PerformUndo();
+                yield return WaitFor(() => assets.All(asset => !asset.Components.Has<Ammo>()));
+            }
+            finally { assets[3].hideFlags = previousFlags; }
         }
 
         private ComponentRequirementsProfile Requirements(string name, ComponentRequirementsProfile parent, params Type[] types)

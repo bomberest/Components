@@ -17,7 +17,7 @@ namespace Anvelop.Components.Editor
             "File/Refresh", "File/Export selected rows as TSV", "File/Export all visible rows as TSV", "Edit/Undo", "Edit/Redo", "Edit/Copy", "Edit/Paste",
             "Selection/All assets", "Selection/No assets", "Selection/Invert assets", "Selection/Clear cells",
             "Selection/Select in Project", "Selection/Select column", "Columns/Unpin all columns", "Help/Table controls"
-        }.Concat(new[] { MissingRequiredMenuPath }).Concat(ComponentsTableThemes.Choices.Select(theme => ComponentsTableThemes.MenuPrefix + theme.Label)));
+        }.Concat(new[] { MissingRequiredMenuPath, AddMissingVisibleMenuPath, AddMissingSelectedMenuPath }).Concat(ComponentsTableThemes.Choices.Select(theme => ComponentsTableThemes.MenuPrefix + theme.Label)));
 
         /// <summary>Capture this window's current rows and cell selection for an editor extension.</summary>
         public ComponentsTableContext GetContext() => new ComponentsTableContext(this, AssetType, _containerPath,
@@ -45,6 +45,10 @@ namespace Anvelop.Components.Editor
             yield return new ComponentsTableExtensions.Command("Columns/Unpin all columns", _ => ClearColumnPins(), _ => _pinAssetNames || _pinnedColumnKeys.Count > 0, 0);
             yield return new ComponentsTableExtensions.Command(MissingRequiredMenuPath, _ => ToggleMissingRequiredFilter(),
                 context => context.AssetType != null, 0, false, "filter");
+            yield return new ComponentsTableExtensions.Command(AddMissingVisibleMenuPath, context => AddMissingRequiredComponents(context.VisibleAssets),
+                context => CanAddMissingRequiredComponents(context.VisibleAssets), 10, true, "repair");
+            yield return new ComponentsTableExtensions.Command(AddMissingSelectedMenuPath, context => AddMissingRequiredComponents(context.SelectedAssets),
+                context => CanAddMissingRequiredComponents(context.SelectedAssets), 11, true, "repair");
             yield return new ComponentsTableExtensions.Command("Help/Table controls", _ => ShowTableHelp(), null, 0);
             for (var i = 0; i < ComponentsTableThemes.Choices.Length; i++)
             {

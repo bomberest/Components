@@ -39,6 +39,7 @@ namespace Anvelop.Components.Editor
                 ("Undo or redo", "Use Edit → Undo / Redo, or Unity's usual keyboard shortcuts. Paste and Apply each create one Undo step.")),
             new Topic("Filtering",
                 ("Find missing required components", "Type is:missing or use Validation → Show rows with missing required components. It keeps only rows missing a component required by a matching requirements profile, including inherited requirements. Combine it with other search terms. Required missing cells have an amber border and an Add required or Repair required button."),
+                ("Add all missing requirements", "Use Validation → Add missing required components to visible rows, or choose the selected assets command. New local components use project defaults. Existing components and valid shared links stay unchanged; broken links are replaced with local components. The whole operation can be undone at once. Rows disappear from is:missing as they are repaired."),
                 ("Search by name or path", "Type one or more words. Every word must match the asset name or path; letter case does not matter."),
                 ("Compare a number", "cost > 20 finds costs above 20. ammo <= 3 finds ammo values of 3 or less. For components with several fields use a short name such as power.min >= 5."),
                 ("Find text", "title ~ gun finds text containing gun. title !~ gun excludes it. Use quotes for spaces, for example title ~ \"laser gun\"."),

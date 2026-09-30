@@ -84,7 +84,7 @@ namespace Anvelop.Components.Tests
             {
                 window.ShowUtility(); other.ShowUtility();
                 window.CreateGUI(); other.CreateGUI();
-                CollectionAssert.AreEqual(new[] { "File", "Edit", "Selection", "Columns", "View", "Help" }, window.rootVisualElement.Q("tableMenuBar").Children().Cast<ToolbarMenu>().Select(menu => menu.text));
+                CollectionAssert.AreEqual(new[] { "File", "Edit", "Selection", "Columns", "View", "Validation", "Help" }, window.rootVisualElement.Q("tableMenuBar").Children().Cast<ToolbarMenu>().Select(menu => menu.text));
                 var file = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:File").menu.MenuItems();
                 CollectionAssert.AreEqual(new[] { "Refresh", "Export selected rows as TSV", "Export all visible rows as TSV" }, file.OfType<DropdownMenuAction>().Select(item => item.name));
                 Assert.IsInstanceOf<DropdownMenuSeparator>(file[1]);
@@ -94,9 +94,11 @@ namespace Anvelop.Components.Tests
                 Assert.IsInstanceOf<DropdownMenuSeparator>(selection[6]);
                 CollectionAssert.AreEqual(new[] { "Unpin all columns" }, window.rootVisualElement.Q<ToolbarMenu>("tableMenu:Columns").menu.MenuItems().OfType<DropdownMenuAction>().Select(item => item.name));
                 var view = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:View").menu.MenuItems();
-                Assert.AreEqual("Show rows with missing required components", view.OfType<DropdownMenuAction>().First().name);
-                Assert.IsInstanceOf<DropdownMenuSeparator>(view[1]);
-                Assert.IsTrue(view.OfType<DropdownMenuAction>().Skip(1).All(item => item.name.StartsWith("Theme/")));
+                Assert.IsTrue(view.OfType<DropdownMenuAction>().All(item => item.name.StartsWith("Theme/")));
+                var validation = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:Validation").menu.MenuItems();
+                CollectionAssert.AreEqual(new[] { "Show rows with missing required components", "Add missing required components to visible rows",
+                    "Add missing required components to selected assets" }, validation.OfType<DropdownMenuAction>().Select(item => item.name));
+                Assert.IsInstanceOf<DropdownMenuSeparator>(validation[1]);
                 using (ComponentsTableExtensions.Register(path, context => received = context, context => context.SelectedAssets.Count > 0))
                 {
                     var menu = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:Tests");
