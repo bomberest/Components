@@ -213,3 +213,9 @@ Inspected 2026-09-25, starting commit `7825bcd`.
   exist only while a cell is edited (double-click/F2); Enter/Escape or unbind releases
   them. Refresh, Undo, commit and structural changes invalidate cached references;
   shared values resolve their current source. Complex fields open the Inspector.
+
+- Table actions live in the window menu bar: File/Export TSV, Selection row/cell
+  commands (including Select column), View/Unpin all columns and Help/Table controls.
+  The filter toolbar contains search and filter diagnostics. A persistent bottom
+  status bar hosts clipboard feedback separately from asset and cell counts, so
+  clearing/replacing feedback does not remove the counters.

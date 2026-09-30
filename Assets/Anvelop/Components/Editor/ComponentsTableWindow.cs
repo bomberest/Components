@@ -175,31 +175,12 @@ namespace Anvelop.Components.Editor
             };
             search.AddToClassList("acmp-search"); filters.Add(search);
             ConfigureFilterCompletion(search);
-            _summary = ComponentsEditorUI.Text("", "acmp-muted"); filters.Add(_summary);
             _filterHint = ComponentsEditorUI.Text("", "acmp-muted"); _filterHint.name = "filterHint";
             _filterHint.AddToClassList("acmp-filter-hint");
             _filterHint.EnableInClassList("acmp-hidden", true);
             filters.Add(_filterHint);
             root.Add(filters);
             search.RegisterValueChangedCallback(evt => { _query = evt.newValue; ApplyFilter(); RefreshCompletion(); });
-            var selectionMenu = new ToolbarMenu { text = "Select", name = "assetSelection", tooltip = "Select asset rows or cells" };
-            selectionMenu.menu.AppendAction("All assets", _ => SetSelection(_visible));
-            selectionMenu.menu.AppendAction("No assets", _ => SetSelection(Array.Empty<Object>()));
-            selectionMenu.menu.AppendAction("Invert assets", _ => SetSelection(_visible.Where(asset => !_selected.Contains(asset)).ToArray()));
-            selectionMenu.menu.AppendSeparator();
-            selectionMenu.menu.AppendAction("Select in Project", _ => Selection.objects = _selected.ToArray(),
-                _ => _selected.Count > 0 ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled);
-            selectionMenu.menu.AppendAction("Unpin all columns", _ => ClearColumnPins());
-            filters.Add(selectionMenu);
-            var export = ComponentsEditorUI.Button("Export", ExportRows);
-            export.name = "exportRows";
-            export.tooltip = "Copy the selected rows to the clipboard as tab-separated text for Excel,\n" +
-                "or every visible row when nothing is selected. Values are written with ToString.";
-            filters.Add(export);
-            ConfigureCellToolbar(filters);
-            var help = ComponentsEditorUI.Button("?", ShowTableHelp);
-            help.name = "tableHelp"; help.tooltip = "Table controls and keyboard shortcuts";
-            help.AddToClassList("acmp-table-help"); filters.Add(help);
             _cellEditor = new VisualElement { name = "cellEditor" };
             _cellEditor.AddToClassList("acmp-cell-editor");
             _message = new HelpBox("", HelpBoxMessageType.Info); root.Add(_message);
@@ -265,8 +246,14 @@ namespace Anvelop.Components.Editor
             _inspectorToggle.AddToClassList("acmp-inspector-rail");
             body.Add(_inspectorToggle); root.Add(body);
             root.Add(_cellEditor);
+            var statusBar = new VisualElement { name = "tableStatusBar" };
+            statusBar.AddToClassList("acmp-table-status");
             _tableFeedback = new VisualElement { name = "tableFeedback" };
-            _tableFeedback.AddToClassList("acmp-table-feedback"); root.Add(_tableFeedback);
+            _tableFeedback.AddToClassList("acmp-table-feedback"); statusBar.Add(_tableFeedback);
+            _summary = ComponentsEditorUI.Text("", "acmp-muted"); _summary.name = "assetSummary";
+            statusBar.Add(_summary);
+            ConfigureCellSelection(statusBar);
+            root.Add(statusBar);
             SetInspectorVisible(_showInspector);
             ConfigureContainers();
             Refresh(true);
@@ -745,7 +732,7 @@ namespace Anvelop.Components.Editor
 
         private void UpdateSummary()
         {
-            _summary.text = $"{_visible.Count} / {_assets.Count} assets · {_selected.Count} selected";
+            _summary.text = $"{_visible.Count} / {_assets.Count} assets · {_selected.Count} {(_selected.Count == 1 ? "asset" : "assets")} selected";
             UpdatePinnedNames();
         }
 

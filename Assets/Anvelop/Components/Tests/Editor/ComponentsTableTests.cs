@@ -217,7 +217,7 @@ namespace Anvelop.Components.Tests
         }
 
         [UnityTest]
-        public IEnumerator ExportButton_WritesSelectedOrVisibleRowsAsTsv()
+        public IEnumerator ExportMenu_WritesSelectedOrVisibleRowsAsTsv()
         {
             var previous = EditorGUIUtility.systemCopyBuffer;
             try
@@ -228,15 +228,20 @@ namespace Anvelop.Components.Tests
                     column.visible = column.name == "asset" || column.name == cost || column.name == key;
                 Table.SetSelection(new[] { 1 });
                 yield return null;
-                Click(window.rootVisualElement.Q<Button>("exportRows"));
+                ExecuteMenu("File", "Export TSV");
+                var status = window.rootVisualElement.Q("tableStatusBar");
+                Assert.IsNotNull(status.Q<Label>("assetSummary"));
+                Assert.IsNotNull(status.Q<Label>("selectedCellCount"));
+                Assert.IsNotNull(status.Q<HelpBox>("clipboardFeedback"));
+                StringAssert.Contains("1 asset selected", status.Q<Label>("assetSummary").text);
                 var lines = EditorGUIUtility.systemCopyBuffer.Split('\n');
-                Assert.AreEqual(3, lines.Length, EditorGUIUtility.systemCopyBuffer);
-                Assert.AreEqual("Asset\tCost · Amount\tTitleLocalization · Key", lines[0]);
+                Assert.AreEqual(2, lines.Length, EditorGUIUtility.systemCopyBuffer);
+                Assert.AreEqual("Asset\tCost · Amount\tTitle Localization · Key", lines[0]);
                 Assert.AreEqual(assets[1].name + "\t1\ttitle_1", lines[1]);
                 // Nothing selected: every visible row is exported.
                 Table.SetSelection(Array.Empty<int>());
                 yield return null;
-                Click(window.rootVisualElement.Q<Button>("exportRows"));
+                ExecuteMenu("File", "Export TSV");
                 lines = EditorGUIUtility.systemCopyBuffer.Split('\n');
                 Assert.AreEqual(7, lines.Length, EditorGUIUtility.systemCopyBuffer);
                 Assert.AreEqual(assets[5].name + "\t5\ttitle_5", lines[6]);
@@ -755,7 +760,8 @@ namespace Anvelop.Components.Tests
             using (var evt = KeyDownEvent.GetPooled(new Event { type = EventType.KeyDown, keyCode = key, character = character })) input.SendEvent(evt);
             using (var evt = KeyUpEvent.GetPooled(new Event { type = EventType.KeyUp, keyCode = key, character = character })) input.SendEvent(evt);
         }
-        private void SelectMenu(string action) => window.rootVisualElement.Q<ToolbarMenu>("assetSelection").menu.MenuItems()
+        private void SelectMenu(string action) => ExecuteMenu("Selection", action);
+        private void ExecuteMenu(string menu, string action) => window.rootVisualElement.Q<ToolbarMenu>("tableMenu:" + menu).menu.MenuItems()
             .OfType<DropdownMenuAction>().Single(item => item.name == action).Execute();
 
         private static void Click(Button button)

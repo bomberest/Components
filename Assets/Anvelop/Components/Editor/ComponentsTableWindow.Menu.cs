@@ -16,7 +16,7 @@ namespace Anvelop.Components.Editor
         {
             "File/Refresh", "File/Export TSV", "Edit/Undo", "Edit/Redo", "Edit/Copy", "Edit/Paste",
             "Selection/All assets", "Selection/No assets", "Selection/Invert assets", "Selection/Clear cells",
-            "Selection/Select in Project"
+            "Selection/Select in Project", "Selection/Select column", "View/Unpin all columns", "Help/Table controls"
         };
 
         /// <summary>Capture this window's current rows and cell selection for an editor extension.</summary>
@@ -38,6 +38,9 @@ namespace Anvelop.Components.Editor
             yield return new ComponentsTableExtensions.Command("Selection/Invert assets", _ => SetSelection(_visible.Where(asset => !_selected.Contains(asset)).ToArray()), null, 2);
             yield return new ComponentsTableExtensions.Command("Selection/Clear cells", _ => { _selectedCells.Clear(); UpdateCellSelection(); }, context => context.SelectedCells.Count > 0, 3);
             yield return new ComponentsTableExtensions.Command("Selection/Select in Project", _ => Selection.objects = _selected.ToArray(), context => context.SelectedAssets.Count > 0, 4);
+            yield return new ComponentsTableExtensions.Command("Selection/Select column", _ => SelectCellColumn(), context => context.SelectedCells.Count > 0, 5);
+            yield return new ComponentsTableExtensions.Command("View/Unpin all columns", _ => ClearColumnPins(), _ => _pinAssetNames || _pinnedColumnKeys.Count > 0, 0);
+            yield return new ComponentsTableExtensions.Command("Help/Table controls", _ => ShowTableHelp(), null, 0);
         }
 
         private void RebuildMenuBar()

@@ -281,10 +281,10 @@ showing component and field names. Resize or hide columns using the native heade
 controls; wide tables scroll horizontally. Hover an asset name to see its path;
 double-click an asset name to open that asset alone in the Inspector pane.
 The filter matches name/path, ignores case, and requires every space-separated
-word to match. The **Select** menu contains **All assets / No assets / Invert assets** and **Select in Project**, which
+word to match. The **Selection** menu contains **All assets / No assets / Invert assets** and **Select in Project**, which
 transfers selected assets to Unity. Hidden rows are removed from both kinds of selection.
 
-**Export** copies whole rows to the clipboard as tab-separated text ready for Excel:
+**File → Export TSV** copies whole rows to the clipboard as tab-separated text ready for Excel:
 the selected rows, or every visible row when nothing is selected. A header line names
 the visible columns, the first column holds the asset name, and every field is
 written with its `ToString` (numbers use the invariant culture, shared values export
@@ -310,14 +310,16 @@ same, and **Escape** closes the list before it would clear the table selection.
 
 Every column header has a pin button. Pinned columns move to the left and remain
 visible while scrolling; click the pin again to release a column, or use
-**Select → Unpin all columns**. Names are pinned by default. Pin choices and the
-Inspector state survive an editor reload. The **?** button opens the control and
+**View → Unpin all columns**. Names are pinned by default. Pin choices and the
+Inspector state survive an editor reload. **Help → Table controls** opens the control and
 keyboard reference. The common-value bar appears below the table only while cells
 are selected, keeping the grid steady during range selection.
+Asset counts, selected row/cell counts and clipboard messages appear in the bottom
+status bar. The filter toolbar contains the search field and filter warnings.
 
 ### Extending the table from your own Editor code
 
-The window has a menu bar with **File**, **Edit**, and **Selection**. Register
+The window has a menu bar with **File**, **Edit**, **Selection**, **View**, and **Help**. Register
 commands from any external Editor script; no changes to the plugin are needed.
 Paths such as `Selection/LogSum`, `File/My export`, or `Tools/Reports/Validate`
 add items, submenus, and new top-level menus. Built-in commands remain available.
@@ -409,12 +411,12 @@ ComponentsTableExtensions.Register("Selection/Increment integers", context =>
   read-only shared cell forces the Shared Inspector open on its source.
 - **Shift-click** or drag selects a rectangle across visible rows and columns.
 - Click **Asset** to select all visible assets; **Escape** clears asset or cell selection.
-- Click a field header or **Column** to select that field across visible assets.
+- Click a field header or **Selection → Select column** to select that field across visible assets.
 - Arrows and **Tab** move between cells; Shift+arrows extend the selection.
 - **Double-click / F2** edits an individual cell. Cells show native Unity fields,
   including color previews, object pickers, checkboxes and enum menus.
 - **Enter** focuses the common-value input below the table. **Apply to N cells**
-  assigns that value to all selected fields. **Clear cells / Escape** clears selection.
+  assigns that value to all selected fields. **Selection → Clear cells** clears the cell selection; **Escape** clears both selections.
 
 The common-value input supports fields with different names, including several
 fields on one asset, when their serialized and declared C# types match. Supported

@@ -14,7 +14,7 @@ namespace Anvelop.Components.Editor
         {
             var feedback = _tableFeedback.Q<HelpBox>("clipboardFeedback");
             if (feedback == null) { _tableFeedback.Clear(); feedback = new HelpBox("", HelpBoxMessageType.Info) { name = "clipboardFeedback" }; _tableFeedback.Add(feedback); }
-            feedback.text = message;
+            feedback.text = message; feedback.tooltip = message;
         }
 
         /// <summary>

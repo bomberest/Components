@@ -15,21 +15,16 @@ namespace Anvelop.Components.Editor
         private ComponentEditBuffer _cellDraft;
         private SerializedObject _cellDraftSerialized;
         private Label _cellCount;
-        private VisualElement _cellActions;
         private string _cellEditorKey;
         private bool _draggingCells;
         private bool _cellPointerCaptured;
         private Vector2 _dragStart;
         private ComponentTableCell _activeCell;
 
-        private void ConfigureCellToolbar(VisualElement toolbar)
+        private void ConfigureCellSelection(VisualElement statusBar)
         {
-            _cellActions = new VisualElement(); _cellActions.AddToClassList("acmp-cell-actions");
-            toolbar.Add(_cellActions); toolbar = _cellActions;
-            _cellCount = ComponentsEditorUI.Text("", "acmp-muted"); toolbar.Add(_cellCount);
-            var column = ComponentsEditorUI.Button("Column", SelectCellColumn); column.name = "selectCellColumn"; toolbar.Add(column);
-            var clear = ComponentsEditorUI.Button("Clear cells", () => { _selectedCells.Clear(); UpdateCellSelection(); });
-            clear.name = "clearCells"; toolbar.Add(clear);
+            _cellCount = ComponentsEditorUI.Text("", "acmp-muted"); _cellCount.name = "selectedCellCount";
+            statusBar.Add(_cellCount);
             rootVisualElement.UnregisterCallback<PointerDownEvent>(CellPointerDown, TrickleDown.TrickleDown);
             rootVisualElement.RegisterCallback<PointerDownEvent>(CellPointerDown, TrickleDown.TrickleDown);
             rootVisualElement.UnregisterCallback<PointerMoveEvent>(CellPointerMove);
@@ -250,8 +245,7 @@ namespace Anvelop.Components.Editor
             if (_cellAnchor != null && !CellVisible(_cellAnchor)) _cellAnchor = null;
             if (_activeCell != null && !CellVisible(_activeCell)) _activeCell = null;
             foreach (var cell in _cells) cell.UpdateSelection();
-            if (_cellCount != null) _cellCount.text = $"{_selectedCells.Count} selected";
-            _cellActions?.EnableInClassList("acmp-hidden", _selectedCells.Count == 0);
+            if (_cellCount != null) _cellCount.text = $"· {_selectedCells.Count} {(_selectedCells.Count == 1 ? "cell" : "cells")} selected";
         }
 
         private void UpdateCellSelection()

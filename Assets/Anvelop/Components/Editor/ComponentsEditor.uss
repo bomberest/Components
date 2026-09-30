@@ -872,7 +872,23 @@
 .acmp-table-cell-selected { border-radius: 0; }
 
 #cellBatchValue > .unity-base-field > .unity-base-field__label { display: none; }
-.acmp-table-feedback { flex-shrink: 0; padding: 0 8px; }
+.acmp-table-status {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    min-height: 24px;
+    padding: 2px 8px;
+    border-top-width: 1px;
+    border-top-color: var(--acmp-border);
+    background-color: var(--acmp-panel);
+}
+.acmp-table-status > .acmp-muted {
+    flex-shrink: 0;
+    margin-left: 8px;
+    white-space: nowrap;
+    font-size: 11px;
+}
+.acmp-table-feedback { flex-grow: 1; min-width: 0; }
 
 .acmp-table-cell { position: relative; }
 .acmp-table-cell-shared { padding-right: 28px; }
@@ -950,7 +966,6 @@
 .acmp-table-window > .acmp-window-toolbar { padding: 3px 8px; }
 .acmp-table-tools { flex-wrap: nowrap; }
 .acmp-table-tools > .acmp-search { flex-grow: 1; min-width: 120px; margin-right: 6px; }
-.acmp-table-tools > .acmp-muted { margin-right: 10px; white-space: nowrap; }
 .acmp-table-tools > .acmp-filter-hint { color: var(--acmp-warn); margin-right: 10px; white-space: nowrap; }
 
 .acmp-filter-popup {
@@ -972,9 +987,6 @@
 .acmp-filter-option:hover { background-color: var(--acmp-hover); }
 .acmp-filter-option-selected { background-color: var(--acmp-list-selection); color: var(--acmp-accent); }
 .acmp-table-window .acmp-button { min-height: 22px; margin-top: 1px; margin-bottom: 1px; }
-.acmp-cell-actions { flex-direction: row; align-items: center; flex-shrink: 0; margin-left: 6px; }
-.acmp-cell-actions > .acmp-muted { margin-right: 4px; white-space: nowrap; }
-.acmp-table-help { width: 24px; padding: 0; margin-left: 6px; }
 .acmp-table-workspace { flex-direction: row; flex-grow: 1; min-height: 100px; }
 .acmp-table-workspace > .acmp-table-body { flex-grow: 1; flex-shrink: 1; }
 .acmp-table-window .acmp-inspector-rail {
@@ -1007,4 +1019,4 @@
 .acmp-table-window .acmp-table-cell.acmp-table-cell-selected { background-color: var(--acmp-hover); }
 .acmp-table-feedback > .unity-help-box { margin: 2px 0; padding: 2px 0; border-width: 0; background-color: transparent; }
 .acmp-table-feedback .unity-help-box__icon { display: none; }
-.acmp-table-feedback .unity-help-box__label { margin: 0; padding: 0; font-size: 11px; color: var(--acmp-muted); }
+.acmp-table-feedback .unity-help-box__label { margin: 0; padding: 0; font-size: 11px; color: var(--acmp-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

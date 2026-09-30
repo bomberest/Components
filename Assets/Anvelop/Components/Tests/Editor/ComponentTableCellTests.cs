@@ -208,13 +208,14 @@ namespace Anvelop.Components.Tests
         public IEnumerator AssetSelection_EscapeWorksFromToolbarAndBothHeadersSelectFilteredRows()
         {
             yield return Ready(assets[0], typeof(Cost), "_amount");
-            var menu = window.rootVisualElement.Q<ToolbarMenu>("assetSelection");
+            var menu = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:Selection");
             menu.menu.MenuItems().OfType<DropdownMenuAction>().Single(action => action.name == "All assets").Execute();
             Assert.AreEqual(4, Table.selectedItems.Count());
             Key(menu, KeyCode.Escape, '\0');
             Assert.IsEmpty(Table.selectedItems);
             var header = Table.Q("header:asset");
             using (var evt = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = header.worldBound.center })) header.SendEvent(evt);
+            using (var evt = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = header.worldBound.center })) header.SendEvent(evt);
             Assert.AreEqual(4, Table.selectedItems.Count());
             Key(Table, KeyCode.Escape, '\0');
             Assert.IsEmpty(Table.selectedItems);
@@ -223,6 +224,7 @@ namespace Anvelop.Components.Tests
             yield return null; yield return null;
             header = window.rootVisualElement.Q(className: "acmp-pinned-header").Q("header:asset");
             using (var evt = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = header.worldBound.center })) header.SendEvent(evt);
+            using (var evt = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = header.worldBound.center })) header.SendEvent(evt);
             CollectionAssert.AreEqual(new[] { assets[1] }, Table.selectedItems);
         }
 
@@ -358,7 +360,7 @@ namespace Anvelop.Components.Tests
             Assert.AreEqual(4, Table.Query<VisualElement>(className: "acmp-table-cell-selected").ToList().Count);
             Pick(assets[1], typeof(Cost), "_amount", EventModifiers.Control);
             Assert.AreEqual(3, Table.Query<VisualElement>(className: "acmp-table-cell-selected").ToList().Count);
-            Click(window.rootVisualElement.Q<Button>("selectCellColumn"));
+            ExecuteMenu("Selection", "Select column");
             Assert.AreEqual(4, Table.Query<VisualElement>(className: "acmp-table-cell-selected").ToList().Count);
             window.rootVisualElement.Q<ToolbarSearchField>("assetFilter").value = folder + " Row2";
             yield return WaitFor(() => Table.itemsSource.Count == 1 && Details.Q<IntegerField>() != null);
@@ -369,8 +371,10 @@ namespace Anvelop.Components.Tests
             window.CreateGUI();
             yield return WaitFor(() => Details.Q<Button>("applyCellValue") != null);
             Assert.IsNull(window.rootVisualElement.Q<Toggle>("selectCellsMode"));
-            yield return WaitFor(() => window.rootVisualElement.Q<Button>("clearCells").worldBound.width > 0);
-            Click(window.rootVisualElement.Q<Button>("clearCells"));
+            Assert.IsNull(window.rootVisualElement.Q<Button>("clearCells"));
+            Assert.AreEqual("· 1 cell selected", window.rootVisualElement.Q("tableStatusBar").Q<Label>("selectedCellCount").text);
+            ExecuteMenu("Selection", "Clear cells");
+            Assert.AreEqual("· 0 cells selected", window.rootVisualElement.Q("tableStatusBar").Q<Label>("selectedCellCount").text);
             Assert.IsNull(Details.Q<Button>("applyCellValue"));
             window.Close(); window = null;
             Assert.IsEmpty(Resources.FindObjectsOfTypeAll<ComponentEditBuffer>());
@@ -391,7 +395,7 @@ namespace Anvelop.Components.Tests
             EditorGUIUtility.systemCopyBuffer = "keep clipboard";
             Key(Table, KeyCode.C, '\0', EventModifiers.Command);
             Assert.AreEqual("keep clipboard", EditorGUIUtility.systemCopyBuffer, "A mixed block must not silently discard shared references.");
-            Click(window.rootVisualElement.Q<Button>("selectCellColumn"));
+            ExecuteMenu("Selection", "Select column");
             Assert.AreEqual(4, Table.Query<VisualElement>(className: "acmp-table-cell-selected").ToList().Count);
             Pick(assets[1], typeof(Cost), "_amount", EventModifiers.Control);
             Assert.AreEqual(3, Table.Query<VisualElement>(className: "acmp-table-cell-selected").ToList().Count);
@@ -643,6 +647,9 @@ namespace Anvelop.Components.Tests
             Undo.FlushUndoRecordObjects(); Undo.PerformUndo();
             yield return WaitFor(() => Cost(1) == 35 && Cell(assets[1], typeof(Cost), "_amount").Q<Label>("cellPreview").text == "35");
         }
+
+        private void ExecuteMenu(string menu, string action) => window.rootVisualElement.Q<ToolbarMenu>("tableMenu:" + menu).menu.MenuItems()
+            .OfType<DropdownMenuAction>().Single(item => item.name == action).Execute();
 
         private int Cost(int index) { assets[index].Components.TryGet(out Cost cost); return cost.Amount; }
         private TableCellValues Values(int index) { assets[index].Components.TryGet(out TableCellValues values); return values; }
