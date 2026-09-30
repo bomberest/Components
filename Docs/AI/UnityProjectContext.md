@@ -219,3 +219,8 @@ Inspected 2026-09-25, starting commit `7825bcd`.
   The filter toolbar contains search and filter diagnostics. A persistent bottom
   status bar hosts clipboard feedback separately from asset and cell counts, so
   clearing/replacing feedback does not remove the counters.
+
+- Help/Table controls opens ComponentsTableHelpWindow, a modeless utility window
+  with topic navigation and a scrolling content pane. It replaces the large modal
+  DisplayDialog. The selected topic survives an Editor reload; guidance uses current
+  menu paths and includes Simple view, Undo, filter examples and shared-value editing.

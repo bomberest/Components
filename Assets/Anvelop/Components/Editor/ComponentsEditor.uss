@@ -1020,3 +1020,29 @@
 .acmp-table-feedback > .unity-help-box { margin: 2px 0; padding: 2px 0; border-width: 0; background-color: transparent; }
 .acmp-table-feedback .unity-help-box__icon { display: none; }
 .acmp-table-feedback .unity-help-box__label { margin: 0; padding: 0; font-size: 11px; color: var(--acmp-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+
+.acmp-help-body { flex-direction: row; flex-grow: 1; min-height: 0; }
+.acmp-help-navigation {
+    width: 148px;
+    flex-shrink: 0;
+    padding: 6px;
+    background-color: var(--acmp-panel);
+    border-right-width: 1px;
+    border-right-color: var(--acmp-border);
+}
+.acmp-help-navigation > .acmp-help-topic {
+    -unity-text-align: middle-left;
+    margin: 2px 0;
+    padding: 7px 10px;
+}
+.acmp-help-navigation > .acmp-help-topic-active {
+    background-color: var(--acmp-hover);
+    color: var(--acmp-accent);
+    -unity-font-style: bold;
+    border-color: var(--acmp-accent);
+}
+.acmp-help-content { flex-grow: 1; min-width: 0; }
+.acmp-help-content .acmp-text { white-space: normal; }
+.acmp-help-title { font-size: 18px; -unity-font-style: bold; margin: 12px 10px; }
+.acmp-help-footer { padding: 8px 12px; flex-shrink: 0; }

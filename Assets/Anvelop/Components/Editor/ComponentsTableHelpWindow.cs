@@ -1,0 +1,119 @@
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Anvelop.Components.Editor
+{
+    internal sealed class ComponentsTableHelpWindow : EditorWindow
+    {
+        private sealed class Topic
+        {
+            internal readonly string Title;
+            internal readonly (string Title, string Text)[] Entries;
+            internal Topic(string title, params (string Title, string Text)[] entries)
+            { Title = title; Entries = entries; }
+        }
+
+        private static readonly Topic[] Topics =
+        {
+            new Topic("Quick start",
+                ("1. Choose your assets", "Asset type chooses which assets appear in the table. Each row is one asset; each column is a component field."),
+                ("2. Find the rows you need", "Type an asset name or part of its path in the search field. The bottom bar shows how many rows match."),
+                ("3. Edit one value", "Double-click a cell or select it and press F2. Enter or Escape closes its editor. Use Edit → Undo to undo a change."),
+                ("4. Edit several values", "Select cells of the same value type. Enter a value in the bar below the table, then click Apply to N cells."),
+                ("Keep scrolling fast", "Leave Simple view enabled for large tables. It shows text previews and opens a full editor only when you edit a cell. The yellow button means it is on.")),
+            new Topic("Selection",
+                ("Select cells", "Click a cell. Ctrl/Cmd-click adds or removes a cell. Shift-click selects a range; dragging selects a rectangle."),
+                ("Select a whole field", "Click its column heading, or select a cell and choose Selection → Select column."),
+                ("Select asset rows", "Click an asset name. Ctrl/Cmd-click adds rows; Shift-click selects a range. Click the Asset heading to select all visible rows."),
+                ("Use the Selection menu", "All assets selects every visible row. No assets clears the selection. Invert assets swaps selected and unselected rows. Select in Project highlights selected assets in Unity."),
+                ("Clear the selection", "Selection → Clear cells clears only cells. Escape clears both cells and asset rows. If search suggestions are open, the first Escape closes them.")),
+            new Topic("Editing",
+                ("Edit one cell", "Double-click it, click an already selected cell again, or press F2. Enter or Escape closes the editor; Escape does not undo a value you already changed."),
+                ("Apply one value to several cells", "Select cells with the same value type, then use the input below the table and Apply to N cells. Enter from the table focuses this input."),
+                ("Move between cells", "Arrow keys move the selection. Tab moves to the next cell. Shift+arrow extends the selected range."),
+                ("Edit complex values", "Click Edit… to open arrays and other complex fields in the Inspector pane. Add component creates a component that is missing from that row."),
+                ("Undo or redo", "Use Edit → Undo / Redo, or Unity's usual keyboard shortcuts. Paste and Apply each create one Undo step.")),
+            new Topic("Filtering",
+                ("Search by name or path", "Type one or more words. Every word must match the asset name or path; letter case does not matter."),
+                ("Compare a number", "amount > 20 finds values above 20. ammo.amount <= 3 finds ammo values of 3 or less."),
+                ("Find text", "title ~ gun finds text containing gun. title !~ gun excludes it. Use quotes for spaces, for example title ~ \"laser gun\"."),
+                ("Match a value", "Use = for an exact match and != to exclude it. The number comparisons are >, >=, < and <=."),
+                ("Choose the right field", "If multiple components have the same field name, add the component name: ammo.amount. Warnings next to search explain conditions the table cannot use."),
+                ("Use suggestions", "Up/Down chooses a suggestion. Enter or Tab inserts it. Escape closes the list.")),
+            new Topic("Copy & export",
+                ("Copy or paste cells", "Ctrl/Cmd+C copies selected cells. Ctrl/Cmd+V pastes. You can also use Edit → Copy / Paste or paste a block copied from Excel."),
+                ("Fill a selection", "Copy one value, select several cells, and paste. A copied block starts at the cell you selected first and must fit within the visible table."),
+                ("Export whole rows", "File → Export TSV copies selected asset rows, including column headings. If no rows are selected, it copies all visible rows. Paste the result into Excel or another spreadsheet."),
+                ("More clipboard options", "Right-click a cell for field, component and shared-link options. Ctrl/Cmd+Shift+V opens Paste Special."),
+                ("Check the result", "The bottom bar reports copy, paste and export results. If a paste contains an invalid or read-only target, the whole paste is cancelled.")),
+            new Topic("Shared values",
+                ("Recognize a shared value", "A shared cell reads its value from another Components Asset. It is read-only in this table. Hover the cell to see its source."),
+                ("Open the source", "Double-click a shared cell to open its source in the Shared Inspector. Changes to that source affect every asset that uses it."),
+                ("Choose another source", "Click ⇄ in the cell. The picker shows which Components Assets contain the required component."),
+                ("Make the value independent", "Right-click the cell and choose Sharing → Make local copy. The asset then owns its own editable value."),
+                ("Repair a broken link", "Broken reference… means the source or its component is missing. Open it to inspect the asset, then choose a valid source or replace the link.")),
+            new Topic("Layout",
+                ("Keep a column visible", "Click the pin in its heading. Pinned columns stay on the left while you scroll. Click the pin again to release it, or use View → Unpin all columns."),
+                ("Scroll sideways", "Use Shift+mouse wheel or a horizontal trackpad gesture. Resize and hide columns using their headings."),
+                ("Open the Inspector", "Click the Inspector tab on the right. Drag the divider to resize the pane. Double-click an asset name to inspect only that asset."),
+                ("Choose what to inspect", "Inspector edits selected asset rows. Shared Inspector edits the shared source. Clicking a cell points the pane at that component without opening the pane."),
+                ("Read the bottom bar", "It shows visible/total assets, selected rows, selected cells and the latest operation message. Hover a shortened message to read it in full."))
+        };
+
+        [SerializeField] private int _topic;
+        private readonly List<Button> _buttons = new List<Button>();
+        private ScrollView _content;
+
+        internal static void Open() => GetWindow<ComponentsTableHelpWindow>(true, "Table help", true);
+
+        private void OnEnable()
+        {
+            minSize = new Vector2(560, 400);
+            if (position.width < minSize.x || position.height < minSize.y)
+                position = new Rect(position.x, position.y, 720, 600);
+        }
+
+        public void CreateGUI()
+        {
+            var root = rootVisualElement;
+            root.Clear(); _buttons.Clear();
+            ComponentsEditorUI.ApplyTheme(root);
+            root.AddToClassList("acmp-table-help-window");
+            root.Add(ComponentsEditorUI.Header("Asset table guide", "Choose a topic on the left. You can keep this window open while working."));
+            var body = new VisualElement(); body.AddToClassList("acmp-help-body");
+            var navigation = new VisualElement { name = "helpTopics" };
+            navigation.AddToClassList("acmp-help-navigation");
+            for (var i = 0; i < Topics.Length; i++)
+            {
+                var index = i;
+                var button = ComponentsEditorUI.Button(Topics[i].Title, () => ShowTopic(index));
+                button.AddToClassList("acmp-help-topic");
+                _buttons.Add(button); navigation.Add(button);
+            }
+            _content = new ScrollView(ScrollViewMode.Vertical) { name = "helpContent" };
+            _content.AddToClassList("acmp-help-content");
+            body.Add(navigation); body.Add(_content); root.Add(body);
+            var shortcuts = ComponentsEditorUI.Text("Shortcuts: use Cmd on macOS, Ctrl on Windows or Linux.", "acmp-muted");
+            shortcuts.AddToClassList("acmp-help-footer"); root.Add(shortcuts);
+            ShowTopic(Mathf.Clamp(_topic, 0, Topics.Length - 1));
+        }
+
+        private void ShowTopic(int index)
+        {
+            _topic = index;
+            for (var i = 0; i < _buttons.Count; i++)
+                _buttons[i].EnableInClassList("acmp-help-topic-active", i == index);
+            _content.Clear();
+            var title = ComponentsEditorUI.Text(Topics[index].Title);
+            title.AddToClassList("acmp-help-title"); _content.Add(title);
+            foreach (var entry in Topics[index].Entries)
+            {
+                var section = ComponentsEditorUI.Section(entry.Title);
+                section.Add(ComponentsEditorUI.Text(entry.Text)); _content.Add(section);
+            }
+            _content.scrollOffset = Vector2.zero;
+        }
+    }
+}

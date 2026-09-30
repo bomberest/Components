@@ -41,15 +41,7 @@ namespace Anvelop.Components.Editor
             ShowDetails(); QueueGroupLayout();
         }
 
-        private void ShowTableHelp()
-        {
-            EditorUtility.DisplayDialog("Table controls",
-                "SELECTION\nClick a cell to select it. Shift-click or drag selects a range. Ctrl / Cmd-click adds or removes cells. Click a field header to select its column. Use Select for asset rows. Double-click an asset name to open that asset alone in the Inspector pane.\n\n" +
-                "FILTER\nWords match the asset name or path, and every word must match. Value conditions compare component fields: amount > 20, ammo.amount <= 3, title ~ gun, prefab = Gun. Operators are = != > >= < <= for values and ~ / !~ for text that contains or excludes. Put the component name in front when several components share a field name, and quote values that contain spaces. Suggestions appear while typing: Up / Down picks one, Enter or Tab completes it and Escape closes the list.\n\n" +
-                "EDITING\nClick a selected cell again, double-click, or press F2 to edit. Enter focuses the common-value bar. Arrows / Tab move between cells; Escape clears selection. A shared cell has nothing to edit, so the same gesture opens its source in the Inspector pane.\n\n" +
-                "CLIPBOARD\nCtrl / Cmd+C and V copy and paste. Add Shift to copy a component link or open Paste Special. Right-click a cell for more actions. Export copies the selected rows, or every visible row when nothing is selected, as tab-separated text for Excel, with a header and every value written with ToString.\n\n" +
-                "LAYOUT\nUse the pin in any header to keep that column on the left. Shift + mouse wheel or a horizontal trackpad gesture scrolls columns. The right-hand Inspector tab opens the selection editor; drag its divider to resize. Its Row inspector tab edits the selected assets, and the Shared Inspector tab inspects the source of a shared component: double-click a shared cell to open the pane on that source, or use Sharing / Open source. A single click on a cell keeps the row selection and only points the pane at that component; the tab, Edit… and the Open source commands open the pane as well. The cell button instead opens Choose Shared Source, which lists the Components Assets and marks whether each one owns the component.", "Got it");
-        }
+        private void ShowTableHelp() => ComponentsTableHelpWindow.Open();
 
         private VisualElement CreateColumnHeader(string key, string title, Type type, string path, bool complex)
         {

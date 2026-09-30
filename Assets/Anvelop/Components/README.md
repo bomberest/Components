@@ -311,8 +311,13 @@ same, and **Escape** closes the list before it would clear the table selection.
 Every column header has a pin button. Pinned columns move to the left and remain
 visible while scrolling; click the pin again to release a column, or use
 **View → Unpin all columns**. Names are pinned by default. Pin choices and the
-Inspector state survive an editor reload. **Help → Table controls** opens the control and
-keyboard reference. The common-value bar appears below the table only while cells
+Inspector state survive an editor reload.
+
+**Help → Table controls** opens a separate, resizable guide with topic navigation,
+short instructions, filter examples and keyboard shortcuts. Keep it open next to
+the table while working.
+
+The common-value bar appears below the table only while cells
 are selected, keeping the grid steady during range selection.
 Asset counts, selected row/cell counts and clipboard messages appear in the bottom
 status bar. The filter toolbar contains the search field and filter warnings.
