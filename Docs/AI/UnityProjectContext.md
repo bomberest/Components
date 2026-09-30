@@ -233,3 +233,17 @@ Inspected 2026-09-25, starting commit `7825bcd`.
   arrays by length, numeric/vector values by value and missing cells last in both
   directions. Reordering finishes active editors and focuses the table before
   recycled controls are rebound, preventing typing into a different owner.
+
+- View/Theme provides Unity Editor (default), VS Code Dark/Light, Dracula, Nord and
+  One Dark adaptations. ComponentsTableThemes persists the id in per-project
+  EditorPrefs and notifies table/help windows. Applying colors only changes root
+  classes and attaches ComponentsTableThemes.uss; native cells/buffers stay bound.
+  Scoped palette selectors also override variables on nested acmp-root inspectors,
+  without changing standalone component inspectors. Theme commands skip the normal
+  command refresh and show dynamic checked status. Pinned header backgrounds/icons
+  are updated after style resolution. Integration checks verify actual text contrast,
+  editor identity, unchanged values/selection, help synchronization and reopening.
+  Group tint is scoped to group headers so cells retain opaque row backgrounds
+  across every palette. Simple view's inner toggle input stays transparent; the
+  outer control owns its amber highlight. Regression checks cover all rendered
+  row/group combinations and the toggle's internal backgrounds.

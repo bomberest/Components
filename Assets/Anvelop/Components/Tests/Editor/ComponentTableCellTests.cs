@@ -648,6 +648,122 @@ namespace Anvelop.Components.Tests
             yield return WaitFor(() => Cost(1) == 35 && Cell(assets[1], typeof(Cost), "_amount").Q<Label>("cellPreview").text == "35");
         }
 
+        [UnityTest]
+        public IEnumerator Themes_NativeEditors_KeepTargetsAndReadableColors() => ExerciseThemes(false);
+
+        [UnityTest]
+        public IEnumerator Themes_SimpleView_KeepTargetsAndReadableColors() => ExerciseThemes(true);
+
+        private IEnumerator ExerciseThemes(bool simple)
+        {
+            var key = ComponentsTableThemes.PreferenceKey;
+            var hadPreference = EditorPrefs.HasKey(key);
+            var previous = EditorPrefs.GetString(key);
+            ComponentsTableHelpWindow help = null;
+            try
+            {
+                window.rootVisualElement.Q<ToolbarToggle>("simpleView").value = simple;
+                yield return Ready(assets[1], typeof(Cost), "_amount");
+                Pick(assets[1], typeof(Cost), "_amount");
+                var inspectorToggle = window.rootVisualElement.Q<Button>("showInspector");
+                if (!inspectorToggle.ClassListContains("acmp-inspector-open")) Click(inspectorToggle);
+                var inspector = window.rootVisualElement.Q<ScrollView>("selectionEditor");
+                IntegerField inspectorField = null;
+                yield return WaitFor(() => (inspectorField = inspector.Query<VisualElement>(className: "acmp-row").ToList()
+                    .FirstOrDefault(row => row.userData as Type == typeof(Cost))?.Q<IntegerField>())?.worldBound.width > 0);
+                var originalCells = Table.Query<PropertyField>().ToList();
+                var buffers = Resources.FindObjectsOfTypeAll<ComponentEditBuffer>().Length;
+                help = EditorWindow.GetWindow<ComponentsTableHelpWindow>(true, "Table help", true);
+                yield return null;
+                foreach (var theme in ComponentsTableThemes.Choices)
+                {
+                    ExecuteMenu("View", "Theme/" + theme.Label);
+                    yield return null; yield return null;
+                    Assert.AreEqual(theme.Id, ComponentsTableThemes.Current.Id);
+                    Assert.AreSame(assets[1], window.GetContext().SelectedCells.Single().Owner);
+                    Assert.AreEqual(11, Cost(1));
+                    Assert.AreEqual(buffers, Resources.FindObjectsOfTypeAll<ComponentEditBuffer>().Length);
+                    CollectionAssert.AreEquivalent(originalCells, Table.Query<PropertyField>().ToList());
+                    var menu = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:View");
+                    var actions = menu.menu.MenuItems().OfType<DropdownMenuAction>().Where(action => action.name.StartsWith("Theme/")).ToArray();
+                    foreach (var action in actions) action.UpdateActionStatus(null);
+                    Assert.AreEqual("Theme/" + theme.Label, actions.Single(action => (action.status & DropdownMenuAction.Status.Checked) != 0).name);
+                    if (theme.Id == "unity") { Assert.IsFalse(window.rootVisualElement.ClassListContains("acmp-table-themed")); continue; }
+                    Assert.IsTrue(help.rootVisualElement.ClassListContains(theme.ClassName));
+                    Assert.AreEqual(window.rootVisualElement.resolvedStyle.backgroundColor, help.rootVisualElement.resolvedStyle.backgroundColor);
+                    foreach (var renderedCell in Table.Query<VisualElement>(className: "acmp-table-cell").ToList().Where(item => item.worldBound.width > 0))
+                    {
+                        Assert.AreEqual(1f, renderedCell.resolvedStyle.backgroundColor.a, 0.001f,
+                            theme.Label + " row backgrounds must not expose Unity's underlying dark stripes: " + renderedCell.name);
+                        if (simple && renderedCell.Q<Label>("cellPreview") is Label text)
+                            Assert.GreaterOrEqual(Contrast(text.resolvedStyle.color, renderedCell.resolvedStyle.backgroundColor), 4.5,
+                                theme.Label + " every row and column group should remain readable: " + renderedCell.name);
+                    }
+                    var cell = Cell(assets[1], typeof(Cost), "_amount");
+                    var value = simple ? (VisualElement)cell.Q<Label>("cellPreview") : cell.Q<IntegerField>().Q("unity-text-input");
+                    var background = simple ? cell.resolvedStyle.backgroundColor : value.resolvedStyle.backgroundColor;
+                    Assert.GreaterOrEqual(Contrast(value.resolvedStyle.color, background), 4.5, theme.Label + " cell text should remain readable.");
+                    var inspectorInput = inspectorField.Q("unity-text-input");
+                    Assert.GreaterOrEqual(Contrast(inspectorInput.resolvedStyle.color, inspectorInput.resolvedStyle.backgroundColor), 4.5,
+                        theme.Label + " nested Inspector fields should follow the palette.");
+                    Assert.AreEqual(value.resolvedStyle.color, inspectorInput.resolvedStyle.color);
+                    var simpleToggle = window.rootVisualElement.Q<ToolbarToggle>("simpleView");
+                    if (simple) Assert.Greater(simpleToggle.resolvedStyle.backgroundColor.r, simpleToggle.resolvedStyle.backgroundColor.b);
+                }
+                window.Close(); window = null;
+                ComponentsTableWindow.OpenFor(new Object[] { assets[0] }, "_components");
+                window = EditorWindow.GetWindow<ComponentsTableWindow>();
+                window.rootVisualElement.Q<ToolbarSearchField>("assetFilter").value = folder;
+                yield return Ready(assets[0], typeof(Cost), "_amount");
+                Assert.IsTrue(window.rootVisualElement.ClassListContains("acmp-theme-one-dark"), "Reopening must restore the saved theme.");
+                ExecuteMenu("View", "Theme/Unity Editor");
+                yield return null;
+                Assert.IsFalse(window.rootVisualElement.ClassListContains("acmp-table-themed"));
+            }
+            finally
+            {
+                if (help != null) help.Close();
+                if (hadPreference) EditorPrefs.SetString(key, previous);
+                else EditorPrefs.DeleteKey(key);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Themes_SimpleView_HighlightCoversToggleWithoutInnerBackground()
+        {
+            var key = ComponentsTableThemes.PreferenceKey;
+            var hadPreference = EditorPrefs.HasKey(key);
+            var previous = EditorPrefs.GetString(key);
+            try
+            {
+                window.rootVisualElement.Q<ToolbarToggle>("simpleView").value = true;
+                yield return Ready(assets[0], typeof(Cost), "_amount");
+                foreach (var theme in ComponentsTableThemes.Choices.Where(item => item.Id != "unity"))
+                {
+                    ExecuteMenu("View", "Theme/" + theme.Label);
+                    yield return null; yield return null;
+                    var toggle = window.rootVisualElement.Q<ToolbarToggle>("simpleView");
+                    Assert.Greater(toggle.resolvedStyle.backgroundColor.a, 0f, theme.Label + " should highlight the whole toggle.");
+                    foreach (var child in toggle.Query<VisualElement>().ToList().Where(item => item != toggle))
+                        Assert.AreEqual(0f, child.resolvedStyle.backgroundColor.a, 0.001f,
+                            theme.Label + " must not add a separate background under the text: " + string.Join(" ", child.GetClasses()));
+                }
+            }
+            finally
+            {
+                if (hadPreference) EditorPrefs.SetString(key, previous);
+                else EditorPrefs.DeleteKey(key);
+            }
+        }
+
+        private static double Contrast(Color a, Color b)
+        {
+            Func<float, double> linear = value => value <= 0.04045f ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
+            Func<Color, double> luminance = color => 0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b);
+            var first = luminance(a); var second = luminance(b);
+            return (Math.Max(first, second) + 0.05) / (Math.Min(first, second) + 0.05);
+        }
+
         private void ExecuteMenu(string menu, string action) => window.rootVisualElement.Q<ToolbarMenu>("tableMenu:" + menu).menu.MenuItems()
             .OfType<DropdownMenuAction>().Single(item => item.name == action).Execute();
 

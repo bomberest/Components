@@ -1,0 +1,206 @@
+/* IDE-inspired palettes. Source links and UI adaptations are documented in README.md. */
+
+.acmp-theme-vscode-dark,
+.acmp-theme-vscode-dark .acmp-root {
+    --acmp-background: #1F1F1F;
+    --acmp-panel: #181818;
+    --acmp-table-row: #1F1F1F;
+    --acmp-table-row-alt: #252526;
+    --acmp-border: #3C3C3C;
+    --acmp-muted: #9D9D9D;
+    --acmp-hover: #2B2B2B;
+    --acmp-accent: #0078D4;
+    --acmp-list-text: #CCCCCC;
+    --acmp-list-selection: #264F78;
+    --acmp-warn: #E2C08D;
+    --acmp-input: #313131;
+    --acmp-control: #313131;
+    --acmp-primary-text: #FFFFFF;
+    --acmp-simple-background: rgba(226, 178, 84, 0.18);
+    --acmp-simple-hover: rgba(226, 178, 84, 0.28);
+    --acmp-group-alt: rgba(0, 120, 212, 0.08);
+}
+
+.acmp-theme-vscode-light,
+.acmp-theme-vscode-light .acmp-root {
+    --acmp-background: #FFFFFF;
+    --acmp-panel: #F8F8F8;
+    --acmp-table-row: #FFFFFF;
+    --acmp-table-row-alt: #F2F2F2;
+    --acmp-border: #CECECE;
+    --acmp-muted: #616161;
+    --acmp-hover: #E5EBF1;
+    --acmp-accent: #005FB8;
+    --acmp-list-text: #3B3B3B;
+    --acmp-list-selection: #D6E8F7;
+    --acmp-warn: #895503;
+    --acmp-input: #FFFFFF;
+    --acmp-control: #F0F0F0;
+    --acmp-primary-text: #FFFFFF;
+    --acmp-simple-background: rgba(187, 128, 9, 0.18);
+    --acmp-simple-hover: rgba(187, 128, 9, 0.28);
+    --acmp-group-alt: rgba(0, 95, 184, 0.08);
+}
+
+.acmp-theme-dracula,
+.acmp-theme-dracula .acmp-root {
+    --acmp-background: #282A36;
+    --acmp-panel: #21222C;
+    --acmp-table-row: #282A36;
+    --acmp-table-row-alt: #30323E;
+    --acmp-border: #44475A;
+    --acmp-muted: #A4ABC1;
+    --acmp-hover: #3A3D4E;
+    --acmp-accent: #BD93F9;
+    --acmp-list-text: #F8F8F2;
+    --acmp-list-selection: #44475A;
+    --acmp-warn: #F1FA8C;
+    --acmp-input: #21222C;
+    --acmp-control: #343746;
+    --acmp-primary-text: #21222C;
+    --acmp-simple-background: rgba(241, 250, 140, 0.18);
+    --acmp-simple-hover: rgba(241, 250, 140, 0.28);
+    --acmp-group-alt: rgba(189, 147, 249, 0.08);
+}
+
+.acmp-theme-nord,
+.acmp-theme-nord .acmp-root {
+    --acmp-background: #2E3440;
+    --acmp-panel: #3B4252;
+    --acmp-table-row: #2E3440;
+    --acmp-table-row-alt: #343B49;
+    --acmp-border: #4C566A;
+    --acmp-muted: #B2BCCF;
+    --acmp-hover: #434C5E;
+    --acmp-accent: #88C0D0;
+    --acmp-list-text: #ECEFF4;
+    --acmp-list-selection: #434C5E;
+    --acmp-warn: #EBCB8B;
+    --acmp-input: #3B4252;
+    --acmp-control: #434C5E;
+    --acmp-primary-text: #2E3440;
+    --acmp-simple-background: rgba(235, 203, 139, 0.18);
+    --acmp-simple-hover: rgba(235, 203, 139, 0.28);
+    --acmp-group-alt: rgba(136, 192, 208, 0.08);
+}
+
+.acmp-theme-one-dark,
+.acmp-theme-one-dark .acmp-root {
+    --acmp-background: #282C34;
+    --acmp-panel: #21252B;
+    --acmp-table-row: #282C34;
+    --acmp-table-row-alt: #2C313A;
+    --acmp-border: #3B4048;
+    --acmp-muted: #9AA3B2;
+    --acmp-hover: #333B46;
+    --acmp-accent: #61AFEF;
+    --acmp-list-text: #ABB2BF;
+    --acmp-list-selection: #3E4451;
+    --acmp-warn: #E5C07B;
+    --acmp-input: #21252B;
+    --acmp-control: #323842;
+    --acmp-primary-text: #21252B;
+    --acmp-simple-background: rgba(229, 192, 123, 0.18);
+    --acmp-simple-hover: rgba(229, 192, 123, 0.28);
+    --acmp-group-alt: rgba(97, 175, 239, 0.08);
+}
+
+
+.acmp-table-themed {
+    background-color: var(--acmp-background);
+    color: var(--acmp-list-text);
+}
+
+.acmp-table-themed .unity-label,
+.acmp-table-themed .unity-base-field__label,
+.acmp-table-themed .unity-toggle__text,
+.acmp-table-themed .unity-toolbar-menu__text {
+    color: var(--acmp-list-text);
+}
+
+.acmp-table-themed .unity-toolbar,
+.acmp-table-themed .acmp-window-toolbar,
+.acmp-table-themed .unity-multi-column-header,
+.acmp-table-themed .unity-multi-column-header__column {
+    background-color: var(--acmp-panel);
+    border-color: var(--acmp-border);
+}
+
+.acmp-table-themed .unity-base-field__input,
+.acmp-table-themed .unity-base-text-field__input {
+    background-color: var(--acmp-input);
+    border-color: var(--acmp-border);
+    color: var(--acmp-list-text);
+    --unity-cursor-color: var(--acmp-list-text);
+}
+.acmp-table-themed .unity-base-text-field__input > .unity-text-element { color: var(--acmp-list-text); }
+.acmp-table-themed .unity-base-field:focus > .unity-base-field__input { border-color: var(--acmp-accent); }
+
+.acmp-table-themed .unity-button,
+.acmp-table-themed .unity-toolbar-menu,
+.acmp-table-themed .unity-toolbar-toggle {
+    background-color: var(--acmp-control);
+    border-color: var(--acmp-border);
+    color: var(--acmp-list-text);
+}
+.acmp-table-themed .unity-button:hover,
+.acmp-table-themed .unity-toolbar-menu:hover,
+.acmp-table-themed .unity-toolbar-toggle:hover { background-color: var(--acmp-hover); }
+.acmp-table-themed .unity-button:disabled { color: var(--acmp-muted); }
+.acmp-table-themed .acmp-button.acmp-primary {
+    background-color: var(--acmp-accent);
+    border-color: var(--acmp-accent);
+    color: var(--acmp-primary-text);
+}
+.acmp-table-themed .acmp-button.acmp-primary:disabled { background-color: var(--acmp-panel); color: var(--acmp-muted); }
+
+.acmp-table-themed .unity-scroller { background-color: var(--acmp-panel); }
+.acmp-table-themed .unity-base-slider__tracker { background-color: var(--acmp-panel); }
+.acmp-table-themed .unity-base-slider__dragger { background-color: var(--acmp-control); border-color: var(--acmp-border); }
+.acmp-table-themed .unity-base-slider__dragger:hover { background-color: var(--acmp-hover); }
+.acmp-table-themed .unity-collection-view__item--selected { background-color: var(--acmp-list-selection); }
+.acmp-table-themed .unity-help-box { background-color: var(--acmp-panel); border-color: var(--acmp-border); }
+.acmp-table-themed .acmp-table-feedback > .unity-help-box { background-color: transparent; }
+
+.acmp-table-themed .acmp-muted,
+.acmp-table-themed .acmp-description,
+.acmp-table-themed .acmp-brand,
+.acmp-table-themed .acmp-table-feedback .unity-help-box__label { color: var(--acmp-muted); }
+.acmp-table-themed .acmp-warn-text { color: var(--acmp-warn); }
+/* Group tint belongs to headers; cell backgrounds must keep opaque row stripes. */
+.acmp-table-themed .acmp-table-group.acmp-table-group-alternate,
+.acmp-table-themed .acmp-pinned-group.acmp-table-group-alternate { background-color: var(--acmp-group-alt); }
+
+.acmp-table-themed .acmp-column-pin,
+.acmp-table-themed .acmp-column-sort {
+    background-color: transparent;
+    border-width: 0;
+    color: var(--acmp-muted);
+}
+.acmp-table-themed .acmp-column-pinned,
+.acmp-table-themed .acmp-column-sorted { color: var(--acmp-accent); }
+.acmp-table-themed .acmp-column-pin:hover,
+.acmp-table-themed .acmp-column-sort:hover { background-color: var(--acmp-hover); }
+
+.acmp-table-themed .acmp-inspector-tab { background-color: transparent; border-color: transparent; color: var(--acmp-muted); }
+.acmp-table-themed .acmp-inspector-tab-active { color: var(--acmp-accent); border-bottom-color: var(--acmp-accent); }
+.acmp-table-themed .acmp-inspector-tab:disabled { color: var(--acmp-muted); border-bottom-color: transparent; }
+.acmp-table-themed .acmp-help-topic-active { background-color: var(--acmp-hover); color: var(--acmp-accent); border-color: var(--acmp-accent); }
+.acmp-table-themed .acmp-inspector-open { background-color: var(--acmp-hover); color: var(--acmp-accent); }
+.acmp-table-themed .acmp-simple-view-active {
+    background-color: var(--acmp-simple-background);
+    border-color: var(--acmp-warn);
+    color: var(--acmp-warn);
+}
+.acmp-table-themed .acmp-simple-view-active:hover { background-color: var(--acmp-simple-hover); }
+.acmp-table-themed .acmp-simple-view-active > .unity-toggle__text { color: var(--acmp-warn); }
+/* ToolbarToggle's input wraps its text. Let the outer toggle own the highlight. */
+.acmp-table-themed .acmp-simple-view > .unity-base-field__input,
+.acmp-table-themed .acmp-simple-view .unity-toggle__text { background-color: transparent; }
+
+.acmp-table-themed .unity-base-popup-field__arrow,
+.acmp-table-themed .unity-toggle__checkmark,
+.acmp-table-themed .unity-toolbar-menu__arrow,
+.acmp-table-themed .unity-object-field__selector {
+    -unity-background-image-tint-color: var(--acmp-list-text);
+}

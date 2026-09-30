@@ -276,6 +276,17 @@ clipboard operations, pinned columns and the Inspector remain available. Complex
 fields use **Edit…** to open the Inspector. Long text previews are limited to 256
 characters; editing and copying still use the full value.
 
+Choose **View → Theme** to change the table's colors. Options are **Unity Editor**
+(the default), **VS Code Dark**, **VS Code Light**, **Dracula**, **Nord** and **One Dark**.
+The checked item is active; changes apply immediately to the table, its Inspector
+and the guide. Your choice is saved for this project across window closes and
+Editor restarts. Switching colors keeps sorting, selection and cell editors.
+These are UI adaptations of the original palettes:
+[VS Code](https://github.com/microsoft/vscode/tree/main/extensions/theme-defaults/themes),
+[Dracula](https://spec.draculatheme.com/),
+[Nord](https://www.nordtheme.com/docs/colors-and-palettes/),
+[One Dark](https://github.com/atom/one-dark-syntax/blob/master/styles/colors.less).
+
 Rows are assets; columns are serialized component fields, with two-line headers
 showing component and field names. Resize or hide columns using the native header
 controls; wide tables scroll horizontally. Each heading has a sort button:

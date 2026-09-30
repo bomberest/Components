@@ -55,6 +55,7 @@ namespace Anvelop.Components.Editor
                 ("Make the value independent", "Right-click the cell and choose Sharing → Make local copy. The asset then owns its own editable value."),
                 ("Repair a broken link", "Broken reference… means the source or its component is missing. Open it to inspect the asset, then choose a valid source or replace the link.")),
             new Topic("Layout",
+                ("Choose a color theme", "View → Theme offers VS Code Dark/Light, Dracula, Nord and One Dark. Unity Editor follows Unity's standard colors. The checked theme is active; your choice is saved for this project. The table, Inspector and this guide update immediately."),
                 ("Sort rows", "Click ↕ in any heading to sort by that column. Click again to reverse; ↑ and ↓ show the active direction. The default is name order: w 11, w 109, w 111. Numbers in names are compared as numbers. Missing values stay at the bottom; arrays sort by item count."),
                 ("Keep a column visible", "Click the pin in its heading. Pinned columns stay on the left while you scroll. Click the pin again to release it, or use View → Unpin all columns."),
                 ("Scroll sideways", "Use Shift+mouse wheel or a horizontal trackpad gesture. Resize and hide columns using their headings."),
@@ -71,16 +72,20 @@ namespace Anvelop.Components.Editor
 
         private void OnEnable()
         {
+            ComponentsTableThemes.Changed += ThemeChanged;
             minSize = new Vector2(560, 400);
             if (position.width < minSize.x || position.height < minSize.y)
                 position = new Rect(position.x, position.y, 720, 600);
         }
 
+        private void OnDisable() => ComponentsTableThemes.Changed -= ThemeChanged;
+        private void ThemeChanged() => ComponentsTableThemes.Apply(rootVisualElement);
+
         public void CreateGUI()
         {
             var root = rootVisualElement;
             root.Clear(); _buttons.Clear();
-            ComponentsEditorUI.ApplyTheme(root);
+            ComponentsTableThemes.Apply(root);
             root.AddToClassList("acmp-table-help-window");
             root.Add(ComponentsEditorUI.Header("Asset table guide", "Choose a topic on the left. You can keep this window open while working."));
             var body = new VisualElement(); body.AddToClassList("acmp-help-body");

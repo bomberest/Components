@@ -13,10 +13,11 @@ namespace Anvelop.Components.Editor
             internal readonly Action<ComponentsTableContext> Execute;
             internal readonly Predicate<ComponentsTableContext> Validate;
             internal readonly int Priority;
+            internal readonly bool RefreshAfterExecute;
 
             internal Command(string path, Action<ComponentsTableContext> execute,
-                Predicate<ComponentsTableContext> validate, int priority = 100)
-            { Path = path; Execute = execute; Validate = validate; Priority = priority; }
+                Predicate<ComponentsTableContext> validate, int priority = 100, bool refreshAfterExecute = true)
+            { Path = path; Execute = execute; Validate = validate; Priority = priority; RefreshAfterExecute = refreshAfterExecute; }
 
             public void Dispose()
             {

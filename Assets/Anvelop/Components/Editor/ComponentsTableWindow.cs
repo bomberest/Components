@@ -84,6 +84,7 @@ namespace Anvelop.Components.Editor
             Undo.undoRedoPerformed += ValuesChanged;
             ObjectChangeEvents.changesPublished += ObjectsChanged;
             ComponentsTableExtensions.Changed += RebuildMenuBar;
+            ComponentsTableThemes.Changed += TableThemeChanged;
         }
 
         private void OnDisable()
@@ -92,11 +93,22 @@ namespace Anvelop.Components.Editor
             Undo.undoRedoPerformed -= ValuesChanged;
             ObjectChangeEvents.changesPublished -= ObjectsChanged;
             ComponentsTableExtensions.Changed -= RebuildMenuBar;
+            ComponentsTableThemes.Changed -= TableThemeChanged;
             _menuBar = null;
             ReleaseDetails();
             ReleaseCellDraft();
             ReleaseCells();
             _simpleRows.Clear();
+        }
+
+        private void TableThemeChanged()
+        {
+            ComponentsTableThemes.Apply(rootVisualElement);
+            rootVisualElement.schedule.Execute(() =>
+            {
+                QueueGroupLayout();
+                foreach (var icon in rootVisualElement.Query(className: "acmp-pin-icon").ToList()) icon.MarkDirtyRepaint();
+            }).ExecuteLater(30);
         }
 
         private void ProjectChanged() => QueueRefresh(true);
@@ -134,7 +146,7 @@ namespace Anvelop.Components.Editor
             root.UnregisterCallback<KeyDownEvent>(TableEscape, TrickleDown.TrickleDown);
             root.RegisterCallback<KeyDownEvent>(TableEscape, TrickleDown.TrickleDown);
             _groupLayoutQueued = false;
-            ComponentsEditorUI.ApplyTheme(root);
+            ComponentsTableThemes.Apply(root);
             root.AddToClassList("acmp-table-window");
             _menuBar = new Toolbar { name = "tableMenuBar" };
             root.Add(_menuBar);

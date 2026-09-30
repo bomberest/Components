@@ -12,12 +12,12 @@ namespace Anvelop.Components.Editor
     public sealed partial class ComponentsTableWindow
     {
         private Toolbar _menuBar;
-        internal static readonly HashSet<string> BuiltInMenuPaths = new HashSet<string>
+        internal static readonly HashSet<string> BuiltInMenuPaths = new HashSet<string>(new[]
         {
             "File/Refresh", "File/Export TSV", "Edit/Undo", "Edit/Redo", "Edit/Copy", "Edit/Paste",
             "Selection/All assets", "Selection/No assets", "Selection/Invert assets", "Selection/Clear cells",
             "Selection/Select in Project", "Selection/Select column", "View/Unpin all columns", "Help/Table controls"
-        };
+        }.Concat(ComponentsTableThemes.Choices.Select(theme => ComponentsTableThemes.MenuPrefix + theme.Label)));
 
         /// <summary>Capture this window's current rows and cell selection for an editor extension.</summary>
         public ComponentsTableContext GetContext() => new ComponentsTableContext(this, AssetType, _containerPath,
@@ -41,6 +41,12 @@ namespace Anvelop.Components.Editor
             yield return new ComponentsTableExtensions.Command("Selection/Select column", _ => SelectCellColumn(), context => context.SelectedCells.Count > 0, 5);
             yield return new ComponentsTableExtensions.Command("View/Unpin all columns", _ => ClearColumnPins(), _ => _pinAssetNames || _pinnedColumnKeys.Count > 0, 0);
             yield return new ComponentsTableExtensions.Command("Help/Table controls", _ => ShowTableHelp(), null, 0);
+            for (var i = 0; i < ComponentsTableThemes.Choices.Length; i++)
+            {
+                var theme = ComponentsTableThemes.Choices[i];
+                yield return new ComponentsTableExtensions.Command(ComponentsTableThemes.MenuPrefix + theme.Label,
+                    _ => ComponentsTableThemes.Set(theme.Id), null, 10 + i, false);
+            }
         }
 
         private void RebuildMenuBar()
@@ -53,9 +59,17 @@ namespace Anvelop.Components.Editor
                 foreach (var command in group.OrderBy(item => item.Priority).ThenBy(item => item.Path, StringComparer.Ordinal))
                     menu.menu.AppendAction(command.Path.Substring(group.Key.Length + 1),
                         _ => ExecuteMenuCommand(command),
-                        _ => CanExecuteMenuCommand(command) ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled);
+                        _ => MenuCommandStatus(command));
                 _menuBar.Add(menu);
             }
+        }
+
+        private DropdownMenuAction.Status MenuCommandStatus(ComponentsTableExtensions.Command command)
+        {
+            if (!CanExecuteMenuCommand(command)) return DropdownMenuAction.Status.Disabled;
+            return command.Path == ComponentsTableThemes.MenuPrefix + ComponentsTableThemes.Current.Label
+                ? DropdownMenuAction.Status.Normal | DropdownMenuAction.Status.Checked
+                : DropdownMenuAction.Status.Normal;
         }
 
         private bool CanExecuteMenuCommand(ComponentsTableExtensions.Command command)
@@ -73,7 +87,7 @@ namespace Anvelop.Components.Editor
                 Debug.LogException(exception);
                 ClipboardMessage("Command failed: " + command.Path + ". See Console for details.");
             }
-            finally { QueueRefresh(false); }
+            finally { if (command.RefreshAfterExecute) QueueRefresh(false); }
         }
     }
 }
