@@ -30,13 +30,14 @@ namespace Anvelop.Components.Editor
 
         private readonly struct Column
         {
+            internal readonly ComponentTableCell Field;
             internal readonly Type ComponentType;
             internal readonly string Path;
             internal readonly string Bare;
             internal readonly string Qualified;
             internal readonly Type FieldType;
-            internal Column(Type componentType, string path, string bare, string qualified, Type fieldType)
-            { ComponentType = componentType; Path = path; Bare = bare; Qualified = qualified; FieldType = fieldType; }
+            internal Column(ComponentTableCell field, string bare, string qualified, Type fieldType)
+            { Field = field; ComponentType = field.ComponentType; Path = field.Path; Bare = bare; Qualified = qualified; FieldType = fieldType; }
         }
 
         internal static Completion Suggest(string query, int caret, IEnumerable<ComponentTableCell> fields)
@@ -72,27 +73,42 @@ namespace Anvelop.Components.Editor
             return new Completion(start, end, items);
         }
 
+        internal static string Describe(string item, IEnumerable<ComponentTableCell> fields)
+        {
+            if (item == ComponentTableFilter.MissingRequiredKeyword) return "Rows with missing required components";
+            var matched = Match(Columns(fields), item);
+            if (matched.Count == 0) return "Complete this condition";
+            var labels = matched.Select(column => UnityEditor.ObjectNames.NicifyVariableName(column.ComponentType.Name)
+                + " / " + UnityEditor.ObjectNames.NicifyVariableName(column.Path)).Distinct();
+            return (matched.Count > 1 ? "Matches any of: " : "Filter: ") + string.Join("; ", labels);
+        }
+
         private static List<Column> Columns(IEnumerable<ComponentTableCell> fields)
         {
             var columns = new List<Column>();
             if (fields == null) return columns;
-            foreach (var field in fields)
+            var comparable = fields.Where(field => field != null && !string.IsNullOrEmpty(field.Path) && field.ComponentType != null
+                && AnyOperator(ComponentTableCells.FieldType(field))).ToList();
+            foreach (var field in comparable)
             {
                 if (field == null || string.IsNullOrEmpty(field.Path) || field.ComponentType == null) continue;
                 // Only columns a condition can actually compare are worth suggesting.
                 var fieldType = ComponentTableCells.FieldType(field);
                 if (!AnyOperator(fieldType)) continue;
-                var bare = field.Path[0] == '_' ? field.Path.Substring(1) : field.Path;
-                columns.Add(new Column(field.ComponentType, field.Path, bare,
-                    field.ComponentType.Name + "." + bare, fieldType));
+                var bare = ComponentTableFilter.FriendlyPath(field.Path);
+                columns.Add(new Column(field, bare,
+                    ComponentTableFilter.FriendlyComponentName(field.ComponentType, comparable) + "." + bare, fieldType));
             }
             return columns;
         }
 
         private static bool AnyOperator(Type type) => OrderedOperators.Any(op => ComponentTableFilter.Usable(type, op));
 
-        private static List<Column> Match(List<Column> columns, string name) =>
-            columns.Where(column => ComponentTableFilter.FieldMatches(name, column.ComponentType, column.Path)).ToList();
+        private static List<Column> Match(List<Column> columns, string name)
+        {
+            var fields = ComponentTableFilter.MatchingFields(name, columns.Select(column => column.Field));
+            return columns.Where(column => fields.Contains(column.Field)).ToList();
+        }
 
         private static List<string> Names(List<Column> columns, string token)
         {
@@ -102,18 +118,26 @@ namespace Anvelop.Components.Editor
             foreach (var column in columns)
             {
                 Rank(ranked, column.Bare, key, 0);
-                Rank(ranked, column.Qualified, key, 1);
+                var alias = column.Qualified.Substring(0, column.Qualified.IndexOf('.'));
+                var matched = Match(columns, alias);
+                if (matched.Count == 1 && matched[0].Field == column.Field) Rank(ranked, alias, key, 1);
+                Rank(ranked, column.Qualified, key, 2, column.ComponentType.Name + "." + column.Bare);
             }
             return ranked.OrderBy(item => item.Rank).ThenBy(item => item.Qualified)
                 .ThenBy(item => item.Text, StringComparer.OrdinalIgnoreCase)
                 .Select(item => item.Text).Distinct().Take(MaxSuggestions).ToList();
         }
 
-        private static void Rank(List<(int Rank, int Qualified, string Text)> ranked, string text, string key, int qualified)
+        private static void Rank(List<(int Rank, int Qualified, string Text)> ranked, string text, string key, int qualified, string original = null)
         {
             var normalized = ComponentTableFilter.NormalizeName(text);
             var rank = key.Length == 0 ? 2 : normalized.StartsWith(key, StringComparison.Ordinal) ? 0
                 : normalized.IndexOf(key, StringComparison.Ordinal) >= 0 ? 1 : -1;
+            if (rank < 0 && original != null)
+            {
+                normalized = ComponentTableFilter.NormalizeName(original);
+                rank = normalized.StartsWith(key, StringComparison.Ordinal) ? 0 : normalized.IndexOf(key, StringComparison.Ordinal) >= 0 ? 1 : -1;
+            }
             if (rank >= 0) ranked.Add((rank, qualified, text));
         }
 

@@ -160,7 +160,7 @@ namespace Anvelop.Components.Editor
             {
                 name = "assetFilter", value = _query,
                 tooltip = "Filter assets by name or path. Space-separated words must all match.\n" +
-                    "Compare component values too: amount > 20, ammo.amount <= 3, title ~ gun, prefab = Gun.\n" +
+                    "Compare values with short names: cost > 20, title ~ gun, power.min >= 5. Type a few letters for suggestions.\n" +
                     "Use is:missing to show rows with missing required components."
             };
             search.AddToClassList("acmp-search"); toolbar.Add(search);

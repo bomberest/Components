@@ -309,7 +309,7 @@ word to match. The **Selection** menu contains **All assets / No assets / Invert
 transfers selected assets to Unity. Hidden rows are removed from both kinds of selection.
 Separators distinguish asset-row selection, cell selection and navigation to Project.
 Use **is:missing** to show only rows missing at least one required component.
-**View → Show rows with missing required components** toggles this keyword in the
+**Validation → Show rows with missing required components** toggles this keyword in the
 search field while preserving the rest of the query. Combine it with names, paths
 and value conditions. Requirements come from valid profiles matching the exact
 asset type and Components field, including parent profiles. Valid shared references
@@ -345,6 +345,16 @@ and quoted values keep spaces. A row only matches a condition when the component
 that owns the field exists on it, shared components are compared through their
 resolved value, and fields that cannot be compared — or that match no column — are
 reported below the search box.
+
+Short names are available directly in the search field: **cost > 20**,
+**title ~ gun**, **power.min >= 5**. When a component has one comparable field,
+you can use its short name without the field name. Components with several fields
+use `component.field`. Suggestions omit namespaces, leading underscores and
+unnecessary component-name words. They only offer unambiguous component aliases;
+when short names collide, they include more of the component name. Existing full
+component names and serialized field paths remain accepted. Hover a suggestion to
+see the actual column it filters, including all columns covered by a bare field
+name such as `amount`.
 
 While the search box is focused it suggests what can come next: field names, then
 the operators the field supports, then its enum or boolean values. **Up / Down**

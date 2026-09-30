@@ -119,7 +119,7 @@ namespace Anvelop.Components.Editor
             {
                 var row = new Label(items[index]) { focusable = false };
                 row.AddToClassList("acmp-filter-option");
-                row.tooltip = "Complete this condition · Enter or click";
+                row.tooltip = ComponentTableFilterCompletion.Describe(items[index], _columnFields.Values) + "\nEnter, Tab or click to complete";
                 var captured = index;
                 row.RegisterCallback<PointerDownEvent>(evt =>
                 {

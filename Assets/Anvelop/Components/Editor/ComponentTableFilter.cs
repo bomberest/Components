@@ -62,11 +62,12 @@ namespace Anvelop.Components.Editor
         /// <summary>A table column the query can name: component type, field path and its declared type.</summary>
         private readonly struct Column
         {
+            internal readonly ComponentTableCell Field;
             internal readonly Type ComponentType;
             internal readonly string Path;
             internal readonly Type FieldType;
-            internal Column(Type componentType, string path, Type fieldType)
-            { ComponentType = componentType; Path = path; FieldType = fieldType; }
+            internal Column(ComponentTableCell field, Type fieldType)
+            { Field = field; ComponentType = field.ComponentType; Path = field.Path; FieldType = fieldType; }
         }
 
         internal static ComponentTableFilter Compile(string query, string containerPath, IEnumerable<ComponentTableCell> fields, Predicate<Object> missingRequired = null)
@@ -81,7 +82,7 @@ namespace Anvelop.Components.Editor
                 for (var index = token.Index; index < token.Index + token.Length; index++) consumed[index] = true;
             }
             var candidates = fields.Where(field => field != null && !string.IsNullOrEmpty(field.Path))
-                .Select(field => new Column(field.ComponentType, field.Path, ComponentTableCells.FieldType(field)))
+                .Select(field => new Column(field, ComponentTableCells.FieldType(field)))
                 .Where(column => column.ComponentType != null).ToList();
             foreach (Match match in ConditionPattern.Matches(text))
             {
@@ -252,8 +253,46 @@ namespace Anvelop.Components.Editor
             }
         }
 
-        private static List<Column> Resolve(string name, List<Column> candidates) =>
-            candidates.Where(candidate => FieldMatches(name, candidate.ComponentType, candidate.Path)).ToList();
+        private static List<Column> Resolve(string name, List<Column> candidates)
+        {
+            var fields = MatchingFields(name, candidates.Select(column => column.Field));
+            return candidates.Where(column => fields.Contains(column.Field)).ToList();
+        }
+
+        internal static List<ComponentTableCell> MatchingFields(string name, IEnumerable<ComponentTableCell> fields)
+        {
+            var candidates = fields.ToList();
+            var matched = candidates.Where(field => FieldMatches(name, field.ComponentType, field.Path)).ToList();
+            if (matched.Count > 0) return matched;
+            candidates = candidates.Where(field => Usable(ComponentTableCells.FieldType(field), "=")).ToList();
+            var dot = name.IndexOf('.');
+            var componentName = NormalizeName(dot < 0 ? name : name.Substring(0, dot));
+            var types = candidates.Select(field => field.ComponentType).Distinct().Where(type =>
+                NormalizeName(type.Name) == componentName || ComponentStem(type) == componentName || ComponentName(type) == componentName).ToList();
+            if (types.Count != 1) return matched;
+            var componentFields = candidates.Where(field => field.ComponentType == types[0]).ToList();
+            if (dot < 0) return componentFields.Count == 1 ? componentFields : matched;
+            var path = name.Substring(dot + 1);
+            return componentFields.Where(field => NormalizeName(field.Path) == NormalizeName(path)).ToList();
+        }
+
+        internal static string FriendlyPath(string path) => string.Join(".", path.Split('.').Select(part => part.TrimStart('_'))).ToLowerInvariant();
+
+        private static string ComponentName(Type type) => NormalizeName(ObjectNames.NicifyVariableName(type.Name).Split(' ')[0]);
+
+        private static string ComponentStem(Type type) => NormalizeName(type.Name.EndsWith("Component", StringComparison.Ordinal)
+            ? type.Name.Substring(0, type.Name.Length - "Component".Length) : type.Name);
+
+        internal static string FriendlyComponentName(Type type, IEnumerable<ComponentTableCell> fields)
+        {
+            var shortName = ComponentName(type);
+            var types = fields.Select(field => field.ComponentType).Distinct().ToList();
+            if (types.Count(candidate => ComponentName(candidate) == shortName || ComponentStem(candidate) == shortName || NormalizeName(candidate.Name) == shortName) == 1)
+                return shortName;
+            var stem = ComponentStem(type);
+            return types.Count(candidate => ComponentStem(candidate) == stem || ComponentName(candidate) == stem || NormalizeName(candidate.Name) == stem) == 1
+                ? stem : type.FullName.Replace('+', '.').ToLowerInvariant();
+        }
 
         /// <summary>
         /// True when a field name addresses this column. Names ignore case, dots and

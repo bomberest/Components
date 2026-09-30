@@ -14,6 +14,9 @@ using Object = UnityEngine.Object;
 
 namespace Anvelop.Components.Tests
 {
+    [Serializable]
+    public sealed class FilterOtherComponent : IComponent { public int count; }
+
     public enum FilterProbeMode { Single, Burst, Auto }
 
     [Serializable]
@@ -576,6 +579,69 @@ namespace Anvelop.Components.Tests
             Assert.IsTrue(hint.ClassListContains("acmp-hidden"));
         }
 
+        [UnityTest]
+        public IEnumerator ValueFilter_ShortNamesCompareValuesAndKeepLegacyPathsWorking()
+        {
+            yield return WaitFor(() => Table.itemsSource.Count == 6);
+            Filter.value = folder + " cost > 3";
+            CollectionAssert.AreEqual(new[] { assets[4], assets[5] }, Table.itemsSource.Cast<Object>().ToArray());
+            Filter.value = folder + " title ~ title_1";
+            CollectionAssert.AreEqual(new[] { assets[1] }, Table.itemsSource.Cast<Object>().ToArray());
+            Filter.value = folder + " title.key = title_2";
+            CollectionAssert.AreEqual(new[] { assets[2] }, Table.itemsSource.Cast<Object>().ToArray());
+            Filter.value = folder + " cost >= 4 title !~ title_5";
+            CollectionAssert.AreEqual(new[] { assets[4] }, Table.itemsSource.Cast<Object>().ToArray());
+            Filter.value = folder + " " + typeof(TitleLocalization).FullName + "._key = title_3";
+            CollectionAssert.AreEqual(new[] { assets[3] }, Table.itemsSource.Cast<Object>().ToArray());
+            foreach (var asset in assets) asset.Components.Add<Power>().Min = Array.IndexOf(assets, asset);
+            window.Refresh(false);
+            Filter.value = folder + " power.min >= 4";
+            CollectionAssert.AreEqual(new[] { assets[4], assets[5] }, Table.itemsSource.Cast<Object>().ToArray());
+        }
+
+        [Test]
+        public void FilterCompletion_OffersShortUnambiguousNamesAndExplainsSharedFields()
+        {
+            var fields = new[]
+            {
+                new ComponentTableCell(null, typeof(Cost), "_amount"),
+                new ComponentTableCell(null, typeof(Ammo), "_amount"),
+                new ComponentTableCell(null, typeof(TitleLocalization), "_key"),
+                new ComponentTableCell(null, typeof(Power), "_min"),
+                new ComponentTableCell(null, typeof(Power), "_max")
+            };
+            CollectionAssert.Contains(ComponentTableFilterCompletion.Suggest("tit", 3, fields).Items, "title");
+            CollectionAssert.Contains(ComponentTableFilterCompletion.Suggest("tit", 3, fields).Items, "title.key");
+            CollectionAssert.Contains(ComponentTableFilterCompletion.Suggest("titlelocal", 10, fields).Items, "title.key");
+            var power = ComponentTableFilterCompletion.Suggest("pow", 3, fields).Items;
+            CollectionAssert.Contains(power, "power.min"); CollectionAssert.Contains(power, "power.max");
+            Assert.IsFalse(power.Contains("power"), "Components with multiple comparable fields need a field name.");
+            CollectionAssert.AreEqual(new[] { "> ", ">= ", "< ", "<= ", "= ", "!= " }, ComponentTableFilterCompletion.Suggest("cost ", 5, fields).Items);
+            CollectionAssert.AreEqual(new[] { "= ", "!= ", "~ ", "!~ " }, ComponentTableFilterCompletion.Suggest("title ", 6, fields).Items);
+            Assert.AreEqual(1, ComponentTableFilter.MatchingFields("cost", fields).Count);
+            Assert.AreEqual(2, ComponentTableFilter.MatchingFields("amount", fields).Count);
+            StringAssert.Contains("Cost / Amount", ComponentTableFilterCompletion.Describe("amount", fields));
+            StringAssert.Contains("Ammo / Amount", ComponentTableFilterCompletion.Describe("amount", fields));
+            Assert.IsEmpty(ComponentTableFilter.MatchingFields("power", fields));
+        }
+
+        [Test]
+        public void FilterCompletion_DoesNotOfferAliasesThatCollideWithAnotherComponent()
+        {
+            var fields = new[]
+            {
+                new ComponentTableCell(null, typeof(FilterProbeComponent), "mode"),
+                new ComponentTableCell(null, typeof(FilterOtherComponent), "count")
+            };
+            var items = ComponentTableFilterCompletion.Suggest("filter", 6, fields).Items;
+            Assert.IsFalse(items.Contains("filter"));
+            CollectionAssert.Contains(items, "filterprobe");
+            CollectionAssert.Contains(items, "filterother");
+            Assert.IsEmpty(ComponentTableFilter.MatchingFields("filter", fields));
+            CollectionAssert.AreEqual(new[] { fields[0] }, ComponentTableFilter.MatchingFields("filterprobe.mode", fields));
+            CollectionAssert.AreEqual(new[] { "Single", "Burst", "Auto" }, ComponentTableFilterCompletion.Suggest("filterprobe = ", 14, fields).Items);
+        }
+
         [Test]
         public void FilterCompletion_SuggestsFieldsOperatorsAndValues()
         {
@@ -594,7 +660,7 @@ namespace Anvelop.Components.Tests
             // columns that share no text with the token are left out.
             var names = ComponentTableFilterCompletion.Suggest("am", 2, fields).Items;
             Assert.AreEqual("amount", names[0]);
-            CollectionAssert.Contains(names, "Ammo.amount");
+            CollectionAssert.Contains(names, "ammo.amount");
             Assert.IsFalse(names.Contains("key"));
 
             // Operators follow the field type.
@@ -622,12 +688,17 @@ namespace Anvelop.Components.Tests
         {
             var popup = window.rootVisualElement.Q("filterCompletion");
             var input = Filter.Q("unity-text-input");
+            window.Focus();
+            yield return WaitFor(() => input.panel != null && input.worldBound.height > 0);
+            yield return null;
             Assert.IsNotNull(popup, "The filter popup exists.");
             Assert.IsNotNull(input, "The search field exposes its text input.");
             SelectMenu("All assets");
             Assert.IsNotEmpty(Table.selectedIndices);
             input.Focus();
-            Filter.value = folder + " am";
+            yield return null;
+            Filter.value = folder + " t";
+            yield return null;
             CaretToEnd(Filter);
             Press(input, KeyCode.RightArrow);
             yield return WaitFor(() => !popup.ClassListContains("acmp-hidden") && popup.childCount > 0);
@@ -644,7 +715,9 @@ namespace Anvelop.Components.Tests
             Filter.value = folder;
             SelectMenu("All assets");
             input.Focus();
-            Filter.value = folder + " am";
+            yield return null;
+            Filter.value = folder + " t";
+            yield return null;
             CaretToEnd(Filter);
             Press(input, KeyCode.RightArrow);
             yield return WaitFor(() => !popup.ClassListContains("acmp-hidden"));
@@ -659,13 +732,18 @@ namespace Anvelop.Components.Tests
         {
             var popup = window.rootVisualElement.Q("filterCompletion");
             var input = Filter.Q("unity-text-input");
+            window.Focus();
+            yield return WaitFor(() => input.panel != null && input.worldBound.height > 0);
+            yield return null;
             Assert.IsNotNull(popup);
             Assert.IsNotNull(input);
             input.Focus();
-            Filter.value = folder + " am";
+            yield return null;
+            Filter.value = folder + " t";
+            yield return null;
             CaretToEnd(Filter);
             Press(input, KeyCode.RightArrow);
-            yield return WaitFor(() => !popup.ClassListContains("acmp-hidden") && popup.childCount > 1);
+            yield return WaitFor(() => !popup.ClassListContains("acmp-hidden") && popup.childCount > 2);
             Assert.IsTrue(Highlighted(popup, 0), "The first suggestion starts highlighted.");
             Press(input, KeyCode.DownArrow);
             yield return null;
@@ -684,10 +762,15 @@ namespace Anvelop.Components.Tests
         {
             var popup = window.rootVisualElement.Q("filterCompletion");
             var input = Filter.Q("unity-text-input");
+            window.Focus();
+            yield return WaitFor(() => input.panel != null && input.worldBound.height > 0);
+            yield return null;
             Assert.IsNotNull(popup);
             Assert.IsNotNull(input);
             input.Focus();
-            Filter.value = folder + " am";
+            yield return null;
+            Filter.value = folder + " t";
+            yield return null;
             CaretToEnd(Filter);
             Press(input, KeyCode.RightArrow);
             yield return WaitFor(() => !popup.ClassListContains("acmp-hidden") && popup.childCount > 1);
