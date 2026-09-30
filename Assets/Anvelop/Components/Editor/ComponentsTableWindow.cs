@@ -523,6 +523,8 @@ namespace Anvelop.Components.Editor
             var label = new Label(); label.AddToClassList("acmp-table-asset-name");
             var pinned = new Label(); pinned.AddToClassList("acmp-pinned-name");
             _pinnedRows.Add(label, pinned); _pinnedNames.Add(pinned);
+            label.AddManipulator(new ContextualMenuManipulator(evt => BuildAssetMenu(evt.menu, label.userData as Object)));
+            pinned.AddManipulator(new ContextualMenuManipulator(evt => BuildAssetMenu(evt.menu, label.userData as Object)));
             label.RegisterCallback<GeometryChangedEvent>(_ => UpdatePinnedNames());
             label.RegisterCallback<PointerDownEvent>(evt => AssetNamePointerDown(evt, label));
             pinned.RegisterCallback<PointerDownEvent>(evt =>

@@ -304,6 +304,12 @@ chosen sort; row and cell selections continue to refer to the same assets.
 
 Hover an asset name to see its path;
 double-click an asset name to open that asset alone in the Inspector pane.
+Right-click the **Asset** cell and choose **Open in New Inspector** to open a new
+native Unity Inspector locked to all selected assets when several rows are
+selected, supporting multi-object editing. With zero or one selected row it opens
+the clicked asset. Each invocation creates a separate
+window; changing the table or Project selection does not retarget it. This also
+works in the pinned Asset column.
 The filter matches name/path, ignores case, and requires every space-separated
 word to match. The **Selection** menu contains **All assets / No assets / Invert assets** and **Select in Project**, which
 transfers selected assets to Unity. Hidden rows are removed from both kinds of selection.

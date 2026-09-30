@@ -35,6 +35,7 @@ namespace Anvelop.Components.Editor
                 ("Apply one value to several cells", "Select cells with the same value type, then use the input below the table and Apply to N cells. Enter from the table focuses this input."),
                 ("Move between cells", "Arrow keys move the selection. Tab moves to the next cell. Shift+arrow extends the selected range."),
                 ("Edit complex values", "Click Edit… to open arrays and other complex fields in the Inspector pane. Add component creates a component that is missing from that row."),
+                ("Open a separate Unity Inspector", "Right-click a name in the Asset column and choose Open in New Inspector. With several selected rows, it opens a Unity Inspector locked to the full selection for multi-object editing. Otherwise it opens the clicked asset. The pinned Asset column has the same menu."),
                 ("Undo or redo", "Use Edit → Undo / Redo, or Unity's usual keyboard shortcuts. Paste and Apply each create one Undo step.")),
             new Topic("Filtering",
                 ("Find missing required components", "Type is:missing or use Validation → Show rows with missing required components. It keeps only rows missing a component required by a matching requirements profile, including inherited requirements. Combine it with other search terms. Required missing cells have an amber border and an Add required or Repair required button."),
