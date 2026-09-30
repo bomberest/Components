@@ -136,6 +136,12 @@
 .acmp-table-themed .unity-base-text-field__input > .unity-text-element { color: var(--acmp-list-text); }
 .acmp-table-themed .unity-base-field:focus > .unity-base-field__input { border-color: var(--acmp-accent); }
 
+/* Search and object-picker subcontrols otherwise inherit the global Editor skin. */
+.acmp-table-themed .unity-search-field-base {
+    background-color: var(--acmp-input);
+    border-color: var(--acmp-border);
+}
+
 .acmp-table-themed .unity-button,
 .acmp-table-themed .unity-toolbar-menu,
 .acmp-table-themed .unity-toolbar-toggle {
@@ -147,6 +153,16 @@
 .acmp-table-themed .unity-toolbar-menu:hover,
 .acmp-table-themed .unity-toolbar-toggle:hover { background-color: var(--acmp-hover); }
 .acmp-table-themed .unity-button:disabled { color: var(--acmp-muted); }
+.acmp-table-themed .unity-search-field-base__search-button,
+.acmp-table-themed .unity-search-field-base__cancel-button,
+.acmp-table-themed .unity-object-field__selector {
+    background-color: transparent;
+    border-width: 0;
+    -unity-background-image-tint-color: var(--acmp-list-text);
+}
+.acmp-table-themed .unity-search-field-base__search-button:hover,
+.acmp-table-themed .unity-search-field-base__cancel-button:hover,
+.acmp-table-themed .unity-object-field__selector:hover { background-color: var(--acmp-hover); }
 .acmp-table-themed .acmp-button.acmp-primary {
     background-color: var(--acmp-accent);
     border-color: var(--acmp-accent);

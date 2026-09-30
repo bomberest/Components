@@ -1091,6 +1091,29 @@ namespace Anvelop.Components.Tests
                     Assert.GreaterOrEqual(Contrast(inspectorInput.resolvedStyle.color, inspectorInput.resolvedStyle.backgroundColor), 4.5,
                         theme.Label + " nested Inspector fields should follow the palette.");
                     Assert.AreEqual(value.resolvedStyle.color, inspectorInput.resolvedStyle.color);
+                    var search = window.rootVisualElement.Q<ToolbarSearchField>("assetFilter");
+                    var searchInput = search.Q("unity-text-input");
+                    Assert.AreEqual(searchInput.resolvedStyle.backgroundColor, search.resolvedStyle.backgroundColor,
+                        theme.Label + " must cover the entire search field, including its icon and clear button.");
+                    foreach (var icon in search.Query<Button>().ToList())
+                    {
+                        Assert.AreEqual(0f, icon.resolvedStyle.backgroundColor.a, 0.001f,
+                            theme.Label + " search icons must not inherit an opaque Editor-skin background.");
+                        Assert.GreaterOrEqual(Contrast(icon.resolvedStyle.unityBackgroundImageTintColor, search.resolvedStyle.backgroundColor), 4.5,
+                            theme.Label + " search and clear icons must contrast with the search field.");
+                        Assert.IsNotNull(icon.resolvedStyle.backgroundImage.texture, "Nonempty search retains its native icons.");
+                    }
+                    foreach (var field in window.rootVisualElement.Query<ObjectField>().ToList().Where(item => item.worldBound.width > 0))
+                    {
+                        var selector = field.Q(className: "unity-object-field__selector");
+                        var input = field.Q(className: "unity-object-field__input");
+                        Assert.AreEqual(0f, selector.resolvedStyle.backgroundColor.a, 0.001f,
+                            theme.Label + " toolbar, cell and Inspector pickers must not retain a dark tile.");
+                        Assert.GreaterOrEqual(Contrast(selector.resolvedStyle.unityBackgroundImageTintColor, input.resolvedStyle.backgroundColor), 4.5,
+                            theme.Label + " object-picker icons must follow the field palette.");
+                        Assert.IsNotNull(selector.resolvedStyle.backgroundImage.texture, "Keep the native object-picker icon.");
+                        Assert.AreEqual(PickingMode.Position, selector.pickingMode, "The picker must remain clickable.");
+                    }
                     var simpleToggle = window.rootVisualElement.Q<ToolbarToggle>("simpleView");
                     if (simple) Assert.Greater(simpleToggle.resolvedStyle.backgroundColor.r, simpleToggle.resolvedStyle.backgroundColor.b);
                 }
