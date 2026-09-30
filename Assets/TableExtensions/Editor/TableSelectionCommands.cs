@@ -12,7 +12,7 @@ namespace TableExtensions
         [InitializeOnLoadMethod]
         private static void Register()
         {
-            ComponentsTableExtensions.Register("Selection/Custom/LogSum", LogSum,
+            ComponentsTableExtensions.Register("Custom/LogSum", LogSum,
                 context => context.SelectedCells.Any(cell => cell.TryGetNumber(out _)));
         }
 
