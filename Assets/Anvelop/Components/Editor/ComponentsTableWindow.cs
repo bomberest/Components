@@ -160,7 +160,8 @@ namespace Anvelop.Components.Editor
             {
                 name = "assetFilter", value = _query,
                 tooltip = "Filter assets by name or path. Space-separated words must all match.\n" +
-                    "Compare component values too: amount > 20, ammo.amount <= 3, title ~ gun, prefab = Gun."
+                    "Compare component values too: amount > 20, ammo.amount <= 3, title ~ gun, prefab = Gun.\n" +
+                    "Use is:missing to show rows with missing required components."
             };
             search.AddToClassList("acmp-search"); toolbar.Add(search);
             var script = new ObjectField
@@ -313,6 +314,7 @@ namespace Anvelop.Components.Editor
             // against a half-built header, so it is deferred to the next tick.
             if (_suppressCellBinding) { QueueRefresh(rescan); return; }
             _simpleRows.Clear();
+            RefreshRequirements();
             var type = AssetType;
             var valid = type != null && typeof(ScriptableObject).IsAssignableFrom(type) && !string.IsNullOrEmpty(_containerPath);
             if (rescan || !valid)
@@ -337,6 +339,7 @@ namespace Anvelop.Components.Editor
             var changed = new List<Object>();
             foreach (var asset in _assets)
             {
+                var missing = _requiredComponents.Count > 0 ? new HashSet<Type>(_requiredComponents) : null;
                 var content = new StringBuilder();
                 var row = _simpleView ? new Dictionary<Type, IComponent>() : null;
                 if (row != null) _simpleRows[asset] = row;
@@ -350,6 +353,7 @@ namespace Anvelop.Components.Editor
                         var componentType = Components.ComponentType(raw);
                         if (componentType != null && row != null && !row.ContainsKey(componentType)) row[componentType] = raw;
                         var value = Components.Resolve(raw);
+                        if (value != null) missing?.Remove(value.GetType());
                         content.Append('|').Append(componentType?.AssemblyQualifiedName);
                         if (raw is SharedComponentReference reference)
                             content.Append("shared:").Append(reference.Source != null ? reference.Source.GetInstanceID() : 0).Append(value == null);
@@ -357,9 +361,12 @@ namespace Anvelop.Components.Editor
                     }
                 }
                 contents[asset] = content.ToString();
+                if (missing != null) _missingRequiredComponents[asset] = missing;
                 if (!_contents.TryGetValue(asset, out var previous) || previous != contents[asset]) changed.Add(asset);
             }
             _contents = contents;
+            foreach (var required in _requiredComponents)
+                if (!samples.ContainsKey(required)) samples[required] = null;
             // Reading every serialized field of a component type is only needed to
             // discover columns, so it runs when the set of component types changes.
             // A type that only exists as broken links has no readable fields and gets
@@ -709,12 +716,13 @@ namespace Anvelop.Components.Editor
 
         private void ApplyFilter(bool rebuild = false)
         {
-            var filter = ComponentTableFilter.Compile(_query, _containerPath, _columnFields.Values);
+            var filter = ComponentTableFilter.Compile(_query, _containerPath, _columnFields.Values, HasMissingRequiredComponents);
             var filtered = _assets.Where(asset => filter.Matches(asset, AssetDatabase.GetAssetPath(asset))).ToList();
             SortRows(filtered);
             if (_filterHint != null)
             {
-                _filterHint.text = filter.Problems;
+                _filterHint.text = filter.MissingRequiredOnly && _requiredComponents.Count == 0
+                    ? "No required components are configured for this asset type and Components field." : filter.Problems;
                 _filterHint.EnableInClassList("acmp-hidden", _filterHint.text.Length == 0);
             }
             var changed = !_visible.SequenceEqual(filtered);
@@ -903,6 +911,7 @@ namespace Anvelop.Components.Editor
                 field = null; preview = null; Editing = false; Selectable = false;
                 cell.RemoveFromClassList("acmp-table-cell-selected");
                 cell.RemoveFromClassList("acmp-table-cell-shared");
+                cell.RemoveFromClassList("acmp-table-required-missing");
             }
 
             private void BuildContent()
@@ -916,12 +925,14 @@ namespace Anvelop.Components.Editor
                 UpdateTooltip(raw);
                 if (raw == null || Components.Resolve(raw) == null)
                 {
-                    cell.Add(ComponentsEditorUI.Button(raw is SharedComponentReference ? "Broken reference…" : "＋ Add component", () =>
+                    var add = ComponentsEditorUI.Button(raw is SharedComponentReference ? "Broken reference…" : "＋ Add component", () =>
                     {
                         if (raw is SharedComponentReference) window.EditDetails(Target.Owner, type);
                         else { ComponentEditorOperations.Add(new[] { Target.Owner }, window._containerPath, type); window.QueueRefresh(false); }
-                    }));
-                    cell.tooltip = "Component missing. Use the selection editor to add or repair it.";
+                    });
+                    add.name = "missingComponentAction";
+                    cell.Add(add);
+                    UpdateRequirementStyle();
                     return;
                 }
                 if (complex || (window._simpleView && !simpleField.Supported))
@@ -998,6 +1009,7 @@ namespace Anvelop.Components.Editor
             internal void UpdateGroupStyle() { if (Bound) window.StyleComponentColumn(cell, Target.ColumnKey, Target.ComponentType); }
             internal void Sync()
             {
+                UpdateRequirementStyle();
                 if (window._simpleView && !Editing) UpdatePreview();
                 else session?.Sync();
             }
@@ -1034,12 +1046,27 @@ namespace Anvelop.Components.Editor
             internal void UpdateSelection()
             {
                 if (!Bound) return;
+                UpdateRequirementStyle();
                 cell.EnableInClassList("acmp-table-cell-selected", window._selectedCells.Any(target => target.Key == Target.Key));
                 if (field != null)
                 {
                     field.SetEnabled(!session.IsReadOnly && ComponentRequirementsValidator.CanEdit(Target.Owner));
                 }
                 cell.Q<Button>("sharedSourcePicker")?.SetEnabled(ComponentRequirementsValidator.CanEdit(Target.Owner));
+            }
+
+            private void UpdateRequirementStyle()
+            {
+                var missing = window.IsMissingRequiredComponent(Target.Owner, Target.ComponentType);
+                cell.EnableInClassList("acmp-table-required-missing", missing);
+                var action = cell.Q<Button>("missingComponentAction");
+                if (action == null) return;
+                var broken = contentKind == ContentState.Broken;
+                action.text = missing ? (broken ? "Repair required…" : "＋ Add required") : (broken ? "Broken reference…" : "＋ Add component");
+                action.SetEnabled(ComponentRequirementsValidator.CanEdit(Target.Owner) && (broken || ComponentEditorOperations.Types.Contains(Target.ComponentType)));
+                cell.tooltip = missing ? "Required component is missing: " + ObjectNames.NicifyVariableName(Target.ComponentType.Name)
+                    + (broken ? ". Repair the shared reference in the Inspector." : ". Add it to satisfy the matching requirements profiles.")
+                    : "Component missing. Use the selection editor to add or repair it.";
             }
             public void Dispose()
             {

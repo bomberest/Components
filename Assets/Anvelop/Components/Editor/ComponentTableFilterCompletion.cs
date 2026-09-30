@@ -98,6 +98,7 @@ namespace Anvelop.Components.Editor
         {
             var key = ComponentTableFilter.NormalizeName(token);
             var ranked = new List<(int Rank, int Qualified, string Text)>();
+            Rank(ranked, ComponentTableFilter.MissingRequiredKeyword, key, 0);
             foreach (var column in columns)
             {
                 Rank(ranked, column.Bare, key, 0);
@@ -137,7 +138,7 @@ namespace Anvelop.Components.Editor
         }
 
         private static bool IsNameChar(char character) =>
-            char.IsLetterOrDigit(character) || character == '_' || character == '.' || character == '[' || character == ']';
+            char.IsLetterOrDigit(character) || character == '_' || character == '.' || character == '[' || character == ']' || character == ':';
 
         private static bool InsideQuotes(string text)
         {

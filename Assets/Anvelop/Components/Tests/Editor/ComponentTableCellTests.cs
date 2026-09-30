@@ -72,6 +72,111 @@ namespace Anvelop.Components.Tests
         }
 
         [UnityTest]
+        public IEnumerator Requirements_MarkMissingCellsInNativeView() => ExerciseRequirements(false);
+
+        [UnityTest]
+        public IEnumerator Requirements_MarkMissingCellsInSimpleView() => ExerciseRequirements(true);
+
+        private IEnumerator ExerciseRequirements(bool simple)
+        {
+            var parent = Requirements("Parent", null, typeof(Ammo));
+            var profile = Requirements("Child", parent, typeof(Cost));
+            assets[1].Components.Remove<Cost>();
+            assets[2].Components.Remove<TitleLocalization>();
+            var source = ScriptableObject.CreateInstance<ComponentsAsset>(); source.Container.Add<Cost>();
+            AssetDatabase.CreateAsset(source, folder + "/Shared.asset");
+            ComponentEditorOperations.FromAsset(new Object[] { assets[3] }, "_components", typeof(Cost), source, true, true);
+            window.rootVisualElement.Q<ToolbarToggle>("simpleView").value = simple;
+            window.Refresh(true);
+            Columns(typeof(Cost).FullName + ":_amount", typeof(Ammo).FullName + ":", typeof(TitleLocalization).FullName + ":_key");
+            yield return Ready(assets[1], typeof(Cost), "_amount");
+            Assert.IsTrue(Cell(assets[1], typeof(Cost), "_amount").ClassListContains("acmp-table-required-missing"));
+            Assert.AreEqual("＋ Add required", Cell(assets[1], typeof(Cost), "_amount").Q<Button>("missingComponentAction").text);
+            Assert.Greater(Cell(assets[1], typeof(Cost), "_amount").resolvedStyle.borderLeftWidth, 0);
+            Assert.IsFalse(Cell(assets[0], typeof(Cost), "_amount").ClassListContains("acmp-table-required-missing"));
+            Assert.IsFalse(Cell(assets[3], typeof(Cost), "_amount").ClassListContains("acmp-table-required-missing"), "A valid shared component satisfies requirements.");
+            foreach (var asset in assets)
+                Assert.IsTrue(Cell(asset, typeof(Ammo), "").ClassListContains("acmp-table-required-missing"), "Inherited required types must get columns even when absent from every asset.");
+            Assert.IsFalse(Cell(assets[2], typeof(TitleLocalization), "_key").ClassListContains("acmp-table-required-missing"), "Optional missing components must not be marked required.");
+            source.Container.Remove<Cost>(); EditorUtility.SetDirty(source); window.Refresh(false);
+            yield return WaitFor(() => Cell(assets[3], typeof(Cost), "_amount")?.Q<Button>("missingComponentAction")?.text == "Repair required…");
+            Assert.IsTrue(Cell(assets[3], typeof(Cost), "_amount").ClassListContains("acmp-table-required-missing"));
+            using (var serialized = new SerializedObject(profile))
+            {
+                serialized.FindProperty("_requiredTypes").arraySize = 0;
+                serialized.FindProperty("_parent").objectReferenceValue = null;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+            window.Refresh(false);
+            yield return WaitFor(() => !Cell(assets[1], typeof(Cost), "_amount").ClassListContains("acmp-table-required-missing"));
+            Assert.AreEqual("＋ Add component", Cell(assets[1], typeof(Cost), "_amount").Q<Button>("missingComponentAction").text);
+        }
+
+        [UnityTest]
+        public IEnumerator Requirements_FilterMenuPreservesQuery_AndRepairUndoUpdatesRows()
+        {
+            Requirements("RequiredCost", null, typeof(Cost));
+            assets[1].Components.Remove<Cost>();
+            var source = ScriptableObject.CreateInstance<ComponentsAsset>();
+            AssetDatabase.CreateAsset(source, folder + "/Broken.asset");
+            source.Container.Add<Cost>();
+            ComponentEditorOperations.FromAsset(new Object[] { assets[3] }, "_components", typeof(Cost), source, true, true);
+            source.Container.Remove<Cost>(); EditorUtility.SetDirty(source);
+            window.rootVisualElement.Q<ToolbarToggle>("simpleView").value = true;
+            window.Refresh(true); Columns(typeof(Cost).FullName + ":_amount");
+            var search = window.rootVisualElement.Q<ToolbarSearchField>("assetFilter");
+            ExecuteMenu("View", "Show rows with missing required components");
+            Assert.AreEqual(folder + " is:missing", search.value);
+            CollectionAssert.AreEqual(new[] { assets[1], assets[3] }, window.GetContext().VisibleAssets);
+            var menuAction = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:View").menu.MenuItems()
+                .OfType<DropdownMenuAction>().Single(action => action.name == "Show rows with missing required components");
+            menuAction.UpdateActionStatus(null);
+            Assert.IsTrue((menuAction.status & DropdownMenuAction.Status.Checked) != 0);
+            yield return Ready(assets[1], typeof(Cost), "_amount");
+            Click(Cell(assets[1], typeof(Cost), "_amount").Q<Button>("missingComponentAction"));
+            yield return WaitFor(() => window.GetContext().VisibleAssets.Count == 1);
+            Assert.AreSame(assets[3], window.GetContext().VisibleAssets[0]);
+            Undo.FlushUndoRecordObjects(); Undo.PerformUndo();
+            yield return WaitFor(() => window.GetContext().VisibleAssets.Count == 2);
+            ExecuteMenu("View", "Show rows with missing required components");
+            Assert.AreEqual(folder, search.value);
+            CollectionAssert.AreEqual(assets, window.GetContext().VisibleAssets);
+            search.value = folder + " IS:MISSING cost.amount > 0";
+            Assert.IsEmpty(window.GetContext().VisibleAssets, "Keyword and value comparisons must both match.");
+            search.value = folder + " IS:MISSING Row1";
+            CollectionAssert.AreEqual(new[] { assets[1] }, window.GetContext().VisibleAssets);
+        }
+
+        [Test]
+        public void Requirements_FilterKeywordDoesNotConsumeLiteralValues_AndCompletionReplacesWholeKeyword()
+        {
+            Assert.IsFalse(ComponentTableFilter.HasMissingRequiredFilter("text = is:missing"));
+            Assert.IsFalse(ComponentTableFilter.HasMissingRequiredFilter("text ~ \"value is:missing here\""));
+            Assert.IsFalse(ComponentTableFilter.HasMissingRequiredFilter("is:missing-more"));
+            Assert.IsTrue(ComponentTableFilter.HasMissingRequiredFilter("Row IS:MISSING text = is:missing"));
+            Assert.AreEqual("text = is:missing", ComponentTableFilter.ToggleMissingRequiredFilter("is:missing text = is:missing IS:MISSING"));
+            var suggestion = ComponentTableFilterCompletion.Suggest("Row is:", 7, Array.Empty<ComponentTableCell>());
+            CollectionAssert.Contains(suggestion.Items, "is:missing");
+            Assert.AreEqual(4, suggestion.Start); Assert.AreEqual(7, suggestion.End);
+        }
+
+        private ComponentRequirementsProfile Requirements(string name, ComponentRequirementsProfile parent, params Type[] types)
+        {
+            var profile = ScriptableObject.CreateInstance<ComponentRequirementsProfile>();
+            using (var serialized = new SerializedObject(profile))
+            {
+                serialized.FindProperty("_assetScript").objectReferenceValue = name == "Parent" ? null : MonoScript.FromScriptableObject(assets[0]);
+                serialized.FindProperty("_containerPath").stringValue = "_components";
+                serialized.FindProperty("_parent").objectReferenceValue = parent;
+                var required = serialized.FindProperty("_requiredTypes"); required.arraySize = types.Length;
+                for (var index = 0; index < types.Length; index++) required.GetArrayElementAtIndex(index).stringValue = types[index].AssemblyQualifiedName;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+            AssetDatabase.CreateAsset(profile, folder + "/" + name + ".asset");
+            return profile;
+        }
+
+        [UnityTest]
         public IEnumerator AssetRows_DragSelectsRangesAndKeepsModifierClicks() => ExerciseRowDragging(false);
 
         [UnityTest]

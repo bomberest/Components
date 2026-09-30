@@ -17,6 +17,30 @@ namespace Anvelop.Components.Editor
     /// </summary>
     internal sealed class ComponentTableFilter
     {
+        internal const string MissingRequiredKeyword = "is:missing";
+        private static readonly Regex MissingRequiredPattern = new Regex(@"(?<!\S)is:missing(?!\S)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        internal bool MissingRequiredOnly { get; private set; }
+        private Predicate<Object> _missingRequired;
+
+        private static IEnumerable<Match> MissingRequiredTokens(string query)
+        {
+            var conditions = ConditionPattern.Matches(query).Cast<Match>().ToArray();
+            foreach (Match token in MissingRequiredPattern.Matches(query))
+                if (!conditions.Any(condition => token.Index >= condition.Index && token.Index < condition.Index + condition.Length))
+                    yield return token;
+        }
+
+        internal static bool HasMissingRequiredFilter(string query) => MissingRequiredTokens(query ?? "").Any();
+
+        internal static string ToggleMissingRequiredFilter(string query)
+        {
+            var text = query ?? "";
+            var tokens = MissingRequiredTokens(text).ToArray();
+            if (tokens.Length == 0) return (text.TrimEnd() + " " + MissingRequiredKeyword).TrimStart();
+            foreach (var token in tokens.Reverse()) text = text.Remove(token.Index, token.Length);
+            return text.Trim();
+        }
+
         // A field path is anything a column key can hold, so dots and brackets are
         // part of the name while the operator and the value follow it. Values may be
         // quoted to keep spaces. "==" is accepted as a friendlier spelling of "=".
@@ -45,11 +69,17 @@ namespace Anvelop.Components.Editor
             { ComponentType = componentType; Path = path; FieldType = fieldType; }
         }
 
-        internal static ComponentTableFilter Compile(string query, string containerPath, IEnumerable<ComponentTableCell> fields)
+        internal static ComponentTableFilter Compile(string query, string containerPath, IEnumerable<ComponentTableCell> fields, Predicate<Object> missingRequired = null)
         {
             var filter = new ComponentTableFilter(containerPath);
             var text = query ?? string.Empty;
             var consumed = new bool[text.Length];
+            filter._missingRequired = missingRequired;
+            foreach (var token in MissingRequiredTokens(text))
+            {
+                filter.MissingRequiredOnly = true;
+                for (var index = token.Index; index < token.Index + token.Length; index++) consumed[index] = true;
+            }
             var candidates = fields.Where(field => field != null && !string.IsNullOrEmpty(field.Path))
                 .Select(field => new Column(field.ComponentType, field.Path, ComponentTableCells.FieldType(field)))
                 .Where(column => column.ComponentType != null).ToList();
@@ -84,6 +114,7 @@ namespace Anvelop.Components.Editor
         /// <summary>True when the asset matches every word and every value condition.</summary>
         internal bool Matches(Object asset, string assetPath)
         {
+            if (MissingRequiredOnly && (_missingRequired == null || !_missingRequired(asset))) return false;
             if (_words.Count == 0 && _conditions.Count == 0) return true;
             var haystack = asset.name + " " + assetPath;
             foreach (var word in _words)

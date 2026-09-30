@@ -1019,6 +1019,11 @@
 .acmp-table-window .unity-collection-view__item--selected .acmp-table-cell,
 .acmp-table-window .acmp-table-row-selected { background-color: var(--acmp-list-selection); }
 .acmp-table-window .acmp-table-cell.acmp-table-cell-selected { background-color: var(--acmp-hover); }
+.acmp-table-window .acmp-table-cell.acmp-table-required-missing {
+    border-left-width: 3px;
+    border-left-color: var(--acmp-warn);
+}
+.acmp-table-window .acmp-table-required-missing .acmp-button { color: var(--acmp-warn); }
 .acmp-table-feedback > .unity-help-box { margin: 2px 0; padding: 2px 0; border-width: 0; background-color: transparent; }
 .acmp-table-feedback .unity-help-box__icon { display: none; }
 .acmp-table-feedback .unity-help-box__label { margin: 0; padding: 0; font-size: 11px; color: var(--acmp-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

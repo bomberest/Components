@@ -37,6 +37,7 @@ namespace Anvelop.Components.Editor
                 ("Edit complex values", "Click Edit… to open arrays and other complex fields in the Inspector pane. Add component creates a component that is missing from that row."),
                 ("Undo or redo", "Use Edit → Undo / Redo, or Unity's usual keyboard shortcuts. Paste and Apply each create one Undo step.")),
             new Topic("Filtering",
+                ("Find missing required components", "Type is:missing or use View → Show rows with missing required components. It keeps only rows missing a component required by a matching requirements profile, including inherited requirements. Combine it with other search terms. Required missing cells have an amber border and an Add required or Repair required button."),
                 ("Search by name or path", "Type one or more words. Every word must match the asset name or path; letter case does not matter."),
                 ("Compare a number", "amount > 20 finds values above 20. ammo.amount <= 3 finds ammo values of 3 or less."),
                 ("Find text", "title ~ gun finds text containing gun. title !~ gun excludes it. Use quotes for spaces, for example title ~ \"laser gun\"."),

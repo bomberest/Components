@@ -17,7 +17,7 @@ namespace Anvelop.Components.Editor
             "File/Refresh", "File/Export selected rows as TSV", "File/Export all visible rows as TSV", "Edit/Undo", "Edit/Redo", "Edit/Copy", "Edit/Paste",
             "Selection/All assets", "Selection/No assets", "Selection/Invert assets", "Selection/Clear cells",
             "Selection/Select in Project", "Selection/Select column", "Columns/Unpin all columns", "Help/Table controls"
-        }.Concat(ComponentsTableThemes.Choices.Select(theme => ComponentsTableThemes.MenuPrefix + theme.Label)));
+        }.Concat(new[] { MissingRequiredMenuPath }).Concat(ComponentsTableThemes.Choices.Select(theme => ComponentsTableThemes.MenuPrefix + theme.Label)));
 
         /// <summary>Capture this window's current rows and cell selection for an editor extension.</summary>
         public ComponentsTableContext GetContext() => new ComponentsTableContext(this, AssetType, _containerPath,
@@ -43,12 +43,14 @@ namespace Anvelop.Components.Editor
             yield return new ComponentsTableExtensions.Command("Selection/Select column", _ => SelectCellColumn(), context => context.SelectedCells.Count > 0, 11, section: "cells");
             yield return new ComponentsTableExtensions.Command("Selection/Select in Project", _ => Selection.objects = _selected.ToArray(), context => context.SelectedAssets.Count > 0, 20, section: "project");
             yield return new ComponentsTableExtensions.Command("Columns/Unpin all columns", _ => ClearColumnPins(), _ => _pinAssetNames || _pinnedColumnKeys.Count > 0, 0);
+            yield return new ComponentsTableExtensions.Command(MissingRequiredMenuPath, _ => ToggleMissingRequiredFilter(),
+                context => context.AssetType != null, 0, false, "filter");
             yield return new ComponentsTableExtensions.Command("Help/Table controls", _ => ShowTableHelp(), null, 0);
             for (var i = 0; i < ComponentsTableThemes.Choices.Length; i++)
             {
                 var theme = ComponentsTableThemes.Choices[i];
                 yield return new ComponentsTableExtensions.Command(ComponentsTableThemes.MenuPrefix + theme.Label,
-                    _ => ComponentsTableThemes.Set(theme.Id), null, 10 + i, false);
+                    _ => ComponentsTableThemes.Set(theme.Id), null, 10 + i, false, "theme");
             }
         }
 
@@ -79,6 +81,7 @@ namespace Anvelop.Components.Editor
         {
             if (!CanExecuteMenuCommand(command)) return DropdownMenuAction.Status.Disabled;
             return command.Path == ComponentsTableThemes.MenuPrefix + ComponentsTableThemes.Current.Label
+                || command.Path == MissingRequiredMenuPath && ComponentTableFilter.HasMissingRequiredFilter(_query)
                 ? DropdownMenuAction.Status.Normal | DropdownMenuAction.Status.Checked
                 : DropdownMenuAction.Status.Normal;
         }

@@ -308,6 +308,17 @@ The filter matches name/path, ignores case, and requires every space-separated
 word to match. The **Selection** menu contains **All assets / No assets / Invert assets** and **Select in Project**, which
 transfers selected assets to Unity. Hidden rows are removed from both kinds of selection.
 Separators distinguish asset-row selection, cell selection and navigation to Project.
+Use **is:missing** to show only rows missing at least one required component.
+**View → Show rows with missing required components** toggles this keyword in the
+search field while preserving the rest of the query. Combine it with names, paths
+and value conditions. Requirements come from valid profiles matching the exact
+asset type and Components field, including parent profiles. Valid shared references
+satisfy requirements; broken references count as missing. Required missing cells
+have an amber border and **Add required** / **Repair required…** actions. A required
+type gets a Status column even if absent from every asset. Adding or repairing a
+component and Undo update the filtered rows. Optional missing components are not
+included in this filter.
+
 Drag through names in the **Asset** column to select a row range; dragging back
 shrinks it. **Ctrl/Cmd-drag** adds the range to the current selection. Holding near
 the top or bottom edge scrolls through more rows. This also works with pinned names;
