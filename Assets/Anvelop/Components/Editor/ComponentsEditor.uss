@@ -773,6 +773,15 @@
     text-overflow: ellipsis;
 }
 
+.acmp-table-color-preview {
+    align-self: stretch;
+    min-width: 0;
+    height: 18px;
+    flex-shrink: 0;
+    border-width: 1px;
+    border-color: var(--acmp-border);
+}
+
 .acmp-simple-view {
     margin-left: 6px;
     padding-left: 8px;

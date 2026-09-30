@@ -86,6 +86,7 @@ namespace Anvelop.Components.Tests
                         var asset = assets[i] = ScriptableObject.CreateInstance<WeaponAsset>();
                         asset.Components.Add<Cost>().Amount = i;
                         asset.Components.Add<Power>().Min = i;
+                        if (simple) asset.Components.Add<ColorComponent>().Color = new Color(i / 199f, 0.25f, 1 - i / 199f, i == 100 ? 0.5f : 1);
                         if (i == 0) asset.Components.Add<TitleLocalization>().Key = "first";
                         AssetDatabase.CreateAsset(asset, folder + "/Row" + i.ToString("D3") + ".asset");
                     }
@@ -103,7 +104,8 @@ namespace Anvelop.Components.Tests
                 var table = window.rootVisualElement.Q<MultiColumnListView>();
                 foreach (var column in table.columns)
                     column.visible = column.name == "asset" || column.name.StartsWith(typeof(Cost).FullName + ":")
-                        || column.name.StartsWith(typeof(Power).FullName + ":") || column.name.StartsWith(typeof(TitleLocalization).FullName + ":");
+                        || column.name.StartsWith(typeof(Power).FullName + ":") || column.name.StartsWith(typeof(TitleLocalization).FullName + ":")
+                        || (simple && column.name.StartsWith(typeof(ColorComponent).FullName + ":"));
                 Func<int, Type, string, VisualElement> cell = (row, type, path) => table.Q("cell:" + assets[row].GetInstanceID() + ":" + type.FullName + ":" + path);
                 yield return WaitFor(() => cell(0, typeof(Cost), "_amount")?.worldBound.width > 0
                     && (simple ? cell(0, typeof(Cost), "_amount")?.Q<Label>("cellPreview")?.text == "0"
@@ -118,8 +120,11 @@ namespace Anvelop.Components.Tests
                 using (var down = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = firstCell.worldBound.center })) firstCell.SendEvent(down);
                 using (var up = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = firstCell.worldBound.center })) firstCell.SendEvent(up);
                 Assert.AreSame(assets[0], window.GetContext().SelectedCells.Single().Owner);
+                var browsingBuffers = Resources.FindObjectsOfTypeAll<ComponentEditBuffer>().Length;
                 var fields = table.Query<PropertyField>().ToList();
                 var previews = table.Query<Label>("cellPreview").ToList();
+                var swatches = table.Query<ComponentsTableWindow.SimpleColorPreview>().ToList();
+                if (simple) Assert.AreEqual(new Color(0, 0.25f, 1, 1), cell(0, typeof(ColorComponent), "_color").Q<ComponentsTableWindow.SimpleColorPreview>().Value);
                 var scroll = table.Q<ScrollView>();
                 scroll.verticalScroller.value = 100 * table.fixedItemHeight;
                 yield return WaitFor(() => simple ? cell(100, typeof(Cost), "_amount")?.Q<Label>("cellPreview")?.text == "800"
@@ -127,6 +132,7 @@ namespace Anvelop.Components.Tests
                 if (simple)
                 {
                     Assert.IsNull(cell(100, typeof(Cost), "_amount").Q<PropertyField>());
+                    Assert.AreEqual(new Color(100 / 199f, 0.25f, 1 - 100 / 199f, 0.5f), cell(100, typeof(ColorComponent), "_color").Q<ComponentsTableWindow.SimpleColorPreview>().Value);
                     Assert.IsNotNull(cell(100, typeof(Cost), "_amount").Q<Button>("sharedSourcePicker"));
                 }
                 else Assert.IsFalse(cell(100, typeof(Cost), "_amount").Q<IntegerField>().enabledInHierarchy);
@@ -136,6 +142,15 @@ namespace Anvelop.Components.Tests
                 Assert.Greater(simple ? previews.Intersect(table.Query<Label>("cellPreview").ToList()).Count()
                     : fields.Intersect(table.Query<PropertyField>().ToList()).Count(), 0,
                     "Scrolling must reuse existing native fields instead of rebuilding every cell.");
+                if (simple)
+                {
+                    Assert.AreEqual(new Color(1, 0.25f, 0, 1), cell(199, typeof(ColorComponent), "_color").Q<ComponentsTableWindow.SimpleColorPreview>().Value);
+                    Assert.Greater(swatches.Intersect(table.Query<ComponentsTableWindow.SimpleColorPreview>().ToList()).Count(), 0,
+                        "Color swatches must be reused when their owner changes.");
+                    Assert.IsEmpty(table.Query<ColorField>().ToList());
+                    Assert.AreEqual(browsingBuffers, Resources.FindObjectsOfTypeAll<ComponentEditBuffer>().Length,
+                        "Scrolling color previews must not allocate buffers beyond the existing selection editor.");
+                }
                 Assert.AreSame(assets[0], window.GetContext().SelectedCells.Single().Owner,
                     "Recycling a visual must not move a selected address to another asset.");
                 if (simple)
@@ -167,6 +182,8 @@ namespace Anvelop.Components.Tests
                 yield return WaitFor(() => Amount(assets[199]) == 777);
                 var add = cell(199, typeof(TitleLocalization), "_key").Q<Button>();
                 Assert.IsNotNull(add);
+                scroll.horizontalScroller.value = scroll.horizontalScroller.highValue;
+                yield return WaitFor(() => add.panel.Pick(add.worldBound.center) == add);
                 using (var down = MouseDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = add.worldBound.center })) add.SendEvent(down);
                 using (var up = MouseUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = add.worldBound.center })) add.SendEvent(up);
                 yield return WaitFor(() => assets[199].Components.TryGet(out TitleLocalization _));
@@ -205,11 +222,11 @@ namespace Anvelop.Components.Tests
         }
 
         private static int Amount(WeaponAsset asset) { asset.Components.TryGet(out Cost cost); return cost.Amount; }
-        private static IEnumerator WaitFor(Func<bool> condition)
+        private static IEnumerator WaitFor(Func<bool> condition, [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
         {
             var deadline = EditorApplication.timeSinceStartup + 5;
             while (!condition() && EditorApplication.timeSinceStartup < deadline) yield return null;
-            Assert.IsTrue(condition(), "Expected recycled table state.");
+            Assert.IsTrue(condition(), "Expected recycled table state at line " + line);
         }
     }
 }

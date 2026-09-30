@@ -221,6 +221,12 @@ Inspected 2026-09-25, starting commit `7825bcd`.
   exist only while a cell is edited (double-click/F2); Enter/Escape or unbind releases
   them. Refresh, Undo, commit and structural changes invalidate cached references;
   shared values resolve their current source. Complex fields open the Inspector.
+  Color/Color32 previews use a recycled SimpleColorPreview (cell width × 18) with Painter2D:
+  opaque colors draw one rectangle; translucent colors add a small checkerboard.
+  The preview ignores picking so cell selection/editing keeps working; RGBA values
+  appear in the cell tooltip. It creates no native color control or editing buffer
+  and requests repaint only when its color changes. Integration tests cover editing,
+  Undo, pinned/shared colors and color preview reuse across 200 rows.
 
 - Table actions live in the window menu bar: File has explicit TSV export scopes;
   Edit groups history and clipboard; Selection separates rows, cells and Project

@@ -70,6 +70,7 @@ namespace Anvelop.Components.Editor
             private readonly List<FieldInfo> fields = new List<FieldInfo>();
             internal readonly bool Supported;
             internal readonly bool ObjectReference;
+            internal readonly bool ColorValue;
 
             internal SimpleField(Type type, string path)
             {
@@ -82,11 +83,12 @@ namespace Anvelop.Components.Editor
                     fields.Add(field); type = field.FieldType;
                 }
                 ObjectReference = typeof(UnityEngine.Object).IsAssignableFrom(type);
+                ColorValue = type == typeof(Color) || type == typeof(Color32);
                 Supported = type.IsEnum || type == typeof(string) || type == typeof(bool) || type == typeof(char)
                     || type == typeof(byte) || type == typeof(sbyte) || type == typeof(short) || type == typeof(ushort)
                     || type == typeof(int) || type == typeof(uint) || type == typeof(long) || type == typeof(ulong)
                     || type == typeof(float) || type == typeof(double) || typeof(UnityEngine.Object).IsAssignableFrom(type)
-                    || type == typeof(Color) || type == typeof(Vector2) || type == typeof(Vector3) || type == typeof(Vector4)
+                    || ColorValue || type == typeof(Vector2) || type == typeof(Vector3) || type == typeof(Vector4)
                     || type == typeof(Vector2Int) || type == typeof(Vector3Int) || type == typeof(Quaternion)
                     || type == typeof(LayerMask) || type == typeof(Hash128);
             }
@@ -101,6 +103,52 @@ namespace Anvelop.Components.Editor
                     value = field.GetValue(value);
                 }
                 return true;
+            }
+        }
+
+        internal sealed class SimpleColorPreview : VisualElement
+        {
+            internal Color Value { get; private set; }
+
+            internal SimpleColorPreview()
+            {
+                AddToClassList("acmp-table-color-preview");
+                generateVisualContent += DrawColor;
+            }
+
+            internal void SetColor(Color color)
+            {
+                if (Value.Equals(color)) return;
+                Value = color;
+                MarkDirtyRepaint();
+            }
+
+            private void DrawColor(MeshGenerationContext context)
+            {
+                var rect = contentRect;
+                if (rect.width <= 0 || rect.height <= 0) return;
+                var painter = context.painter2D;
+                if (Value.a < 1)
+                {
+                    // A small checkerboard exposes alpha without textures or a ColorField.
+                    const int tile = 8;
+                    for (var y = 0; y < rect.height; y += tile)
+                        for (var x = 0; x < rect.width; x += tile)
+                            FillRect(painter, new Rect(rect.x + x, rect.y + y, Mathf.Min(tile, rect.width - x), Mathf.Min(tile, rect.height - y)),
+                                (x / tile + y / tile) % 2 == 0 ? new Color(0.8f, 0.8f, 0.8f) : new Color(0.6f, 0.6f, 0.6f));
+                }
+                FillRect(painter, rect, new Color(Mathf.Clamp01(Value.r), Mathf.Clamp01(Value.g), Mathf.Clamp01(Value.b), Mathf.Clamp01(Value.a)));
+            }
+
+            private static void FillRect(Painter2D painter, Rect rect, Color color)
+            {
+                painter.fillColor = color;
+                painter.BeginPath();
+                painter.MoveTo(new Vector2(rect.xMin, rect.yMin));
+                painter.LineTo(new Vector2(rect.xMax, rect.yMin));
+                painter.LineTo(new Vector2(rect.xMax, rect.yMax));
+                painter.LineTo(new Vector2(rect.xMin, rect.yMax));
+                painter.ClosePath(); painter.Fill();
             }
         }
 

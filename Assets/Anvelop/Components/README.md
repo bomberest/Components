@@ -275,6 +275,10 @@ to open its normal editor; **Enter** or **Escape** returns it to a preview. Sele
 clipboard operations, pinned columns and the Inspector remain available. Complex
 fields use **Edit…** to open the Inspector. Long text previews are limited to 256
 characters; editing and copying still use the full value.
+Color and Color32 fields use color swatches across the cell width instead of RGBA text. A
+checkerboard shows transparency; hover the cell for RGBA values. The swatches are
+recycled with rows and create no native ColorField or editing buffer while browsing.
+Double-click or F2 opens the normal color editor when needed.
 
 Choose **View → Theme** to change the table's colors. Options are **Unity Editor**
 (the default), **VS Code Dark**, **VS Code Light**, **Dracula**, **Nord** and **One Dark**.

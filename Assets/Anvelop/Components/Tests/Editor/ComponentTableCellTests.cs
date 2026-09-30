@@ -729,6 +729,75 @@ namespace Anvelop.Components.Tests
         }
 
         [UnityTest]
+        public IEnumerator SimpleView_ColorSwatches_EditUndoPinAndReadSharedColorsWithoutNativeFields()
+        {
+            window.position = new Rect(40, 40, 800, 600);
+            window.rootVisualElement.Q<ToolbarToggle>("simpleView").value = true;
+            var column = typeof(TableCellValues).FullName + ":tint";
+            Columns(column, typeof(TableCellValues).FullName + ":amount", typeof(TableCellValues).FullName + ":text", typeof(TableCellValues).FullName + ":asset");
+            yield return Ready(assets[0], typeof(TableCellValues), "tint");
+            var cell = Cell(assets[0], typeof(TableCellValues), "tint");
+            var swatch = cell.Q<ComponentsTableWindow.SimpleColorPreview>("cellPreview");
+            Assert.IsNotNull(swatch);
+            Assert.AreEqual(Color.red, swatch.Value);
+            Assert.AreEqual(PickingMode.Ignore, swatch.pickingMode);
+            Assert.AreEqual(cell.contentRect.width, swatch.worldBound.width, 1, "Color should fill the cell's available width.");
+            var originalWidth = swatch.worldBound.width;
+            Table.columns.First(item => item.name == column).width = 480;
+            yield return WaitFor(() => swatch.worldBound.width > originalWidth + 100);
+            Assert.AreEqual(cell.contentRect.width, swatch.worldBound.width, 1, "The swatch should follow column resizing.");
+            Assert.IsEmpty(Table.Query<PropertyField>().ToList());
+            Assert.IsEmpty(Table.Query<ColorField>().ToList());
+            var scroll = Table.Q<ScrollView>();
+            scroll.horizontalScroller.value = scroll.horizontalScroller.highValue;
+            yield return Ready(assets[0], typeof(TableCellValues), "tint");
+            Pick(assets[0], typeof(TableCellValues), "tint");
+            var selectedBuffers = Resources.FindObjectsOfTypeAll<ComponentEditBuffer>().Length;
+            Key(Table, KeyCode.F2, '\0');
+            ColorField editor = null;
+            yield return WaitFor(() => (editor = Cell(assets[0], typeof(TableCellValues), "tint").Q<ColorField>())?.worldBound.width > 0);
+            var translucent = new Color(0.25f, 0.5f, 0.75f, 0.3f);
+            editor.value = translucent;
+            yield return WaitFor(() => assets[0].Components.Components.OfType<TableCellValues>().Single().tint == translucent);
+            var name = window.rootVisualElement.Q("pinnedAssetNames").Query<Label>().ToList().Single(label => label.text == assets[0].name);
+            RowPointer(name, EventType.MouseDown, name.worldBound.center);
+            RowPointer(name, EventType.MouseUp, name.worldBound.center);
+            yield return WaitFor(() => cell.Q<ColorField>() == null && swatch.Value == translucent);
+            Assert.AreSame(swatch, cell.Q<ComponentsTableWindow.SimpleColorPreview>());
+            StringAssert.Contains(translucent.ToString("G4"), cell.tooltip);
+            Assert.AreEqual(selectedBuffers, Resources.FindObjectsOfTypeAll<ComponentEditBuffer>().Length);
+            Undo.FlushUndoRecordObjects(); Undo.PerformUndo();
+            yield return WaitFor(() => swatch.Value == Color.red);
+            scroll.horizontalScroller.value = scroll.horizontalScroller.highValue;
+            var pin = Table.Q<Button>("pin:" + column);
+            yield return WaitFor(() => pin.panel.Pick(pin.worldBound.center) == pin);
+            Click(pin);
+            VisualElement pinned = null;
+            yield return WaitFor(() => (pinned = window.rootVisualElement.Q("pinned:" + column)) != null);
+            Table.Q<ScrollView>().horizontalScroller.value = 200;
+            yield return WaitFor(() => !pinned.ClassListContains("acmp-hidden") && pinned.worldBound.width > 0);
+            var copy = pinned.Q(cell.name).Q<ComponentsTableWindow.SimpleColorPreview>();
+            Assert.AreEqual(Color.red, copy.Value);
+            Assert.AreEqual(pinned.Q(cell.name).contentRect.width, copy.worldBound.width, 1);
+            Assert.IsEmpty(pinned.Query<PropertyField>().ToList());
+            var source = ScriptableObject.CreateInstance<ComponentsAsset>();
+            source.Container.Add<TableCellValues>().tint = Color.clear;
+            AssetDatabase.CreateAsset(source, folder + "/SharedColors.asset");
+            ComponentEditorOperations.FromAsset(new Object[] { assets[2] }, "_components", typeof(TableCellValues), source, true, true);
+            window.Refresh(true);
+            yield return WaitFor(() => Cell(assets[2], typeof(TableCellValues), "tint")?.Q<ComponentsTableWindow.SimpleColorPreview>()?.Value == Color.clear);
+            var shared = Cell(assets[2], typeof(TableCellValues), "tint");
+            var sharedSwatch = shared.Q<ComponentsTableWindow.SimpleColorPreview>();
+            Assert.AreEqual(Color.clear, sharedSwatch.Value);
+            Assert.IsNotNull(shared.Q<Button>("sharedSourcePicker"));
+            source.Container.TryGet(out TableCellValues sharedValues); sharedValues.tint = Color.yellow;
+            EditorUtility.SetDirty(source); window.Refresh(false);
+            yield return WaitFor(() => sharedSwatch.Value == Color.yellow);
+            Assert.IsEmpty(Table.Query<ColorField>().ToList());
+            Assert.AreEqual(selectedBuffers, Resources.FindObjectsOfTypeAll<ComponentEditBuffer>().Length);
+        }
+
+        [UnityTest]
         public IEnumerator Themes_NativeEditors_KeepTargetsAndReadableColors() => ExerciseThemes(false);
 
         [UnityTest]

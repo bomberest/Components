@@ -812,7 +812,7 @@ namespace Anvelop.Components.Editor
             private readonly bool complex;
             private ComponentMultiEditSession session;
             private PropertyField field;
-            private Label preview;
+            private VisualElement preview;
             private readonly SimpleField simpleField;
             private ContextualMenuManipulator contextMenu;
             private enum ContentState { Missing, Broken, Complex, Shared, Local }
@@ -931,8 +931,9 @@ namespace Anvelop.Components.Editor
                 }
                 if (window._simpleView)
                 {
-                    preview = new Label { name = "cellPreview", pickingMode = PickingMode.Ignore };
-                    preview.AddToClassList("acmp-table-preview");
+                    preview = simpleField.ColorValue ? (VisualElement)new SimpleColorPreview() : new Label();
+                    preview.name = "cellPreview"; preview.pickingMode = PickingMode.Ignore;
+                    if (!simpleField.ColorValue) preview.AddToClassList("acmp-table-preview");
                     cell.Add(preview);
                     UpdatePreview();
                     AddSharedSourceButton();
@@ -964,8 +965,17 @@ namespace Anvelop.Components.Editor
             {
                 if (preview == null) return;
                 object value = null;
-                Selectable = simpleField.Supported && simpleField.Read(Components.Resolve(RawComponent()), out value);
-                preview.text = Selectable ? SimpleValue(value, simpleField.ObjectReference) : "—";
+                var raw = RawComponent();
+                Selectable = simpleField.Supported && simpleField.Read(Components.Resolve(raw), out value);
+                if (preview is SimpleColorPreview swatch)
+                {
+                    var color = value is Color rgba ? rgba : value is Color32 bytes ? (Color)bytes : Color.clear;
+                    swatch.SetColor(color);
+                    swatch.tooltip = Selectable ? color.ToString("G4") : "—";
+                    UpdateTooltip(raw);
+                    cell.tooltip += "\n" + swatch.tooltip;
+                }
+                else ((Label)preview).text = Selectable ? SimpleValue(value, simpleField.ObjectReference) : "—";
             }
             private void CreateInput()
             {
