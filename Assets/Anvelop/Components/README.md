@@ -306,6 +306,92 @@ Inspector state survive an editor reload. The **?** button opens the control and
 keyboard reference. The common-value bar appears below the table only while cells
 are selected, keeping the grid steady during range selection.
 
+### Extending the table from your own Editor code
+
+The window has a menu bar with **File**, **Edit**, and **Selection**. Register
+commands from any external Editor script; no changes to the plugin are needed.
+Paths such as `Selection/LogSum`, `File/My export`, or `Tools/Reports/Validate`
+add items, submenus, and new top-level menus. Built-in commands remain available.
+
+```csharp
+using System.Linq;
+using Anvelop.Components.Editor;
+using UnityEditor;
+using UnityEngine;
+
+public static class MyTableCommands
+{
+    [InitializeOnLoadMethod]
+    private static void Register()
+    {
+        ComponentsTableExtensions.Register("Selection/MyLogSum", context =>
+        {
+            double sum = 0;
+            foreach (var cell in context.SelectedCells)
+                if (cell.TryGetNumber(out var number)) sum += number;
+            Debug.Log($"Sum: {sum}");
+        }, context => context.SelectedCells.Any(cell => cell.TryGetNumber(out _)));
+    }
+}
+```
+
+Place this in an `Editor` folder outside the plugin. If you use an asmdef, make
+it Editor-only and reference `Anvelop.Components.Editor`. The project includes
+an independent example at `Assets/TableExtensions/Editor/TableSelectionCommands.cs`
+that adds **Selection / LogSum**. It sums selected numeric cells (including shared
+values), ignores other field types, and logs the sum and numeric cell count to
+the Console. With no numeric cells selected, the item is disabled. Selecting asset
+rows alone does not select their cells.
+
+`Register(path, execute, validate = null, priority = 100)` returns an
+`IDisposable` handle. Keep and dispose it if the command should be removed later;
+otherwise it stays registered until domain reload. Use `InitializeOnLoadMethod`
+to register again after compilation/reload. Registration and removal update all
+open table windows immediately. Smaller priorities appear first within a menu;
+equal priorities sort by path. Empty path segments, duplicate paths, and built-in
+paths are rejected, as are paths that would make a command and submenu share a
+name. Registration and callbacks run on Unity's main thread.
+Keep validators fast and free of side effects. Callback exceptions are logged;
+validator exceptions disable the item.
+
+Each callback gets a fresh `ComponentsTableContext` for the window used:
+
+- `AssetType`, `ContainerPath`, `Assets`, `VisibleAssets`, `SelectedAssets`,
+  and `SelectedCells` describe the table and its current selection. Collections
+  are read-only snapshots; asset objects themselves are Unity objects.
+- Each cell exposes `Owner`, `ComponentType`, `PropertyPath`, `ValueType`,
+  `CanEdit`, `TryGetValue(out object)`, and `TryGetNumber(out double)`.
+  Reads resolve the current component or shared source without retaining
+  `SerializedProperty` handles. Missing fields and broken links return false.
+- `SetSelectedValues(cell => newValue)` edits the captured cell selection. Return
+  the same boxed type as `TryGetValue`; Unity boxes enums as numeric values.
+  The callback must only calculate a value. All values are prepared and validated
+  before writing, constraints such as Min/Range are enforced, and the operation
+  is one Undo step. Shared/read-only fields reject the entire edit. The return
+  value is null on success or a readable error string; callback exceptions propagate
+  to the menu's error handler. Successful writes queue a table refresh.
+- `Refresh()` queues a value refresh; `Refresh(true)` also rescans assets.
+  Commands queue a value refresh after execution. For custom changes made directly
+  to asset objects, use Unity's SerializedObject/Undo APIs yourself, then refresh.
+- `Window.GetContext()` captures an updated context when needed. Prefer using a
+  context within its synchronous command invocation; its selection is a snapshot.
+
+For example, a command can increment selected integer fields and report validation
+errors without writing directly to the assets:
+
+```csharp
+ComponentsTableExtensions.Register("Selection/Increment integers", context =>
+{
+    var error = context.SetSelectedValues(cell =>
+    {
+        cell.TryGetValue(out var value);
+        return checked((int)value + 1);
+    });
+    if (error != null) Debug.LogWarning(error);
+}, context => context.SelectedCells.Count > 0 && context.SelectedCells.All(cell =>
+    cell.CanEdit && cell.ValueType == typeof(int)));
+```
+
 ### Working with cells
 
 - Click a value to select it; **Ctrl/Cmd-click** adds/removes individual cells. The

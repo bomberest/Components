@@ -568,6 +568,38 @@ namespace Anvelop.Components.Tests
             Assert.Throws<FormatException>(() => ComponentsTableWindow.ParseCells("a\tb\nc"));
         }
 
+        [UnityTest]
+        public IEnumerator ExtensionCommand_ReceivesVisibleSelection_AndEditsOnlySelectedCells()
+        {
+            Columns(typeof(Cost).FullName + ":_amount");
+            yield return Ready(assets[0], typeof(Cost), "_amount");
+            Pick(assets[0], typeof(Cost), "_amount");
+            Pick(assets[1], typeof(Cost), "_amount", EventModifiers.Control);
+            double sum = 0;
+            using (ComponentsTableExtensions.Register("Selection/Test sum", context =>
+            {
+                Assert.AreSame(window, context.Window);
+                Assert.AreEqual("_components", context.ContainerPath);
+                Assert.AreEqual(typeof(WeaponAsset), context.AssetType);
+                Assert.AreEqual(4, context.VisibleAssets.Count);
+                Assert.AreEqual(2, context.SelectedCells.Count);
+                foreach (var cell in context.SelectedCells)
+                    if (cell.TryGetNumber(out var value)) sum += value;
+                Assert.IsNull(context.SetSelectedValues(_ => 40));
+            }))
+            {
+                window.rootVisualElement.Q<ToolbarMenu>("tableMenu:Selection").menu.MenuItems()
+                    .OfType<DropdownMenuAction>().Single(action => action.name == "Test sum").Execute();
+                Assert.AreEqual(21, sum);
+                Assert.AreEqual(40, Cost(0)); Assert.AreEqual(40, Cost(1));
+                Assert.AreEqual(12, Cost(2)); Assert.AreEqual(13, Cost(3));
+                window.rootVisualElement.Q<ToolbarSearchField>("assetFilter").value = folder + " Row0";
+                Assert.AreEqual(1, window.GetContext().VisibleAssets.Count);
+                Assert.AreEqual(1, window.GetContext().SelectedCells.Count);
+                Assert.AreSame(assets[0], window.GetContext().SelectedCells[0].Owner);
+            }
+        }
+
         private int Cost(int index) { assets[index].Components.TryGet(out Cost cost); return cost.Amount; }
         private TableCellValues Values(int index) { assets[index].Components.TryGet(out TableCellValues values); return values; }
         private VisualElement Cell(Object owner, Type type, string path) => Table.Q<VisualElement>("cell:" + owner.GetInstanceID() + ":" + type.FullName + ":" + path);

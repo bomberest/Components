@@ -1,0 +1,5 @@
+{
+  "name": "TableExtensions.Editor",
+  "references": ["Anvelop.Components.Editor"],
+  "includePlatforms": ["Editor"]
+}

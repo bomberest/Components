@@ -91,7 +91,8 @@ namespace Anvelop.Components.Editor
         {
             var owner = binding?.Target?.Owner;
             if (owner == null) return;
-            if (!_selected.Contains(owner)) SetSelection(new[] { owner });
+            // Updating the row inspector must not discard Ctrl/Shift cell selections.
+            if (!_selected.Contains(owner)) SetSelection(new[] { owner }, preserveCells: true);
             ShowComponentInspector(binding.Target.ComponentType);
         }
 

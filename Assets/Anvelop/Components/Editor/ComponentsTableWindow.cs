@@ -82,6 +82,7 @@ namespace Anvelop.Components.Editor
             EditorApplication.projectChanged += ProjectChanged;
             Undo.undoRedoPerformed += ValuesChanged;
             ObjectChangeEvents.changesPublished += ObjectsChanged;
+            ComponentsTableExtensions.Changed += RebuildMenuBar;
         }
 
         private void OnDisable()
@@ -89,6 +90,8 @@ namespace Anvelop.Components.Editor
             EditorApplication.projectChanged -= ProjectChanged;
             Undo.undoRedoPerformed -= ValuesChanged;
             ObjectChangeEvents.changesPublished -= ObjectsChanged;
+            ComponentsTableExtensions.Changed -= RebuildMenuBar;
+            _menuBar = null;
             ReleaseDetails();
             ReleaseCellDraft();
             ReleaseCells();
@@ -131,6 +134,9 @@ namespace Anvelop.Components.Editor
             _groupLayoutQueued = false;
             ComponentsEditorUI.ApplyTheme(root);
             root.AddToClassList("acmp-table-window");
+            _menuBar = new Toolbar { name = "tableMenuBar" };
+            root.Add(_menuBar);
+            RebuildMenuBar();
             var toolbar = new VisualElement(); toolbar.AddToClassList("acmp-window-toolbar");
             var script = new ObjectField("Asset type") { objectType = typeof(MonoScript), allowSceneObjects = false, value = _script, name = "assetType" };
             script.AddToClassList("acmp-table-type");
@@ -703,10 +709,13 @@ namespace Anvelop.Components.Editor
             UpdateSummary(); ShowDetails();
         }
 
-        private void SetSelection(IEnumerable<Object> assets)
+        private void SetSelection(IEnumerable<Object> assets, bool preserveCells = false)
         {
-            _selectedCells.Clear(); _activeCell = null; _cellAnchor = null;
-            PruneCellSelection();
+            if (!preserveCells)
+            {
+                _selectedCells.Clear(); _activeCell = null; _cellAnchor = null;
+                PruneCellSelection();
+            }
             _selected = assets.Where(asset => asset != null && _visible.Contains(asset)).Distinct().ToList();
             _table.SetSelectionWithoutNotify(_selected.Select(asset => _visible.IndexOf(asset)));
             // Selecting rows targets the row inspector rather than a shared source.

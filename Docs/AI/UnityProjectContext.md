@@ -183,3 +183,15 @@ Inspected 2026-09-25, starting commit `7825bcd`.
   columns.Clear plus per-column Add, and Unity rebuilds the whole list view
   synchronously for each of those; cell content is therefore suppressed until the
   header is complete, and a single Rebuild in ApplyFilter binds the grid once.
+
+- The table exposes an editor-only extension API: ComponentsTableExtensions.Register
+  adds path-based commands to its File/Edit/Selection menu bar (and custom roots).
+  IDisposable registration handles remove commands from all open windows; external
+  InitializeOnLoadMethod hooks restore registration after reload. Each validation
+  and execution gets the invoking window's fresh ComponentsTableContext. Read-only
+  selection snapshots expose cells with fresh value/shared-source resolution;
+  SetSelectedValues delegates to ComponentTableCells.ApplyValues for preflight,
+  constraints, shared protection and grouped Undo. External commands must calculate
+  values without side effects or handle their own SerializedObject/Undo operations.
+  Assets/TableExtensions/Editor is a separate assembly demonstrating Selection/LogSum
+  using only public editor API, outside the plugin directory.
