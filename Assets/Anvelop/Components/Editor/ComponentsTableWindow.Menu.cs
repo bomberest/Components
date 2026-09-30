@@ -14,9 +14,9 @@ namespace Anvelop.Components.Editor
         private Toolbar _menuBar;
         internal static readonly HashSet<string> BuiltInMenuPaths = new HashSet<string>(new[]
         {
-            "File/Refresh", "File/Export TSV", "Edit/Undo", "Edit/Redo", "Edit/Copy", "Edit/Paste",
+            "File/Refresh", "File/Export selected rows as TSV", "File/Export all visible rows as TSV", "Edit/Undo", "Edit/Redo", "Edit/Copy", "Edit/Paste",
             "Selection/All assets", "Selection/No assets", "Selection/Invert assets", "Selection/Clear cells",
-            "Selection/Select in Project", "Selection/Select column", "View/Unpin all columns", "Help/Table controls"
+            "Selection/Select in Project", "Selection/Select column", "Columns/Unpin all columns", "Help/Table controls"
         }.Concat(ComponentsTableThemes.Choices.Select(theme => ComponentsTableThemes.MenuPrefix + theme.Label)));
 
         /// <summary>Capture this window's current rows and cell selection for an editor extension.</summary>
@@ -27,19 +27,22 @@ namespace Anvelop.Components.Editor
 
         private IEnumerable<ComponentsTableExtensions.Command> BuiltInCommands()
         {
-            yield return new ComponentsTableExtensions.Command("File/Refresh", _ => Refresh(true), null, 0);
-            yield return new ComponentsTableExtensions.Command("File/Export TSV", _ => ExportRows(), context => context.VisibleAssets.Count > 0, 1);
-            yield return new ComponentsTableExtensions.Command("Edit/Undo", _ => Undo.PerformUndo(), null, 0);
-            yield return new ComponentsTableExtensions.Command("Edit/Redo", _ => Undo.PerformRedo(), null, 1);
-            yield return new ComponentsTableExtensions.Command("Edit/Copy", _ => CopyCells(), context => context.SelectedCells.Count > 0, 2);
-            yield return new ComponentsTableExtensions.Command("Edit/Paste", _ => PasteCells(), context => context.SelectedCells.Count > 0, 3);
-            yield return new ComponentsTableExtensions.Command("Selection/All assets", _ => SetSelection(_visible), null, 0);
-            yield return new ComponentsTableExtensions.Command("Selection/No assets", _ => SetSelection(Array.Empty<Object>()), null, 1);
-            yield return new ComponentsTableExtensions.Command("Selection/Invert assets", _ => SetSelection(_visible.Where(asset => !_selected.Contains(asset)).ToArray()), null, 2);
-            yield return new ComponentsTableExtensions.Command("Selection/Clear cells", _ => { _selectedCells.Clear(); UpdateCellSelection(); }, context => context.SelectedCells.Count > 0, 3);
-            yield return new ComponentsTableExtensions.Command("Selection/Select in Project", _ => Selection.objects = _selected.ToArray(), context => context.SelectedAssets.Count > 0, 4);
-            yield return new ComponentsTableExtensions.Command("Selection/Select column", _ => SelectCellColumn(), context => context.SelectedCells.Count > 0, 5);
-            yield return new ComponentsTableExtensions.Command("View/Unpin all columns", _ => ClearColumnPins(), _ => _pinAssetNames || _pinnedColumnKeys.Count > 0, 0);
+            yield return new ComponentsTableExtensions.Command("File/Refresh", _ => Refresh(true), null, 0, section: "refresh");
+            yield return new ComponentsTableExtensions.Command("File/Export selected rows as TSV", _ => ExportRows(true),
+                context => context.SelectedAssets.Any(asset => context.VisibleAssets.Contains(asset)), 10, false, "export");
+            yield return new ComponentsTableExtensions.Command("File/Export all visible rows as TSV", _ => ExportRows(false),
+                context => context.VisibleAssets.Count > 0, 11, false, "export");
+            yield return new ComponentsTableExtensions.Command("Edit/Undo", _ => Undo.PerformUndo(), null, 0, section: "history");
+            yield return new ComponentsTableExtensions.Command("Edit/Redo", _ => Undo.PerformRedo(), null, 1, section: "history");
+            yield return new ComponentsTableExtensions.Command("Edit/Copy", _ => CopyCells(), context => context.SelectedCells.Count > 0, 10, section: "clipboard");
+            yield return new ComponentsTableExtensions.Command("Edit/Paste", _ => PasteCells(), context => context.SelectedCells.Count > 0, 11, section: "clipboard");
+            yield return new ComponentsTableExtensions.Command("Selection/All assets", _ => SetSelection(_visible), context => context.VisibleAssets.Count > 0, 0, section: "rows");
+            yield return new ComponentsTableExtensions.Command("Selection/No assets", _ => SetSelection(Array.Empty<Object>()), context => context.SelectedAssets.Count > 0, 1, section: "rows");
+            yield return new ComponentsTableExtensions.Command("Selection/Invert assets", _ => SetSelection(_visible.Where(asset => !_selected.Contains(asset)).ToArray()), context => context.VisibleAssets.Count > 0, 2, section: "rows");
+            yield return new ComponentsTableExtensions.Command("Selection/Clear cells", _ => { _selectedCells.Clear(); UpdateCellSelection(); }, context => context.SelectedCells.Count > 0, 10, section: "cells");
+            yield return new ComponentsTableExtensions.Command("Selection/Select column", _ => SelectCellColumn(), context => context.SelectedCells.Count > 0, 11, section: "cells");
+            yield return new ComponentsTableExtensions.Command("Selection/Select in Project", _ => Selection.objects = _selected.ToArray(), context => context.SelectedAssets.Count > 0, 20, section: "project");
+            yield return new ComponentsTableExtensions.Command("Columns/Unpin all columns", _ => ClearColumnPins(), _ => _pinAssetNames || _pinnedColumnKeys.Count > 0, 0);
             yield return new ComponentsTableExtensions.Command("Help/Table controls", _ => ShowTableHelp(), null, 0);
             for (var i = 0; i < ComponentsTableThemes.Choices.Length; i++)
             {
@@ -53,13 +56,21 @@ namespace Anvelop.Components.Editor
         {
             if (_menuBar == null) return;
             _menuBar.Clear();
-            foreach (var group in BuiltInCommands().Concat(ComponentsTableExtensions.Registered).GroupBy(command => command.Path.Split('/')[0]))
+            var roots = new[] { "File", "Edit", "Selection", "Columns", "View" };
+            foreach (var group in BuiltInCommands().Concat(ComponentsTableExtensions.Registered).GroupBy(command => command.Path.Split('/')[0])
+                .OrderBy(group => group.Key == "Help" ? int.MaxValue : roots.Contains(group.Key) ? Array.IndexOf(roots, group.Key) : roots.Length)
+                .ThenBy(group => group.Key, StringComparer.Ordinal))
             {
                 var menu = new ToolbarMenu { text = group.Key, name = "tableMenu:" + group.Key };
+                ComponentsTableExtensions.Command previous = null;
                 foreach (var command in group.OrderBy(item => item.Priority).ThenBy(item => item.Path, StringComparer.Ordinal))
+                {
+                    if (previous != null && previous.Section != command.Section) menu.menu.AppendSeparator();
                     menu.menu.AppendAction(command.Path.Substring(group.Key.Length + 1),
                         _ => ExecuteMenuCommand(command),
                         _ => MenuCommandStatus(command));
+                    previous = command;
+                }
                 _menuBar.Add(menu);
             }
         }

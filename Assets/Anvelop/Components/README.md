@@ -303,9 +303,13 @@ double-click an asset name to open that asset alone in the Inspector pane.
 The filter matches name/path, ignores case, and requires every space-separated
 word to match. The **Selection** menu contains **All assets / No assets / Invert assets** and **Select in Project**, which
 transfers selected assets to Unity. Hidden rows are removed from both kinds of selection.
+Separators distinguish asset-row selection, cell selection and navigation to Project.
 
-**File → Export TSV** copies whole rows to the clipboard as tab-separated text ready for Excel:
-the selected rows, or every visible row when nothing is selected. A header line names
+**File → Export selected rows as TSV** copies selected asset rows to the clipboard
+and is disabled when no rows are selected. **File → Export all visible rows as TSV**
+copies every row matching the current filter, regardless of selection. Clear the
+search to export every asset of this type. Both produce tab-separated text ready
+for Excel. A header line names
 the visible columns, the first column holds the asset name, and every field is
 written with its `ToString` (numbers use the invariant culture, shared values export
 their resolved value and missing fields stay empty), so plain and complex values both
@@ -321,7 +325,7 @@ the component name in front, so `amount` covers every component that owns an
 and quoted values keep spaces. A row only matches a condition when the component
 that owns the field exists on it, shared components are compared through their
 resolved value, and fields that cannot be compared — or that match no column — are
-reported next to the search box.
+reported below the search box.
 
 While the search box is focused it suggests what can come next: field names, then
 the operators the field supports, then its enum or boolean values. **Up / Down**
@@ -330,7 +334,7 @@ same, and **Escape** closes the list before it would clear the table selection.
 
 Every column header has a pin button. Pinned columns move to the left and remain
 visible while scrolling; click the pin again to release a column, or use
-**View → Unpin all columns**. Names are pinned by default. Pin choices and the
+**Columns → Unpin all columns**. Names are pinned by default. Pin choices and the
 Inspector state survive an editor reload.
 
 **Help → Table controls** opens a separate, resizable guide with topic navigation,
@@ -346,7 +350,7 @@ appear below it only when a condition cannot be used.
 
 ### Extending the table from your own Editor code
 
-The window has a menu bar with **File**, **Edit**, **Selection**, **View**, and **Help**. Register
+The window has a menu bar with **File**, **Edit**, **Selection**, **Columns**, **View**, and **Help**. Register
 commands from any external Editor script; no changes to the plugin are needed.
 Paths such as `Selection/LogSum`, `File/My export`, or `Tools/Reports/Validate`
 add items, submenus, and new top-level menus. Built-in commands remain available.

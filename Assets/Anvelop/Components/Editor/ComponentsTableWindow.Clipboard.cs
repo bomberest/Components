@@ -19,14 +19,13 @@ namespace Anvelop.Components.Editor
 
         /// <summary>
         /// Copies whole rows to the clipboard as tab-separated text for Excel: the
-        /// selected rows, or every visible row when nothing is selected. A header names
+        /// explicitly selected rows or every visible row. A header names
         /// the visible columns, and each field is written with ToString, which covers
         /// local, shared and non-scalar values alike.
         /// </summary>
-        private void ExportRows()
+        private void ExportRows(bool selectionOnly)
         {
-            var selected = _selected.Where(asset => asset != null && _visible.Contains(asset)).ToList();
-            var rows = selected.Count > 0 ? _visible.Where(selected.Contains).ToList() : _visible.ToList();
+            var rows = selectionOnly ? _visible.Where(_selected.Contains).ToList() : _visible.ToList();
             if (rows.Count == 0) { ClipboardMessage("There are no rows to export."); return; }
             var columns = VisibleFields();
             var text = new StringBuilder();
@@ -39,7 +38,7 @@ namespace Anvelop.Components.Editor
                     text.Append('\t').Append(EscapeCell(ExportValue(new ComponentTableCell(asset, column.ComponentType, column.Path))));
             }
             EditorGUIUtility.systemCopyBuffer = text.ToString();
-            ClipboardMessage($"Exported {rows.Count} {(selected.Count > 0 ? "selected" : "visible")} rows to the clipboard as TSV.");
+            ClipboardMessage($"Exported {rows.Count} {(selectionOnly ? "selected" : "visible")} rows to the clipboard as TSV.");
         }
 
         /// <summary>Header text of a column, falling back to the component and field names.</summary>

@@ -108,8 +108,10 @@ Inspected 2026-09-25, starting commit `7825bcd`.
   Ctrl/Cmd+Shift+V exposes Paste Special. Default copy/paste of a shared cell preserves
   its link. Component-level operations are explicitly labelled as whole-component.
 
-- The table toolbar has an Export button (ExportRows in ComponentsTableWindow.Clipboard.cs).
-  It writes the selected rows, or every visible row when nothing is selected, to the
+- The table File menu offers separate Export selected rows as TSV and Export all
+  visible rows as TSV commands (ExportRows in ComponentsTableWindow.Clipboard.cs).
+  Selected export is disabled without selected visible rows and never falls back
+  to all rows. Visible export ignores selection and respects the filter. Both write to the
   system clipboard as TSV for Excel: a header from the visible column titles, the
   asset name first, then each field through ComponentTableCells.Read with
   Convert.ToString(boxedValue, InvariantCulture) so local, shared and complex values
@@ -214,8 +216,10 @@ Inspected 2026-09-25, starting commit `7825bcd`.
   them. Refresh, Undo, commit and structural changes invalidate cached references;
   shared values resolve their current source. Complex fields open the Inspector.
 
-- Table actions live in the window menu bar: File/Export TSV, Selection row/cell
-  commands (including Select column), View/Unpin all columns and Help/Table controls.
+- Table actions live in the window menu bar: File has explicit TSV export scopes;
+  Edit groups history and clipboard; Selection separates rows, cells and Project
+  navigation. Columns/Unpin all columns manages pins and View/Theme changes colors.
+  Built-in roots have a stable order; external roots precede Help/Table controls.
   A single toolbar contains search, a compact unlabelled script picker, the optional
   container choice, Refresh and Simple view. Search takes the remaining width;
   filter diagnostics appear below the toolbar only when needed. A persistent bottom

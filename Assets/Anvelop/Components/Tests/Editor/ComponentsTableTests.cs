@@ -217,7 +217,7 @@ namespace Anvelop.Components.Tests
         }
 
         [UnityTest]
-        public IEnumerator ExportMenu_WritesSelectedOrVisibleRowsAsTsv()
+        public IEnumerator ExportMenu_SeparatesSelectedAndVisibleRowsAndRespectsFiltering()
         {
             var previous = EditorGUIUtility.systemCopyBuffer;
             try
@@ -228,7 +228,7 @@ namespace Anvelop.Components.Tests
                     column.visible = column.name == "asset" || column.name == cost || column.name == key;
                 Table.SetSelection(new[] { 1 });
                 yield return null;
-                ExecuteMenu("File", "Export TSV");
+                ExecuteMenu("File", "Export selected rows as TSV");
                 var status = window.rootVisualElement.Q("tableStatusBar");
                 Assert.IsNotNull(status.Q<Label>("assetSummary"));
                 Assert.IsNotNull(status.Q<Label>("selectedCellCount"));
@@ -238,13 +238,36 @@ namespace Anvelop.Components.Tests
                 Assert.AreEqual(2, lines.Length, EditorGUIUtility.systemCopyBuffer);
                 Assert.AreEqual("Asset\tCost · Amount\tTitle Localization · Key", lines[0]);
                 Assert.AreEqual(assets[1].name + "\t1\ttitle_1", lines[1]);
-                // Nothing selected: every visible row is exported.
+                // Exporting all rows is explicit and ignores the current row selection.
+                ExecuteMenu("File", "Export all visible rows as TSV");
+                lines = EditorGUIUtility.systemCopyBuffer.Split('\n');
+                Assert.AreEqual(7, lines.Length, EditorGUIUtility.systemCopyBuffer);
+                StringAssert.Contains("6 visible rows", status.Q<HelpBox>("clipboardFeedback").text);
                 Table.SetSelection(Array.Empty<int>());
                 yield return null;
-                ExecuteMenu("File", "Export TSV");
+                var selectedAction = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:File").menu.MenuItems()
+                    .OfType<DropdownMenuAction>().Single(item => item.name == "Export selected rows as TSV");
+                selectedAction.UpdateActionStatus(null);
+                Assert.AreEqual(DropdownMenuAction.Status.Disabled, selectedAction.status);
+                var before = EditorGUIUtility.systemCopyBuffer;
+                selectedAction.Execute();
+                Assert.AreEqual(before, EditorGUIUtility.systemCopyBuffer, "Empty selection must not fall back to exporting the table.");
+                ExecuteMenu("File", "Export all visible rows as TSV");
                 lines = EditorGUIUtility.systemCopyBuffer.Split('\n');
                 Assert.AreEqual(7, lines.Length, EditorGUIUtility.systemCopyBuffer);
                 Assert.AreEqual(assets[5].name + "\t5\ttitle_5", lines[6]);
+                Filter.value = folder + " GroupA";
+                yield return WaitFor(() => Table.itemsSource.Count == 3);
+                ExecuteMenu("File", "Export all visible rows as TSV");
+                lines = EditorGUIUtility.systemCopyBuffer.Split('\n');
+                Assert.AreEqual(4, lines.Length);
+                Assert.AreEqual(assets[2].name + "\t2\ttitle_2", lines[3]);
+                Filter.value = folder + " no-matching-rows";
+                yield return WaitFor(() => Table.itemsSource.Count == 0);
+                var allAction = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:File").menu.MenuItems()
+                    .OfType<DropdownMenuAction>().Single(item => item.name == "Export all visible rows as TSV");
+                allAction.UpdateActionStatus(null);
+                Assert.AreEqual(DropdownMenuAction.Status.Disabled, allAction.status);
             }
             finally { EditorGUIUtility.systemCopyBuffer = previous; }
         }
