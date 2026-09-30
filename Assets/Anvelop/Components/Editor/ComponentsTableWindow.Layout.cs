@@ -49,6 +49,10 @@ namespace Anvelop.Components.Editor
             header.AddToClassList("acmp-field-header");
             header.tooltip = type == null ? title : ObjectNames.NicifyVariableName(type.Name) + " · " + title;
             var label = new Label(title); label.AddToClassList("acmp-column-title"); header.Add(label);
+            var sort = new Button(() => rootVisualElement.schedule.Execute(() => ChangeSort(key))) { name = "sort:" + key, userData = key };
+            sort.AddToClassList("acmp-column-sort");
+            UpdateSortButton(sort, key, header.tooltip);
+            header.Add(sort);
             var pin = new Button(() => rootVisualElement.schedule.Execute(() => ToggleColumnPin(key))) { name = "pin:" + key };
             pin.AddToClassList("acmp-column-pin");
             pin.EnableInClassList("acmp-column-pinned", IsColumnPinned(key));
@@ -82,7 +86,7 @@ namespace Anvelop.Components.Editor
             header.RegisterCallback<DetachFromPanelEvent>(_ => QueueGroupLayout());
             header.RegisterCallback<PointerDownEvent>(evt =>
             {
-                if (evt.target is VisualElement target && (target == pin || pin.Contains(target))) return;
+                if (evt.target is VisualElement target && (target == pin || pin.Contains(target) || target == sort || sort.Contains(target))) return;
                 if (evt.button != 0 || complex) return;
                 if (key == "asset") { SetSelection(_visible); _table.Focus(); }
                 else if (type != null) SelectColumn(type, path, evt.ctrlKey || evt.commandKey);

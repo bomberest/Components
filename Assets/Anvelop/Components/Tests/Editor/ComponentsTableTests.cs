@@ -267,6 +267,122 @@ namespace Anvelop.Components.Tests
         }
 
         [UnityTest]
+        public IEnumerator Sorting_NativeView_PreservesTargetsAndUpdatesAfterEdit() => ExerciseSorting(false);
+
+        [UnityTest]
+        public IEnumerator Sorting_SimpleView_PreservesTargetsAndUpdatesAfterEdit() => ExerciseSorting(true);
+
+        private IEnumerator ExerciseSorting(bool simple)
+        {
+            var names = new[] { "Zeta", "alpha", "Beta", "beta", "Gamma", "Delta" };
+            var amounts = new[] { 20, 3, 3, 100, 40, 0 };
+            for (var i = 0; i < assets.Length; i++)
+            {
+                assets[i].name = names[i];
+                assets[i].Components.TryGet(out Cost cost); cost.Amount = amounts[i];
+                EditorUtility.SetDirty(assets[i]);
+            }
+            assets[5].Components.Remove<Cost>();
+            var source = ScriptableObject.CreateInstance<ComponentsAsset>(); source.Container.Add<Cost>().Amount = 10;
+            AssetDatabase.CreateAsset(source, folder + "/Shared.asset");
+            ComponentEditorOperations.FromAsset(new Object[] { assets[3] }, "_components", typeof(Cost), source, true, true);
+            window.rootVisualElement.Q<ToolbarToggle>("simpleView").value = simple;
+            window.Refresh(false);
+            yield return WaitFor(() => Sorted(1, 2, 3, 5, 4, 0) && Table.Q<Button>("sort:asset")?.worldBound.width > 0);
+            Assert.AreEqual("↑", Table.Q<Button>("sort:asset").text);
+            foreach (var column in Table.columns.Where(column => column.visible))
+                Assert.IsNotNull(Table.Q<Button>("sort:" + column.name));
+            Table.SetSelection(new[] { 5 });
+            var cell = CostCell(assets[0]);
+            using (var evt = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = cell.worldBound.center })) cell.SendEvent(evt);
+            using (var evt = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = cell.worldBound.center })) cell.SendEvent(evt);
+            var costKey = typeof(Cost).FullName + ":_amount";
+            Click(Table.Q<Button>("sort:" + costKey));
+            yield return WaitFor(() => Sorted(1, 2, 3, 0, 4, 5));
+            Assert.AreSame(assets[0], window.GetContext().SelectedCells.Single().Owner);
+            CollectionAssert.AreEquivalent(new[] { assets[0] }, Table.selectedItems);
+            Click(Table.Q<Button>("sort:" + costKey));
+            yield return WaitFor(() => Sorted(4, 0, 3, 1, 2, 5));
+            Assert.AreEqual("↓", Table.Q<Button>("sort:" + costKey).text);
+            SendKey(Table, KeyCode.F2, '\0');
+            yield return WaitFor(() => CostCell(assets[0])?.Q<IntegerField>()?.worldBound.width > 0);
+            CostCell(assets[0]).Q<IntegerField>().value = 150;
+            yield return WaitFor(() => Amount(assets[0]) == 150 && Sorted(0, 4, 3, 1, 2, 5));
+            CollectionAssert.AreEquivalent(new[] { assets[0] }, Table.selectedItems);
+            Assert.AreEqual(3, Amount(assets[1])); Assert.AreEqual(40, Amount(assets[4])); Assert.AreEqual(10, Amount(assets[3]));
+            Undo.FlushUndoRecordObjects(); Undo.PerformUndo();
+            yield return WaitFor(() => Amount(assets[0]) == 20 && Sorted(4, 0, 3, 1, 2, 5));
+            Filter.value = folder + " beta";
+            yield return WaitFor(() => Sorted(3, 2));
+            Assert.IsEmpty(window.GetContext().SelectedCells);
+            Assert.IsEmpty(Table.selectedItems);
+            Click(Table.Q<Button>("sort:asset"));
+            yield return WaitFor(() => Sorted(2, 3));
+            Filter.value = folder;
+            yield return WaitFor(() => Sorted(1, 2, 3, 5, 4, 0));
+            Click(Table.Q<Button>("sort:asset"));
+            yield return WaitFor(() => Sorted(0, 4, 5, 2, 3, 1));
+            window.position = new Rect(50, 50, 800, 650);
+            foreach (var column in Table.columns) column.width = 500;
+            var scroll = Table.Q<ScrollView>();
+            yield return WaitFor(() => scroll.horizontalScroller.highValue > 100);
+            scroll.horizontalScroller.value = 400;
+            yield return WaitFor(() => !window.rootVisualElement.Q(className: "acmp-pinned-header").ClassListContains("acmp-hidden"));
+            var pinnedSort = window.rootVisualElement.Q(className: "acmp-pinned-header").Q<Button>("sort:asset");
+            Assert.AreEqual("↓", pinnedSort.text);
+            Click(pinnedSort);
+            yield return WaitFor(() => Sorted(1, 2, 3, 5, 4, 0));
+            Assert.AreEqual("↑", pinnedSort.text);
+            window.CreateGUI();
+            yield return WaitFor(() => Sorted(1, 2, 3, 5, 4, 0));
+        }
+
+        [UnityTest]
+        public IEnumerator Sorting_NamesWithNumbers_UseNaturalOrderInBothDirections()
+        {
+            var names = new[] { "w 109", "w 11", "w 111", "w 2", "w 01", "w 1" };
+            for (var i = 0; i < assets.Length; i++) { assets[i].name = names[i]; EditorUtility.SetDirty(assets[i]); }
+            window.Refresh(false);
+            yield return WaitFor(() => Sorted(5, 4, 3, 1, 0, 2) && Table.Q<Button>("sort:asset")?.worldBound.width > 0);
+            Click(Table.Q<Button>("sort:asset"));
+            yield return WaitFor(() => Sorted(2, 0, 1, 3, 4, 5));
+            var texts = new[] { "item 10", "item 2", "item 1", "item 11", "item 20", "item 3" };
+            for (var i = 0; i < assets.Length; i++)
+            { assets[i].Components.TryGet(out TitleLocalization title); title.Key = texts[i]; EditorUtility.SetDirty(assets[i]); }
+            window.Refresh(false);
+            Click(Table.Q<Button>("sort:" + typeof(TitleLocalization).FullName + ":_key"));
+            yield return WaitFor(() => Sorted(2, 1, 5, 0, 3, 4));
+        }
+
+        [UnityTest]
+        public IEnumerator Sorting_TextAndArrays_UseValuesAndLengths()
+        {
+            var texts = new[] { "", "zeta", "ALPHA", "alpha", "Beta", "" };
+            for (var i = 0; i < assets.Length; i++)
+            {
+                assets[i].Components.TryGet(out TitleLocalization title); title.Key = texts[i];
+                if (i < 3) assets[i].Components.Add<MultiEditTestComponent>().numbers = Enumerable.Range(0, i == 0 ? 10 : i == 1 ? 2 : 0).ToList();
+                EditorUtility.SetDirty(assets[i]);
+            }
+            window.Refresh(false);
+            foreach (var column in Table.columns) column.visible = column.name == "asset" || column.name.EndsWith(":_key") || column.name.EndsWith(":numbers");
+            yield return null; yield return null;
+            yield return WaitFor(() => Table.Q<Button>("sort:" + typeof(TitleLocalization).FullName + ":_key")?.worldBound.width > 0);
+            Click(Table.Q<Button>("sort:" + typeof(TitleLocalization).FullName + ":_key"));
+            yield return WaitFor(() => Sorted(0, 5, 2, 3, 4, 1));
+            var numbersKey = typeof(MultiEditTestComponent).FullName + ":numbers";
+            Click(Table.Q<Button>("sort:" + numbersKey));
+            yield return WaitFor(() => Sorted(2, 1, 0, 3, 4, 5));
+            Click(Table.Q<Button>("sort:" + numbersKey));
+            yield return WaitFor(() => Sorted(0, 1, 2, 3, 4, 5));
+            foreach (var asset in assets.Take(3)) { asset.Components.Remove<MultiEditTestComponent>(); EditorUtility.SetDirty(asset); }
+            window.Refresh(false);
+            yield return WaitFor(() => Sorted(0, 1, 2, 3, 4, 5) && Table.Q<Button>("sort:asset").text == "↑");
+        }
+
+        private bool Sorted(params int[] indices) => Table.itemsSource.Cast<Object>().SequenceEqual(indices.Select(index => assets[index]));
+
+        [UnityTest]
         public IEnumerator ComplexFields_OpenSelectionEditorAndDisposeBuffersOnClose()
         {
             foreach (var asset in assets.Take(2))

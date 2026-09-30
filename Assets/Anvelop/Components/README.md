@@ -278,7 +278,16 @@ characters; editing and copying still use the full value.
 
 Rows are assets; columns are serialized component fields, with two-line headers
 showing component and field names. Resize or hide columns using the native header
-controls; wide tables scroll horizontally. Hover an asset name to see its path;
+controls; wide tables scroll horizontally. Each heading has a sort button:
+click it to sort ascending, then click again to reverse. The active column shows
+**↑ / ↓**. Rows start in name order using natural number comparisons, so
+`w 11` comes before `w 109` and `w 111`. Text comparisons ignore letter case;
+numeric fields compare their values. Shared cells use the source value, arrays
+sort by item count, and missing fields stay at the bottom in either direction.
+Equal values are ordered by asset name. Filtering, refresh and Undo preserve the
+chosen sort; row and cell selections continue to refer to the same assets.
+
+Hover an asset name to see its path;
 double-click an asset name to open that asset alone in the Inspector pane.
 The filter matches name/path, ignores case, and requires every space-separated
 word to match. The **Selection** menu contains **All assets / No assets / Invert assets** and **Select in Project**, which

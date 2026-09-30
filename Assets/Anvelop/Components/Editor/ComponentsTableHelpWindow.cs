@@ -55,6 +55,7 @@ namespace Anvelop.Components.Editor
                 ("Make the value independent", "Right-click the cell and choose Sharing → Make local copy. The asset then owns its own editable value."),
                 ("Repair a broken link", "Broken reference… means the source or its component is missing. Open it to inspect the asset, then choose a valid source or replace the link.")),
             new Topic("Layout",
+                ("Sort rows", "Click ↕ in any heading to sort by that column. Click again to reverse; ↑ and ↓ show the active direction. The default is name order: w 11, w 109, w 111. Numbers in names are compared as numbers. Missing values stay at the bottom; arrays sort by item count."),
                 ("Keep a column visible", "Click the pin in its heading. Pinned columns stay on the left while you scroll. Click the pin again to release it, or use View → Unpin all columns."),
                 ("Scroll sideways", "Use Shift+mouse wheel or a horizontal trackpad gesture. Resize and hide columns using their headings."),
                 ("Open the Inspector", "Click the Inspector tab on the right. Drag the divider to resize the pane. Double-click an asset name to inspect only that asset."),

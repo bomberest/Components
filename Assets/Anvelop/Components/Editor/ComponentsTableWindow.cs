@@ -306,7 +306,7 @@ namespace Anvelop.Components.Editor
                             if (asset != null && asset.GetType() == type && !_assets.Contains(asset)) _assets.Add(asset);
                 _assets.Sort((a, b) =>
                 {
-                    var order = StringComparer.OrdinalIgnoreCase.Compare(a.name, b.name);
+                    var order = CompareNaturalText(a.name, b.name);
                     return order != 0 ? order : StringComparer.Ordinal.Compare(AssetDatabase.GetAssetPath(a), AssetDatabase.GetAssetPath(b));
                 });
             }
@@ -693,6 +693,7 @@ namespace Anvelop.Components.Editor
         {
             var filter = ComponentTableFilter.Compile(_query, _containerPath, _columnFields.Values);
             var filtered = _assets.Where(asset => filter.Matches(asset, AssetDatabase.GetAssetPath(asset))).ToList();
+            SortRows(filtered);
             if (_filterHint != null)
             {
                 _filterHint.text = filter.Problems;
@@ -702,6 +703,11 @@ namespace Anvelop.Components.Editor
             _changingSelection = true;
             if (changed || rebuild)
             {
+                if (_cells.Any(cell => cell.Editing))
+                {
+                    foreach (var cell in _cells.Where(cell => cell.Editing).ToArray()) cell.EndEdit();
+                    _table.Focus();
+                }
                 _visible.Clear(); _visible.AddRange(filtered);
                 _table.Rebuild();
             }
@@ -712,7 +718,7 @@ namespace Anvelop.Components.Editor
                 _table.SetSelectionWithoutNotify(indices);
             _changingSelection = false;
             PruneCellSelection();
-            UpdateSummary(); ShowDetails();
+            UpdateSummary(); ShowDetails(); UpdateSortButtons();
         }
 
         private void SetSelection(IEnumerable<Object> assets, bool preserveCells = false)

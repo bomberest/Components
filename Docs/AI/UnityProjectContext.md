@@ -224,3 +224,12 @@ Inspected 2026-09-25, starting commit `7825bcd`.
   with topic navigation and a scrolling content pane. It replaces the large modal
   DisplayDialog. The selected topic survives an Editor reload; guidance uses current
   menu paths and includes Simple view, Undo, filter examples and shared-value editing.
+
+- Table sorting uses serialized _sortColumn/_sortDescending and a button in every
+  native and pinned header. Default Asset order is case-insensitive natural name
+  order (numeric runs compare by significant digits without integer parsing).
+  ApplyFilter sorts filtered rows before rebuilding; selected object/cell addresses
+  survive reordering. Sort values are read once per row, with shared resolution,
+  arrays by length, numeric/vector values by value and missing cells last in both
+  directions. Reordering finishes active editors and focuses the table before
+  recycled controls are rebound, preventing typing into a different owner.

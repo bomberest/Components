@@ -1046,3 +1046,18 @@
 .acmp-help-content .acmp-text { white-space: normal; }
 .acmp-help-title { font-size: 18px; -unity-font-style: bold; margin: 12px 10px; }
 .acmp-help-footer { padding: 8px 12px; flex-shrink: 0; }
+
+
+.acmp-column-sort {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    padding: 0;
+    margin: 0;
+    border-width: 0;
+    background-color: transparent;
+    color: var(--acmp-muted);
+    -unity-text-align: middle-center;
+}
+.acmp-column-sort:hover { background-color: var(--acmp-hover); }
+.acmp-column-sorted { color: var(--acmp-accent); -unity-font-style: bold; }
