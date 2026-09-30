@@ -40,7 +40,7 @@ namespace Anvelop.Components.Editor
                 ("Compare a number", "amount > 20 finds values above 20. ammo.amount <= 3 finds ammo values of 3 or less."),
                 ("Find text", "title ~ gun finds text containing gun. title !~ gun excludes it. Use quotes for spaces, for example title ~ \"laser gun\"."),
                 ("Match a value", "Use = for an exact match and != to exclude it. The number comparisons are >, >=, < and <=."),
-                ("Choose the right field", "If multiple components have the same field name, add the component name: ammo.amount. Warnings next to search explain conditions the table cannot use."),
+                ("Choose the right field", "If multiple components have the same field name, add the component name: ammo.amount. Warnings below search explain conditions the table cannot use."),
                 ("Use suggestions", "Up/Down chooses a suggestion. Enter or Tab inserts it. Escape closes the list.")),
             new Topic("Copy & export",
                 ("Copy or paste cells", "Ctrl/Cmd+C copies selected cells. Ctrl/Cmd+V pastes. You can also use Edit → Copy / Paste or paste a block copied from Excel."),

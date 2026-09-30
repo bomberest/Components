@@ -151,11 +151,25 @@ namespace Anvelop.Components.Editor
             _menuBar = new Toolbar { name = "tableMenuBar" };
             root.Add(_menuBar);
             RebuildMenuBar();
-            var toolbar = new VisualElement(); toolbar.AddToClassList("acmp-window-toolbar");
-            var script = new ObjectField("Asset type") { objectType = typeof(MonoScript), allowSceneObjects = false, value = _script, name = "assetType" };
+            var toolbar = new VisualElement { name = "tableToolbar" };
+            toolbar.AddToClassList("acmp-window-toolbar");
+            toolbar.AddToClassList("acmp-table-tools");
+            var search = new ToolbarSearchField
+            {
+                name = "assetFilter", value = _query,
+                tooltip = "Filter assets by name or path. Space-separated words must all match.\n" +
+                    "Compare component values too: amount > 20, ammo.amount <= 3, title ~ gun, prefab = Gun."
+            };
+            search.AddToClassList("acmp-search"); toolbar.Add(search);
+            var script = new ObjectField
+            {
+                objectType = typeof(MonoScript), allowSceneObjects = false, value = _script, name = "assetType",
+                tooltip = "Asset type · Choose the ScriptableObject script whose assets appear in the table."
+            };
             script.AddToClassList("acmp-table-type");
             toolbar.Add(script);
-            _containers = new PopupField<string>("Container", new List<string> { _containerPath ?? "" }, 0);
+            _containers = new PopupField<string>(new List<string> { _containerPath ?? "" }, 0)
+            { tooltip = "Components field · Choose which container to display when the asset has several." };
             _containers.AddToClassList("acmp-table-container");
             toolbar.Add(_containers);
             toolbar.Add(ComponentsEditorUI.Button("Refresh", () => Refresh(true)));
@@ -177,21 +191,11 @@ namespace Anvelop.Components.Editor
                 ReleaseDetails();
                 Refresh(false);
             });
-            var filters = new VisualElement(); filters.AddToClassList("acmp-window-toolbar");
-            filters.AddToClassList("acmp-table-tools");
-            var search = new ToolbarSearchField
-            {
-                name = "assetFilter", value = _query,
-                tooltip = "Filter assets by name or path. Space-separated words must all match.\n" +
-                    "Compare component values too: amount > 20, ammo.amount <= 3, title ~ gun, prefab = Gun."
-            };
-            search.AddToClassList("acmp-search"); filters.Add(search);
             ConfigureFilterCompletion(search);
             _filterHint = ComponentsEditorUI.Text("", "acmp-muted"); _filterHint.name = "filterHint";
             _filterHint.AddToClassList("acmp-filter-hint");
             _filterHint.EnableInClassList("acmp-hidden", true);
-            filters.Add(_filterHint);
-            root.Add(filters);
+            root.Add(_filterHint);
             search.RegisterValueChangedCallback(evt => { _query = evt.newValue; ApplyFilter(); RefreshCompletion(); });
             _cellEditor = new VisualElement { name = "cellEditor" };
             _cellEditor.AddToClassList("acmp-cell-editor");

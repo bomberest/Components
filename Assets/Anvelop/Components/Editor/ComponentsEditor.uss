@@ -817,25 +817,18 @@
 }
 
 .acmp-table-type {
-    flex-grow: 1;
-    flex-basis: 0;
-    min-width: 250px;
-    margin-right: 8px;
-}
-
-.acmp-table-type > .unity-base-field__label {
-    min-width: 70px;
-    width: 70px;
+    flex-grow: 0;
+    flex-shrink: 1;
+    width: 190px;
+    min-width: 140px;
+    margin: 0 6px 0 0;
 }
 
 .acmp-table-container {
-    width: 260px;
-    margin-right: 8px;
-}
-
-.acmp-table-container > .unity-base-field__label {
-    min-width: 70px;
-    width: 70px;
+    flex-shrink: 1;
+    width: 180px;
+    min-width: 120px;
+    margin: 0 6px 0 0;
 }
 
 .acmp-asset-table .unity-collection-view__item--selected .acmp-table-asset-name {
@@ -966,7 +959,7 @@
 .acmp-table-window > .acmp-window-toolbar { padding: 3px 8px; }
 .acmp-table-tools { flex-wrap: nowrap; }
 .acmp-table-tools > .acmp-search { flex-grow: 1; min-width: 120px; margin-right: 6px; }
-.acmp-table-tools > .acmp-filter-hint { color: var(--acmp-warn); margin-right: 10px; white-space: nowrap; }
+.acmp-table-window > .acmp-filter-hint { color: var(--acmp-warn); margin: 0; padding: 3px 8px; flex-shrink: 0; }
 
 .acmp-filter-popup {
     position: absolute;

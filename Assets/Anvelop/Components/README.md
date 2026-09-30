@@ -340,7 +340,9 @@ the table while working.
 The common-value bar appears below the table only while cells
 are selected, keeping the grid steady during range selection.
 Asset counts, selected row/cell counts and clipboard messages appear in the bottom
-status bar. The filter toolbar contains the search field and filter warnings.
+status bar. A single toolbar puts search first, followed by a compact asset-type
+picker, the container choice (when needed), Refresh and Simple view. Filter warnings
+appear below it only when a condition cannot be used.
 
 ### Extending the table from your own Editor code
 

@@ -216,7 +216,9 @@ Inspected 2026-09-25, starting commit `7825bcd`.
 
 - Table actions live in the window menu bar: File/Export TSV, Selection row/cell
   commands (including Select column), View/Unpin all columns and Help/Table controls.
-  The filter toolbar contains search and filter diagnostics. A persistent bottom
+  A single toolbar contains search, a compact unlabelled script picker, the optional
+  container choice, Refresh and Simple view. Search takes the remaining width;
+  filter diagnostics appear below the toolbar only when needed. A persistent bottom
   status bar hosts clipboard feedback separately from asset and cell counts, so
   clearing/replacing feedback does not remove the counters.
 
