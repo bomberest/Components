@@ -27,6 +27,8 @@ namespace Anvelop.Components.Tests
 
     public sealed class ComponentsTableTests
     {
+        private bool hadSimpleViewPreference;
+        private bool previousSimpleView;
         private string folder;
         private WeaponAsset[] assets;
         private ComponentsTableWindow window;
@@ -38,6 +40,9 @@ namespace Anvelop.Components.Tests
         public void SetUp()
         {
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) Assert.Ignore("Requires graphics");
+            hadSimpleViewPreference = EditorPrefs.HasKey(ComponentsTableWindow.SimpleViewPreferenceKey);
+            previousSimpleView = EditorPrefs.GetBool(ComponentsTableWindow.SimpleViewPreferenceKey);
+            EditorPrefs.SetBool(ComponentsTableWindow.SimpleViewPreferenceKey, false);
             var name = "TableTest_" + Guid.NewGuid().ToString("N");
             folder = "Assets/" + name;
             AssetDatabase.CreateFolder("Assets", name);
@@ -59,6 +64,8 @@ namespace Anvelop.Components.Tests
         public void TearDown()
         {
             if (window != null) window.Close();
+            if (hadSimpleViewPreference) EditorPrefs.SetBool(ComponentsTableWindow.SimpleViewPreferenceKey, previousSimpleView);
+            else EditorPrefs.DeleteKey(ComponentsTableWindow.SimpleViewPreferenceKey);
             if (folder != null) AssetDatabase.DeleteAsset(folder);
         }
 
@@ -144,22 +151,31 @@ namespace Anvelop.Components.Tests
         }
 
         [UnityTest]
-        public IEnumerator SharedValues_AreReadOnlyAndUpdateFromSource()
+        public IEnumerator SharedValues_AreReadOnlyAndUpdateFromSource() => ExerciseSharedValues(false);
+
+        [UnityTest]
+        public IEnumerator SimpleView_SharedValuesAreReadOnlyAndUpdateFromSource() => ExerciseSharedValues(true);
+
+        private IEnumerator ExerciseSharedValues(bool simple)
         {
+            window.rootVisualElement.Q<ToolbarToggle>("simpleView").value = simple;
             var source = ScriptableObject.CreateInstance<ComponentsAsset>();
             source.Container.Add<Cost>().Amount = 81;
             AssetDatabase.CreateAsset(source, folder + "/Shared.asset");
             ComponentEditorOperations.FromAsset(new Object[] { assets[0] }, "_components", typeof(Cost), source, true, true);
             window.Refresh(true);
-            yield return WaitFor(() => CostCell(assets[0])?.Q<IntegerField>()?.value == 81);
-            Assert.IsFalse(CostCell(assets[0]).Q<IntegerField>().enabledInHierarchy);
+            yield return WaitFor(() => simple ? CostCell(assets[0])?.Q<Label>("cellPreview")?.text == "81"
+                : CostCell(assets[0])?.Q<IntegerField>()?.value == 81);
+            if (simple) Assert.IsNull(CostCell(assets[0]).Q<PropertyField>());
+            else Assert.IsFalse(CostCell(assets[0]).Q<IntegerField>().enabledInHierarchy);
             StringAssert.Contains("Read only", CostCell(assets[0]).tooltip);
             using (var serialized = new SerializedObject(source))
             {
                 ComponentEditorOperations.Find(serialized.FindProperty("_components"), typeof(Cost)).FindPropertyRelative("_amount").intValue = 91;
                 serialized.ApplyModifiedProperties();
             }
-            yield return WaitFor(() => CostCell(assets[0])?.Q<IntegerField>()?.value == 91);
+            yield return WaitFor(() => simple ? CostCell(assets[0])?.Q<Label>("cellPreview")?.text == "91"
+                : CostCell(assets[0])?.Q<IntegerField>()?.value == 91);
             source.Container.Remove<Cost>(); EditorUtility.SetDirty(source);
             window.Refresh(false);
             yield return WaitFor(() => CostCell(assets[0])?.Q<Button>()?.text == "Broken reference…");

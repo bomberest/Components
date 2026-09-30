@@ -27,6 +27,8 @@ namespace Anvelop.Components.Tests
 
     public sealed class ComponentTableCellTests
     {
+        private bool hadSimpleViewPreference;
+        private bool previousSimpleView;
         private string folder;
         private string previousClipboard;
         private WeaponAsset[] assets;
@@ -38,6 +40,9 @@ namespace Anvelop.Components.Tests
         public void SetUp()
         {
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) Assert.Ignore("Requires graphics");
+            hadSimpleViewPreference = EditorPrefs.HasKey(ComponentsTableWindow.SimpleViewPreferenceKey);
+            previousSimpleView = EditorPrefs.GetBool(ComponentsTableWindow.SimpleViewPreferenceKey);
+            EditorPrefs.SetBool(ComponentsTableWindow.SimpleViewPreferenceKey, false);
             previousClipboard = EditorGUIUtility.systemCopyBuffer;
             folder = "Assets/CellTest_" + Guid.NewGuid().ToString("N");
             AssetDatabase.CreateFolder("Assets", folder.Substring(7));
@@ -61,6 +66,8 @@ namespace Anvelop.Components.Tests
         {
             EditorGUIUtility.systemCopyBuffer = previousClipboard;
             if (window != null) window.Close();
+            if (hadSimpleViewPreference) EditorPrefs.SetBool(ComponentsTableWindow.SimpleViewPreferenceKey, previousSimpleView);
+            else EditorPrefs.DeleteKey(ComponentsTableWindow.SimpleViewPreferenceKey);
             AssetDatabase.DeleteAsset(folder);
         }
 
@@ -598,6 +605,43 @@ namespace Anvelop.Components.Tests
                 Assert.AreEqual(1, window.GetContext().SelectedCells.Count);
                 Assert.AreSame(assets[0], window.GetContext().SelectedCells[0].Owner);
             }
+        }
+
+        [UnityTest]
+        public IEnumerator SimpleView_ClipboardAndPinnedEditorsKeepTheCorrectTargets()
+        {
+            window.rootVisualElement.Q<ToolbarToggle>("simpleView").value = true;
+            window.position = new Rect(60, 60, 800, 650);
+            Columns(typeof(Cost).FullName + ":_amount", typeof(TableCellValues).FullName + ":amount",
+                typeof(TableCellValues).FullName + ":weight", typeof(TableCellValues).FullName + ":text");
+            yield return Ready(assets[0], typeof(Cost), "_amount");
+            Assert.AreEqual("10", Cell(assets[0], typeof(Cost), "_amount").Q<Label>("cellPreview").text);
+            Assert.IsEmpty(Table.Query<PropertyField>().ToList());
+            Pick(assets[0], typeof(Cost), "_amount");
+            Pick(assets[1], typeof(Cost), "_amount", EventModifiers.Control);
+            Key(Table, KeyCode.C, '\0', EventModifiers.Command);
+            Assert.AreEqual("10\n11", EditorGUIUtility.systemCopyBuffer);
+            EditorGUIUtility.systemCopyBuffer = "35";
+            Key(Table, KeyCode.V, '\0', EventModifiers.Command);
+            yield return WaitFor(() => Cost(0) == 35 && Cost(1) == 35);
+            Assert.AreEqual(12, Cost(2));
+            Click(Table.Q<Button>("pin:" + typeof(Cost).FullName + ":_amount"));
+            yield return WaitFor(() => window.rootVisualElement.Q("pinned:" + typeof(Cost).FullName + ":_amount") != null);
+            var pinned = window.rootVisualElement.Q("pinned:" + typeof(Cost).FullName + ":_amount");
+            Table.Q<ScrollView>().horizontalScroller.value = 300;
+            yield return WaitFor(() => !pinned.ClassListContains("acmp-hidden") && pinned.worldBound.width > 0);
+            Assert.IsEmpty(pinned.Query<PropertyField>().ToList());
+            Key(Table, KeyCode.F2, '\0');
+            IntegerField editor = null;
+            yield return WaitFor(() => (editor = pinned.Q<VisualElement>("cell:" + assets[1].GetInstanceID() + ":" + typeof(Cost).FullName + ":_amount")?.Q<IntegerField>())?.worldBound.width > 0);
+            editor.value = 44;
+            yield return WaitFor(() => Cost(1) == 44);
+            Assert.AreEqual(35, Cost(0));
+            using (var release = KeyUpEvent.GetPooled(new Event { type = EventType.KeyUp, keyCode = KeyCode.Return })) editor.SendEvent(release);
+            yield return WaitFor(() => pinned.Query<PropertyField>().ToList().Count == 0);
+            yield return WaitFor(() => Cell(assets[1], typeof(Cost), "_amount").Q<Label>("cellPreview").text == "44");
+            Undo.FlushUndoRecordObjects(); Undo.PerformUndo();
+            yield return WaitFor(() => Cost(1) == 35 && Cell(assets[1], typeof(Cost), "_amount").Q<Label>("cellPreview").text == "35");
         }
 
         private int Cost(int index) { assets[index].Components.TryGet(out Cost cost); return cost.Amount; }

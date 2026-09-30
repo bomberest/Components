@@ -78,6 +78,7 @@ namespace Anvelop.Components.Editor
 
         private void OnEnable()
         {
+            _simpleView = EditorPrefs.GetBool(SimpleViewPreferenceKey, true);
             minSize = new Vector2(800, 400);
             EditorApplication.projectChanged += ProjectChanged;
             Undo.undoRedoPerformed += ValuesChanged;
@@ -95,6 +96,7 @@ namespace Anvelop.Components.Editor
             ReleaseDetails();
             ReleaseCellDraft();
             ReleaseCells();
+            _simpleRows.Clear();
         }
 
         private void ProjectChanged() => QueueRefresh(true);
@@ -145,6 +147,7 @@ namespace Anvelop.Components.Editor
             _containers.AddToClassList("acmp-table-container");
             toolbar.Add(_containers);
             toolbar.Add(ComponentsEditorUI.Button("Refresh", () => Refresh(true)));
+            ConfigureSimpleView(toolbar);
             root.Add(toolbar);
             script.RegisterValueChangedCallback(evt =>
             {
@@ -304,6 +307,7 @@ namespace Anvelop.Components.Editor
             // Column surgery rebinds cells repeatedly; a re-entrant refresh would run
             // against a half-built header, so it is deferred to the next tick.
             if (_suppressCellBinding) { QueueRefresh(rescan); return; }
+            _simpleRows.Clear();
             var type = AssetType;
             var valid = type != null && typeof(ScriptableObject).IsAssignableFrom(type) && !string.IsNullOrEmpty(_containerPath);
             if (rescan || !valid)
@@ -329,6 +333,8 @@ namespace Anvelop.Components.Editor
             foreach (var asset in _assets)
             {
                 var content = new StringBuilder();
+                var row = _simpleView ? new Dictionary<Type, IComponent>() : null;
+                if (row != null) _simpleRows[asset] = row;
                 using (var serialized = new SerializedObject(asset))
                 {
                     var container = ComponentRequirementsValidator.FindContainer(serialized, _containerPath);
@@ -337,6 +343,7 @@ namespace Anvelop.Components.Editor
                     {
                         var raw = list.GetArrayElementAtIndex(i).managedReferenceValue as IComponent;
                         var componentType = Components.ComponentType(raw);
+                        if (componentType != null && row != null && !row.ContainsKey(componentType)) row[componentType] = raw;
                         var value = Components.Resolve(raw);
                         content.Append('|').Append(componentType?.AssemblyQualifiedName);
                         if (raw is SharedComponentReference reference)
@@ -371,7 +378,8 @@ namespace Anvelop.Components.Editor
             // Column structure is intact: only rows whose component list changed need
             // their cells rebuilt, everything else keeps its bound fields.
             foreach (var cell in _cells.ToArray())
-                if (changed.Contains(cell.Target.Owner)) cell.Rebuild();
+                if (!cell.Bound) continue;
+                else if (changed.Contains(cell.Target.Owner)) cell.Rebuild();
                 else cell.Sync();
             ApplyFilter(false);
         }
@@ -381,6 +389,7 @@ namespace Anvelop.Components.Editor
             _columnSignature = null;
             _columnTypeKey = null;
             _contents.Clear();
+            _simpleRows.Clear();
         }
 
         private sealed class ColumnSpec
@@ -659,17 +668,27 @@ namespace Anvelop.Components.Editor
                     if (_suppressCellBinding) return;
                     StyleComponentColumn(cell, key, type);
                     cell.EnableInClassList("acmp-table-row-alternate", index % 2 != 0);
-                    var binding = new CellBinding(this, cell, _visible[index], type, relativePath, complex);
-                    cell.userData = binding; _cells.Add(binding);
+                    if (cell.userData is CellBinding binding) binding.Rebind(_visible[index]);
+                    else
+                    {
+                        binding = new CellBinding(this, cell, _visible[index], type, relativePath, complex);
+                        cell.userData = binding; _cells.Add(binding);
+                    }
                     AddPinnedCell(cell, type, relativePath, complex, _visible[index]);
                 },
-                unbindCell = (cell, _) => UnbindCell(cell), destroyCell = UnbindCell
+                unbindCell = (cell, _) => UnbindCell(cell), destroyCell = DestroyCell
             });
         }
 
         private void GroupColumnGeometryChanged(GeometryChangedEvent evt) => QueueGroupLayout();
 
         private void UnbindCell(VisualElement cell)
+        {
+            RemovePinnedCell(cell);
+            if (cell.userData is CellBinding binding) binding.Unbind();
+        }
+
+        private void DestroyCell(VisualElement cell)
         {
             RemovePinnedCell(cell);
             if (cell.userData is CellBinding binding) { _cells.Remove(binding); binding.Dispose(); }
@@ -781,14 +800,19 @@ namespace Anvelop.Components.Editor
             private readonly bool complex;
             private ComponentMultiEditSession session;
             private PropertyField field;
+            private Label preview;
+            private readonly SimpleField simpleField;
             private ContextualMenuManipulator contextMenu;
+            private enum ContentState { Missing, Broken, Complex, Shared, Local }
+            private ContentState contentKind;
             internal bool Editing;
+            internal bool Bound { get; private set; } = true;
             /// <summary>True for a cell that renders a shared value, which cannot be edited.</summary>
-            internal bool Shared => session != null && session.IsReadOnly;
+            internal bool Shared => contentKind == ContentState.Shared;
             internal bool VisiblePinned => cell.ClassListContains("acmp-pinned-cell")
                 && cell.parent != null && !cell.parent.ClassListContains("acmp-hidden");
             private readonly ComponentsTableWindow window;
-            internal readonly ComponentTableCell Target;
+            internal ComponentTableCell Target { get; private set; }
             internal bool Selectable;
             internal CellBinding(ComponentsTableWindow window, VisualElement cell, Object asset, Type type, string path, bool complex)
             {
@@ -796,10 +820,59 @@ namespace Anvelop.Components.Editor
                 this.complex = complex;
                 this.window = window;
                 Target = new ComponentTableCell(asset, type, path);
+                if (!complex) simpleField = new SimpleField(type, path);
                 contextMenu = new ContextualMenuManipulator(evt => window.BuildCellMenu(evt.menu, Target));
                 cell.AddManipulator(contextMenu);
                 cell.name = "cell:" + asset.GetInstanceID() + ":" + type.FullName + ":" + path;
                 BuildContent();
+            }
+
+            internal void Unbind()
+            {
+                if (window._simpleView && field != null) EndEdit();
+                Bound = false;
+                Editing = false;
+            }
+
+            internal void Rebind(Object asset)
+            {
+                var previous = Target.Owner;
+                // Selection stores these addresses too; never mutate a selected address
+                // when Unity recycles its visual for a different row.
+                Target = new ComponentTableCell(asset, Target.ComponentType, Target.Path);
+                Bound = true;
+                cell.name = "cell:" + asset.GetInstanceID() + ":" + Target.ComponentType.FullName + ":" + Target.Path;
+                var raw = RawComponent();
+                if (ContentKind(raw) != contentKind)
+                { Rebuild(); return; }
+                UpdateTooltip(raw);
+                if (window._simpleView) UpdatePreview();
+                else if (previous != asset) session?.Rebind(asset);
+                else session?.Sync();
+                UpdateSelection();
+            }
+
+            private IComponent RawComponent()
+            {
+                if (window._simpleView) return window.SimpleComponent(Target.Owner, Target.ComponentType);
+                using (var serialized = new SerializedObject(Target.Owner))
+                {
+                    var container = ComponentRequirementsValidator.FindContainer(serialized, window._containerPath);
+                    return (container == null ? null : ComponentEditorOperations.Find(container, Target.ComponentType))?.managedReferenceValue as IComponent;
+                }
+            }
+
+            private ContentState ContentKind(IComponent raw) => raw == null ? ContentState.Missing
+                : Components.Resolve(raw) == null ? ContentState.Broken
+                : complex ? ContentState.Complex : raw is SharedComponentReference ? ContentState.Shared : ContentState.Local;
+
+            private void UpdateTooltip(IComponent raw)
+            {
+                cell.tooltip = contentKind == ContentState.Missing || contentKind == ContentState.Broken
+                    ? "Component missing. Use the selection editor to add or repair it."
+                    : raw is SharedComponentReference reference
+                        ? $"Shared · Read only · {reference.Source.name}\nDouble-click to open the source in the Inspector pane."
+                        : $"{Target.Owner.name} · {Target.ComponentType.Name} · {Target.Path}";
             }
 
             // Recreates the content of this cell on its existing element. A component
@@ -815,7 +888,7 @@ namespace Anvelop.Components.Editor
             {
                 cell.Unbind(); cell.Clear();
                 session?.Dispose(); session = null;
-                field = null; Editing = false; Selectable = false;
+                field = null; preview = null; Editing = false; Selectable = false;
                 cell.RemoveFromClassList("acmp-table-cell-selected");
                 cell.RemoveFromClassList("acmp-table-cell-shared");
             }
@@ -826,28 +899,32 @@ namespace Anvelop.Components.Editor
                 var type = Target.ComponentType;
                 var path = Target.Path;
                 if (asset == null || type == null) return;
-                using (var serialized = new SerializedObject(asset))
+                var raw = RawComponent();
+                contentKind = ContentKind(raw);
+                UpdateTooltip(raw);
+                if (raw == null || Components.Resolve(raw) == null)
                 {
-                    var container = ComponentRequirementsValidator.FindContainer(serialized, window._containerPath);
-                    var entry = container == null ? null : ComponentEditorOperations.Find(container, type);
-                    var raw = entry?.managedReferenceValue as IComponent;
-                    if (raw == null || Components.Resolve(raw) == null)
+                    cell.Add(ComponentsEditorUI.Button(raw is SharedComponentReference ? "Broken reference…" : "＋ Add component", () =>
                     {
-                        cell.Add(ComponentsEditorUI.Button(raw is SharedComponentReference ? "Broken reference…" : "＋ Add component", () =>
-                        {
-                            if (raw is SharedComponentReference) window.EditDetails(asset, type);
-                            else { ComponentEditorOperations.Add(new[] { asset }, window._containerPath, type); window.QueueRefresh(false); }
-                        }));
-                        cell.tooltip = "Component missing. Use the selection editor to add or repair it.";
-                        return;
-                    }
-                    cell.tooltip = raw is SharedComponentReference reference
-                        ? $"Shared · Read only · {reference.Source.name}\nDouble-click to open the source in the Inspector pane."
-                        : $"{asset.name} · {type.Name} · {path}";
+                        if (raw is SharedComponentReference) window.EditDetails(Target.Owner, type);
+                        else { ComponentEditorOperations.Add(new[] { Target.Owner }, window._containerPath, type); window.QueueRefresh(false); }
+                    }));
+                    cell.tooltip = "Component missing. Use the selection editor to add or repair it.";
+                    return;
                 }
-                if (complex)
+                if (complex || (window._simpleView && !simpleField.Supported))
                 {
-                    cell.Add(ComponentsEditorUI.Button(path.Length == 0 ? "Present" : "Edit…", () => window.EditDetails(asset, type)));
+                    cell.Add(ComponentsEditorUI.Button(path.Length == 0 ? "Present" : "Edit…", () => window.EditDetails(Target.Owner, type)));
+                    return;
+                }
+                if (window._simpleView)
+                {
+                    preview = new Label { name = "cellPreview", pickingMode = PickingMode.Ignore };
+                    preview.AddToClassList("acmp-table-preview");
+                    cell.Add(preview);
+                    UpdatePreview();
+                    AddSharedSourceButton();
+                    UpdateSelection();
                     return;
                 }
                 session = new ComponentMultiEditSession(new[] { asset }, window._containerPath, type);
@@ -855,15 +932,28 @@ namespace Anvelop.Components.Editor
                 if (property == null) { cell.Add(ComponentsEditorUI.Text("—", "acmp-muted")); return; }
                 Selectable = ComponentTableCells.Supported(property);
                 CreateInput(); UpdateSelection();
-                if (session.IsReadOnly)
+                AddSharedSourceButton();
+            }
+
+            private void AddSharedSourceButton()
+            {
+                if (Shared)
                 {
                     cell.AddToClassList("acmp-table-cell-shared");
                     var choose = ComponentsEditorUI.Button("⇄", () => window.ChooseSharedSource(Target));
                     choose.name = "sharedSourcePicker";
                     choose.tooltip = "Shared · Read only. Choose the shared source…; double-click the cell to inspect the current source.";
-                    choose.SetEnabled(ComponentRequirementsValidator.CanEdit(asset));
+                    choose.SetEnabled(ComponentRequirementsValidator.CanEdit(Target.Owner));
                     choose.AddToClassList("acmp-table-shared-source"); cell.Add(choose);
                 }
+            }
+
+            private void UpdatePreview()
+            {
+                if (preview == null) return;
+                object value = null;
+                Selectable = simpleField.Supported && simpleField.Read(Components.Resolve(RawComponent()), out value);
+                preview.text = Selectable ? SimpleValue(value, simpleField.ObjectReference) : "—";
             }
             private void CreateInput()
             {
@@ -877,17 +967,35 @@ namespace Anvelop.Components.Editor
                 });
                 field.RegisterCallback<SerializedPropertyChangeEvent>(evt =>
                 {
-                    if (session == null || field.panel == null) return;
+                    if (!Bound || session == null || field.panel == null) return;
                     session.Commit(evt.changedProperty.propertyPath);
+                    window._simpleRows.Remove(Target.Owner);
                     window.QueueRefresh(false);
                 });
             }
-            internal void UpdateGroupStyle() => window.StyleComponentColumn(cell, Target.ColumnKey, Target.ComponentType);
-            internal void Sync() => session?.Sync();
-            internal void EndEdit() { Editing = false; UpdateSelection(); }
+            internal void UpdateGroupStyle() { if (Bound) window.StyleComponentColumn(cell, Target.ColumnKey, Target.ComponentType); }
+            internal void Sync()
+            {
+                if (window._simpleView && !Editing) UpdatePreview();
+                else session?.Sync();
+            }
+            internal void EndEdit()
+            {
+                Editing = false;
+                if (window._simpleView && field != null)
+                {
+                    field.Unbind(); field.RemoveFromHierarchy(); field = null;
+                    session?.Dispose(); session = null;
+                    preview?.RemoveFromClassList("acmp-hidden");
+                    UpdatePreview();
+                }
+                UpdateSelection();
+            }
             internal void BeginEdit()
             {
-                if (!Selectable || session.IsReadOnly || !ComponentRequirementsValidator.CanEdit(Target.Owner)) return;
+                if (!Bound || !Selectable || Shared || !ComponentRequirementsValidator.CanEdit(Target.Owner)) return;
+                if (session == null) session = new ComponentMultiEditSession(new[] { Target.Owner }, window._containerPath, Target.ComponentType);
+                preview?.AddToClassList("acmp-hidden");
                 CreateInput();
                 Editing = true; UpdateSelection();
                 var focused = false;
@@ -903,14 +1011,18 @@ namespace Anvelop.Components.Editor
             }
             internal void UpdateSelection()
             {
+                if (!Bound) return;
                 cell.EnableInClassList("acmp-table-cell-selected", window._selectedCells.Any(target => target.Key == Target.Key));
                 if (field != null)
                 {
                     field.SetEnabled(!session.IsReadOnly && ComponentRequirementsValidator.CanEdit(Target.Owner));
                 }
+                cell.Q<Button>("sharedSourcePicker")?.SetEnabled(ComponentRequirementsValidator.CanEdit(Target.Owner));
             }
             public void Dispose()
             {
+                Bound = false;
+                if (ReferenceEquals(cell.userData, this)) cell.userData = null;
                 if (contextMenu != null) { cell.RemoveManipulator(contextMenu); contextMenu = null; }
                 ReleaseContent();
             }

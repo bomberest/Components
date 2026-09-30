@@ -267,6 +267,15 @@ selects the current script and Components field automatically. The **Asset type*
 script picker switches types; **Container** chooses between multiple fields.
 The table includes assets and sub-assets of that exact type under `Assets`.
 
+**Simple view** is enabled by default and highlighted in yellow when active. The
+table remembers your choice for this project across window closes and Editor
+restarts. This mode displays lightweight text previews instead of a bound editor
+in every cell, reducing the cost of scrolling. Double-click a cell or press **F2**
+to open its normal editor; **Enter** or **Escape** returns it to a preview. Selection,
+clipboard operations, pinned columns and the Inspector remain available. Complex
+fields use **Edit…** to open the Inspector. Long text previews are limited to 256
+characters; editing and copying still use the full value.
+
 Rows are assets; columns are serialized component fields, with two-line headers
 showing component and field names. Resize or hide columns using the native header
 controls; wide tables scroll horizontally. Hover an asset name to see its path;

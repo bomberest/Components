@@ -195,3 +195,21 @@ Inspected 2026-09-25, starting commit `7825bcd`.
   values without side effects or handle their own SerializedObject/Undo operations.
   Assets/TableExtensions/Editor is a separate assembly demonstrating Selection/LogSum
   using only public editor API, outside the plugin directory.
+
+- Table virtualization retains CellBinding, PropertyField and the single-owner
+  ComponentMultiEditSession on unbind; Rebind updates the owner and buffer instead
+  of reconstructing the controls. Missing/complex cells reuse their buttons too.
+  A change between local/shared/missing/broken representations rebuilds that cell.
+  Unbound cells cannot commit, sync, or receive keyboard editing. Selection addresses
+  are immutable across recycling; callbacks use the current Target. Destroy/close
+  releases both visible and pooled buffers. The 200-row recycling test verifies
+  shared-to-local transitions, correct edit/Undo targets, missing-component actions,
+  stable selection and bounded buffer lifetime.
+
+- Simple view defaults to true and persists in EditorPrefs under a key scoped to
+  Application.dataPath. The toolbar toggle uses an amber active class. It renders
+  text labels, with per-row component references and precomputed field paths, so
+  scrolling creates no component editing buffers. Native PropertyFields and buffers
+  exist only while a cell is edited (double-click/F2); Enter/Escape or unbind releases
+  them. Refresh, Undo, commit and structural changes invalidate cached references;
+  shared values resolve their current source. Complex fields open the Inspector.

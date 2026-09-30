@@ -149,7 +149,7 @@ namespace Anvelop.Components.Editor
             }
             if (_cells.Any(cell => cell.Editing)) return;
             if (evt.keyCode == KeyCode.F2)
-                _cells.Where(cell => cell.Target.Key == current.Key).OrderByDescending(cell => cell.VisiblePinned).FirstOrDefault()?.BeginEdit();
+                _cells.Where(cell => cell.Bound && cell.Target.Key == current.Key).OrderByDescending(cell => cell.VisiblePinned).FirstOrDefault()?.BeginEdit();
             else if (evt.keyCode == KeyCode.Return)
                 _cellEditor.Q("unity-text-input")?.Q<TextElement>()?.Focus();
             else if (evt.keyCode == KeyCode.Escape)
@@ -176,7 +176,7 @@ namespace Anvelop.Components.Editor
                 {
                     var column = columns[x];
                     SelectCell(new ComponentTableCell(_visible[y], column.ComponentType, column.Path), false, evt.shiftKey && evt.keyCode != KeyCode.Tab);
-                    if (!_cells.Any(cell => cell.Target.Key == _activeCell?.Key)) _table.ScrollToItem(y);
+                    if (!_cells.Any(cell => cell.Bound && cell.Target.Key == _activeCell?.Key)) _table.ScrollToItem(y);
                 }
             }
             evt.StopPropagation(); evt.PreventDefault();
