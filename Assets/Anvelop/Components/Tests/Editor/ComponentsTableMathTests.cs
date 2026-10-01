@@ -91,7 +91,7 @@ namespace Anvelop.Components.Tests
             }).ToArray());
             Assert.IsFalse(window.GetContext().SelectedCells[3].CanEdit, "Shared numbers remain read-only.");
             CollectionAssert.AreEqual(Operations.Select(name => "Math/" + name), SelectionMenu.menu.MenuItems()
-                .OfType<DropdownMenuAction>().Where(action => action.name.StartsWith("Math/")).Select(action => action.name));
+                .OfType<DropdownMenuAction>().Where(action => Operations.Any(name => action.name == "Math/" + name)).Select(action => action.name));
             var results = new[] { "12", "3", "-2", "10", "2", "4" };
             for (var index = 0; index < Operations.Length; index++)
             {
@@ -137,7 +137,7 @@ namespace Anvelop.Components.Tests
             var menu = new DropdownMenu();
             window.BuildCellMenu(menu, selected[1]);
             CollectionAssert.AreEqual(Operations.Select(name => "Math/" + name), menu.MenuItems()
-                .OfType<DropdownMenuAction>().Where(action => action.name.StartsWith("Math/")).Select(action => action.name));
+                .OfType<DropdownMenuAction>().Where(action => Operations.Any(name => action.name == "Math/" + name)).Select(action => action.name));
             Action(menu, "Sum").Execute();
             Assert.AreEqual("Math / Sum: -0.5 (2 numeric cells)", LastMessage());
             Assert.AreEqual(2, window.GetContext().SelectedCells.Count);

@@ -702,6 +702,34 @@ ComponentsTableExtensions.Register("Selection/Increment integers", context =>
 
 ### Working with cells
 
+**Selection → Text** (also in the cell context menu) offers **Replace…**, **Trim**,
+and **Add prefix and suffix…**. Select editable string cells only. Replace is
+literal and case-sensitive; an empty replacement deletes matches. Trim removes
+whitespace at both ends. Prefix and suffix can be added together or individually.
+
+**Selection → Math** also includes **Multiply…**, **Add or subtract…**, **Clamp…**,
+**Round…**, **Normalize…** and **Randomize…** for editable numeric cells. Use 1.15
+to multiply by +15%, a negative amount to subtract, and minimum/maximum bounds to
+clamp or randomize. Round supports 0–15 decimal places or a positive step such as
+0.5, 5 or 10. Integer results round to the nearest whole number with halves away
+from zero; Clamp and Randomize keep whole values inside the interval. Field types
+are preserved and overflows are rejected.
+
+Normalize is available for **float/double** cells to preserve fractions. Range mode
+maps the minimum to 0 and maximum to 1; equal values become 0. Sum mode scales
+nonnegative values to a sum of 100%, requiring a positive finite total. Randomize
+uses the same generated values for preview and Apply; **Reroll preview** generates
+another set. Integer endpoints are inclusive.
+
+Parameter windows show the first three before/after values and the total number
+of changed cells. They keep the selection captured when opened. Cancel changes
+nothing; Apply rechecks the current values and commits the entire batch as one
+Undo step. Shared, missing and incompatible cells disable these operations.
+Existing Min/Range constraints are enforced; a failure cancels the whole edit and
+is shown in the window and table console. Operation results are logged to that
+table's console. These built-in operations use the same cell-command handling as
+`RegisterCellCommand` extensions.
+
 - Click a value to select it; **Ctrl/Cmd-click** adds/removes individual cells. The
   selected asset rows stay selected and the panel keeps pointing at the clicked
   component; a single click never opens the panel by itself, while double-clicking a
