@@ -32,6 +32,8 @@ namespace Anvelop.Components.Editor
                 if (current != null) current.isExpanded = evt.newValue;
             });
             root.Add(foldout);
+            foldout.tooltip = "Right-click a component to copy it. Right-click the Components header to paste a whole component.";
+            ComponentClipboardActions.Attach(foldout, serializedObject.targetObjects, path, root);
             var section = ComponentsEditorUI.Section();
             section.AddToClassList("acmp-inspector-body");
             foldout.Add(section);
@@ -268,6 +270,7 @@ namespace Anvelop.Components.Editor
                     {
                         ComponentsEditorUI.AddComponentMenu(group, type);
                         ComponentsEditorUI.AddSharingMenu(group, serializedObject, path, type);
+                        ComponentClipboardActions.Attach(group, serializedObject.targetObjects, path, root, type);
                     }
                     var remove = ComponentsEditorUI.Button("−", () =>
                     {
@@ -458,6 +461,7 @@ namespace Anvelop.Components.Editor
 
             EditorGUI.BeginProperty(position, label, property);
             var line = new Rect(position.x, position.y, position.width, EditorGUIUtility.singleLineHeight);
+            ComponentClipboardActions.IMGUIContext(line, property.serializedObject.targetObjects, property.propertyPath);
             var list = ComponentEditorOperations.List(property);
             if (ComponentEditorOperations.Sort(list))
                 property.serializedObject.ApplyModifiedProperties();
@@ -540,6 +544,8 @@ namespace Anvelop.Components.Editor
                     line.y += line.height + 4;
                     line.height = EditorGUI.GetPropertyHeight(element, true);
                     var content = new Rect(line.x, line.y, line.width - 26, line.height);
+                    if (Container.ComponentType(component) is Type componentType)
+                        ComponentClipboardActions.IMGUIContext(content, property.serializedObject.targetObjects, property.propertyPath, componentType);
                     var name = Container.ComponentType(component)?.Name ?? "Missing component";
                     EditorGUI.PropertyField(content, element, new GUIContent(ObjectNames.NicifyVariableName(name)), true);
                     if (GUI.Button(new Rect(line.xMax - 22, line.y, 22, EditorGUIUtility.singleLineHeight), "−"))

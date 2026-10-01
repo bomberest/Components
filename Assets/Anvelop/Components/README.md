@@ -273,6 +273,22 @@ source, an **Open** action, and read-only values that refresh after source edits
 **Make local copy** detaches the reference while preserving its current values.
 Removing a reference removes only that consumer's entry, never the source data.
 
+To transfer a whole component between objects, right-click its card and choose
+**Copy component**, then right-click the destination's **Components** header and
+choose **Paste component**. This works in Unity Inspector, the table's Inspector,
+Validation and the IMGUI drawer, including empty containers. Existing components
+of the copied type are replaced; other types are preserved. **Paste component
+values** on a card restricts insertion to that card's type. Nested data is copied
+independently, while Unity object references remain references. Paste applies to
+all selected objects in one Undo step and rejects a read-only or incompatible
+target before making changes. Copying a mixed multi-selection is disabled; select
+one object or components with identical values to copy.
+
+Copying a shared card normally captures a local snapshot without modifying its
+source. The component clipboard is compatible with the table's cell menu. If the
+table explicitly copied a shared reference, **Paste component** preserves that
+link; **Paste as local copy** uses the captured values instead.
+
 A selection containing both local and shared versions of one type displays that
 row read-only. Select local objects separately to edit them, or make the shared
 entries local first. Batch copy, reference, detach and remove support Undo and

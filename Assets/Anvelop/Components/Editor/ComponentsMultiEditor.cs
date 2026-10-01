@@ -104,6 +104,8 @@ namespace Anvelop.Components.Editor
             var foldout = new Foldout { text = title, value = property.isExpanded };
             foldout.AddToClassList("acmp-container");
             root.Add(foldout);
+            foldout.tooltip = "Right-click a component to copy it. Right-click the Components header to paste a whole component.";
+            ComponentClipboardActions.Attach(foldout, serialized.targetObjects, path, root);
             foldout.RegisterValueChangedCallback(evt =>
             {
                 if (evt.target == foldout && serialized.targetObject != null)
@@ -275,6 +277,7 @@ namespace Anvelop.Components.Editor
                     row.AddToClassList("acmp-row");
                     ComponentsEditorUI.AddComponentMenu(row, item.Type, profile);
                     ComponentsEditorUI.AddSharingMenu(row, serialized, path, item.Type);
+                    ComponentClipboardActions.Attach(row, serialized.targetObjects, path, root, item.Type);
                     var fields = new VisualElement();
                     fields.AddToClassList("acmp-fields");
                     var present = item.Owners.ToArray();
@@ -411,6 +414,7 @@ namespace Anvelop.Components.Editor
             EditorGUI.BeginProperty(position, label, property);
             var selection = new Selection(property);
             var line = new Rect(position.x, position.y, position.width, EditorGUIUtility.singleLineHeight);
+            ComponentClipboardActions.IMGUIContext(line, property.serializedObject.targetObjects, property.propertyPath);
             var header = line;
             var isAsset = property.serializedObject.targetObject is ScriptableObject;
             header.width -= isAsset ? 242 : 180;
@@ -452,6 +456,7 @@ namespace Anvelop.Components.Editor
                             value.isExpanded = SessionState.GetBool(key, false);
                             line.y += line.height + 4;
                             line.height = EditorGUI.GetPropertyHeight(value, true);
+                            ComponentClipboardActions.IMGUIContext(line, property.serializedObject.targetObjects, property.propertyPath, row.Type);
                             var partial = row.Owners.Count < selection.Owners.Length;
                             var content = new Rect(line.x, line.y, line.width - (partial ? 82 : 26), line.height);
                             EditorGUI.BeginChangeCheck();

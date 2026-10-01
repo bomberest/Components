@@ -16,36 +16,42 @@ namespace Anvelop.Components.Editor
         public string snapshot;
         public string sourceId;
         public bool shared;
-        internal Type Type => System.Type.GetType(typeName ?? "", false);
+        internal Type Type => ComponentRequirementsProfile.ResolveType(typeName);
         internal ComponentsAsset SourceAsset => !string.IsNullOrEmpty(sourceId) && GlobalObjectId.TryParse(sourceId, out var id)
             ? GlobalObjectId.GlobalObjectIdentifierToObjectSlow(id) as ComponentsAsset : null;
 
         internal static ComponentsAsset Source(ComponentTableCell cell, string path)
+            => cell == null ? null : Source(cell.Owner, path, cell.ComponentType);
+
+        private static ComponentsAsset Source(Object owner, string path, Type type)
         {
-            if (cell?.Owner == null) return null;
-            using (var serialized = new SerializedObject(cell.Owner))
+            if (owner == null) return null;
+            using (var serialized = new SerializedObject(owner))
             {
                 var container = ComponentRequirementsValidator.FindContainer(serialized, path);
-                var entry = container == null ? null : ComponentEditorOperations.Find(container, cell.ComponentType);
+                var entry = container == null ? null : ComponentEditorOperations.Find(container, type);
                 if (entry?.managedReferenceValue is SharedComponentReference reference) return reference.Source;
-                return path == "_components" && entry != null ? cell.Owner as ComponentsAsset : null;
+                return path == "_components" && entry != null ? owner as ComponentsAsset : null;
             }
         }
 
         internal static ComponentTableClipboard Capture(ComponentTableCell cell, string path, bool asShared)
+            => Capture(cell.Owner, path, cell.ComponentType, asShared);
+
+        internal static ComponentTableClipboard Capture(Object owner, string path, Type type, bool asShared = false)
         {
-            using (var serialized = new SerializedObject(cell.Owner))
+            using (var serialized = new SerializedObject(owner))
             {
                 var container = ComponentRequirementsValidator.FindContainer(serialized, path);
-                var entry = container == null ? null : ComponentEditorOperations.Find(container, cell.ComponentType);
+                var entry = container == null ? null : ComponentEditorOperations.Find(container, type);
                 var value = Components.Resolve(entry?.managedReferenceValue as IComponent);
                 if (value == null) throw new InvalidOperationException("The component or its shared source is missing.");
-                var source = Source(cell, path);
+                var source = Source(owner, path, type);
                 if (asShared && (source == null || !EditorUtility.IsPersistent(source)))
                     throw new InvalidOperationException("A shared copy requires a saved ComponentsAsset source. Copy this component locally or choose a shared source first.");
                 return new ComponentTableClipboard
                 {
-                    typeName = cell.ComponentType.AssemblyQualifiedName,
+                    typeName = type.AssemblyQualifiedName,
                     snapshot = ComponentEditBuffer.Serialize(value),
                     sourceId = source != null ? GlobalObjectId.GetGlobalObjectIdSlow(source).ToString() : "",
                     shared = asShared
