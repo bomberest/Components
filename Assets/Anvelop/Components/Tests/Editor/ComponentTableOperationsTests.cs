@@ -176,32 +176,45 @@ namespace Anvelop.Components.Tests
         public IEnumerator NumericDialog_HasPaddedAlignedPreview_WithoutScrollingThreeRowsAtDefaultSize()
         {
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) Assert.Ignore("Requires graphics.");
-            var dialog = ComponentTableOperationWindow.Open(Column("number"), ComponentTableOperation.Multiply);
+            ComponentTableOperationWindow dialog = null;
             try
             {
-                yield return null; yield return null;
-                var root = dialog.rootVisualElement;
-                root.Q<DoubleField>("operationFactor").value = 1.15;
-                yield return WaitFor(() => root.Q<Button>("operationApply").enabledSelf);
-                var body = root.Q<ScrollView>("operationBody");
-                var preview = root.Q("operationPreviews");
-                var rows = preview.Children().ToArray();
-                Assert.GreaterOrEqual(root.Q("operationParameters").worldBound.xMin - body.contentViewport.worldBound.xMin, 12,
-                    "ScrollView's content container must retain the intended padding.");
-                Assert.LessOrEqual(rows.Last().worldBound.yMax, body.contentViewport.worldBound.yMax + 1, "Three numeric examples must fit without scrolling.");
-                Assert.LessOrEqual(body.verticalScroller.highValue, 1);
-                Assert.IsFalse(preview.Query<TextField>().ToList().Any(), "Preview values should not look like editable fields.");
-                var firstValues = rows[0].Query<Label>(className: "acmp-operation-value").ToList();
-                var headings = root.Query<Label>(className: "acmp-operation-value").ToList().Take(2).ToArray();
-                Assert.AreEqual(headings[0].worldBound.xMin, firstValues[0].worldBound.xMin, 1);
-                Assert.AreEqual(headings[1].worldBound.xMin, firstValues[1].worldBound.xMin, 1);
-                Assert.AreEqual(firstValues[0].worldBound.center.y, firstValues[1].worldBound.center.y, 1);
-                var apply = root.Q<Button>("operationApply");
-                var cancel = root.Query<Button>().ToList().Single(button => button.text == "Cancel");
-                Assert.AreEqual(26, apply.worldBound.height, 1);
-                Assert.AreEqual(cancel.worldBound.center.y, apply.worldBound.center.y, 1);
+                foreach (var operation in new[] { ComponentTableOperation.Multiply, ComponentTableOperation.Add, ComponentTableOperation.Clamp,
+                    ComponentTableOperation.Round, ComponentTableOperation.Normalize, ComponentTableOperation.Randomize })
+                foreach (var path in operation == ComponentTableOperation.Normalize ? new[] { "number" } : new[] { "number", "count" })
+                {
+                    dialog = ComponentTableOperationWindow.Open(Column(path), operation);
+                    yield return null; yield return null;
+                    var root = dialog.rootVisualElement;
+                    if (operation == ComponentTableOperation.Multiply)
+                    {
+                        root.Q<DoubleField>("operationFactor").value = 1.15;
+                        yield return WaitFor(() => root.Q<Button>("operationApply").enabledSelf);
+                    }
+                    yield return WaitFor(() => root.Q("operationPreviews").childCount == 3
+                        && root.Q("operationPreviews").Children().Last().worldBound.height > 0);
+                    var body = root.Q<ScrollView>("operationBody");
+                    var preview = root.Q("operationPreviews");
+                    var examples = preview.Children().ToArray();
+                    Assert.GreaterOrEqual(root.Q("operationParameters").worldBound.xMin - body.contentViewport.worldBound.xMin, 12,
+                        "ScrollView's content container must retain the intended padding.");
+                    Assert.LessOrEqual(examples.Last().worldBound.yMax, body.contentViewport.worldBound.yMax + 1,
+                        operation + " (" + path + "): three examples must fit without scrolling.");
+                    Assert.LessOrEqual(body.verticalScroller.highValue, 1, operation + " (" + path + ")");
+                    Assert.IsFalse(preview.Query<TextField>().ToList().Any(), "Preview values should not look like editable fields.");
+                    var firstValues = examples[0].Query<Label>(className: "acmp-operation-value").ToList();
+                    var headings = root.Query<Label>(className: "acmp-operation-value").ToList().Take(2).ToArray();
+                    Assert.AreEqual(headings[0].worldBound.xMin, firstValues[0].worldBound.xMin, 1);
+                    Assert.AreEqual(headings[1].worldBound.xMin, firstValues[1].worldBound.xMin, 1);
+                    Assert.AreEqual(firstValues[0].worldBound.center.y, firstValues[1].worldBound.center.y, 1);
+                    var apply = root.Q<Button>("operationApply");
+                    var cancel = root.Query<Button>().ToList().Single(button => button.text == "Cancel");
+                    Assert.AreEqual(26, apply.worldBound.height, 1);
+                    Assert.AreEqual(cancel.worldBound.center.y, apply.worldBound.center.y, 1);
+                    dialog.Close(); dialog = null;
+                }
             }
-            finally { dialog.Close(); }
+            finally { if (dialog != null) dialog.Close(); }
         }
 
         [UnityTest]
@@ -284,8 +297,24 @@ namespace Anvelop.Components.Tests
                     Assert.AreEqual(3, root.Q("operationPreviews").childCount);
                     root.Q<DoubleField>("operationMinimum").value = 20;
                     yield return WaitFor(() => root.Q<Button>("operationApply").enabledSelf);
+                    yield return WaitFor(() => root.Query<Label>(className: "acmp-operation-value-changed").ToList().Any(label => label.worldBound.height > 0));
+                    Assert.IsTrue(root.customStyle.TryGetValue(new CustomStyleProperty<Color>("--acmp-accent"), out var accent));
+                    Assert.AreEqual(accent, root.Query<Label>(className: "acmp-operation-value-changed").First().resolvedStyle.color,
+                        "The theme must preserve the accent on changed preview values.");
                     Click(root.Query<Button>().ToList().Single(button => button.text == "Cancel")); dialog = null;
                     Assert.AreEqual(10, Probe(0).number);
+                    dialog = ComponentTableOperationWindow.Open(captured, ComponentTableOperation.Round);
+                    yield return null; yield return null;
+                    root = dialog.rootVisualElement;
+                    var modeText = root.Q<PopupField<string>>("operationRoundMode").Q(className: PopupField<string>.textUssClassName);
+                    Assert.IsTrue(root.customStyle.TryGetValue(new CustomStyleProperty<Color>("--acmp-list-text"), out var foreground));
+                    Assert.AreEqual(foreground, modeText.resolvedStyle.color, "Popup text must stay readable in every theme.");
+                    root.Q<DoubleField>("operationStep").value = 0;
+                    yield return WaitFor(() => root.Q<Label>("operationError").text.Length > 0);
+                    Assert.IsTrue(root.customStyle.TryGetValue(new CustomStyleProperty<Color>("--acmp-warn"), out var warning));
+                    Assert.AreEqual(warning, root.Q<Label>("operationError").resolvedStyle.color);
+                    Assert.IsFalse(root.Q<Button>("operationApply").enabledSelf);
+                    dialog.Close(); dialog = null;
                 }
                 var cellMenu = new DropdownMenu(); window.BuildCellMenu(cellMenu, Cell(0, "number"));
                 foreach (var name in new[] { "Multiply…", "Add or subtract…", "Clamp…", "Round…", "Normalize…", "Randomize…" })

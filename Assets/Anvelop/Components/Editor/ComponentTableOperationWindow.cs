@@ -30,11 +30,12 @@ namespace Anvelop.Components.Editor
             window.titleContent = new GUIContent(Title(operation));
             var text = ComponentTableOperations.IsText(operation);
             var width = text ? 600 : 520;
-            var height = text ? 420 : operation == ComponentTableOperation.Randomize || operation == ComponentTableOperation.Normalize ? 400 : 360;
+            var height = text || operation == ComponentTableOperation.Clamp || operation == ComponentTableOperation.Round || operation == ComponentTableOperation.Randomize ? 420 : 400;
             window.minSize = new Vector2(420, 280);
             var center = selection.Window != null ? selection.Window.position.center : EditorGUIUtility.GetMainWindowPosition().center;
+            window.ShowUtility();
             window.position = new Rect(center.x - width / 2f, center.y - height / 2f, width, height);
-            window.ShowUtility(); return window;
+            return window;
         }
 
         private static string Title(ComponentTableOperation operation) => operation == ComponentTableOperation.Replace ? "Replace text"
@@ -156,7 +157,7 @@ namespace Anvelop.Components.Editor
             apply.SetEnabled(problem == null && plan.Changed > 0);
             summary.text = problem == null ? plan.Changed == 0 ? "No changes" : $"{plan.Changed} of {context.SelectedCells.Count} will change" : "Check parameters";
             summary.tooltip = summary.text;
-            previewCount.text = problem == null ? $"First {Math.Min(3, plan.Before.Count)} of {context.SelectedCells.Count}" : "";
+            previewCount.text = problem != null ? "" : plan.Before.Count > 3 ? $"First 3 of {plan.Before.Count}" : $"{plan.Before.Count} cells";
             previews.Clear(); if (problem != null) return;
             for (var index = 0; index < Math.Min(3, plan.Before.Count); index++)
             {
