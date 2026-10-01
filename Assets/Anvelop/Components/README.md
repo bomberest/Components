@@ -85,9 +85,9 @@ or prefabs through the usual Unity workflow.
 The Component Validation window lists matching assets under `Assets`, including derived asset types
 and sub-assets, with Ready/Missing/Error status. Search by name/path or enable
 **Only problems**. Select an asset to see every required component and every
-missing type. **Select** locates its owner in Unity. Single and multiple selection
+missing type. **Selection → Select in Unity** locates the selected owners. Single and multiple selection
 use the same grouped component cards, missing rows, filters and editing toolbar.
-Profile settings are collapsed by default; drag the divider to resize the object
+Profile settings are hidden by default; drag the divider to resize the object
 list and editor. Right-click a component to open its script or the profile defining
 its requirement. Script navigation requires an unambiguous source file. Use
 **Add** to create it with default values, then configure its fields. Add and field
@@ -105,6 +105,25 @@ also rescans manually. Profiles are independent: select the profile whose contra
 you want to check. The public editor API
 `ComponentRequirementsValidator.Scan(profile)` provides the same results for
 future build/CI checks; no build blocking is enabled by default.
+
+Validation uses the same compact layout and shared themes as Components Table.
+Choose a profile in the **Requirements** list on the left. **Refresh** stays on
+the right of the menu row; **File → New
+requirements profile** creates a profile. **View → Profile settings** shows or
+hides its editor. Search and **Only problems** sit below the menu; search matches
+all space-separated words in the object name and location. Filters survive window
+recreation, and rows use natural name order (`Weapon 2` before `Weapon 10`).
+**Selection → All objects / No objects / Invert objects** operates on the visible
+results. **Select in Unity** selects the owners in the Project or Hierarchy.
+Object counts, issue counts and selection counts appear in the bottom status bar.
+The list remains virtualized; refreshing status preserves an open component editor.
+The Requirements list shows project profile assets, keeps the current profile on
+refresh, and updates when profiles are created, renamed or deleted. Both list
+panes can be resized by dragging their dividers.
+The **Requirements › Parent › Current profile** path above the results shows the
+inheritance chain. Click any ancestor to select it in the left list and validate
+its objects. The current profile is bold; broken parents and inheritance cycles
+are marked with a warning. The path updates after profile changes and Undo/Redo.
 
 ## Inheriting requirements
 

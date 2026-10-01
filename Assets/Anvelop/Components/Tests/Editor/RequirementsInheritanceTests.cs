@@ -142,13 +142,13 @@ namespace Anvelop.Components.Tests
             {
                 ComponentRequirementsWindow.Open(_child);
                 window = EditorWindow.GetWindow<ComponentRequirementsWindow>();
+                window.rootVisualElement.Q<ToolbarMenu>("validationMenu:View").menu.MenuItems()
+                    .OfType<DropdownMenuAction>().Single(item => item.name == "Profile settings").Execute();
                 yield return null;
                 yield return null;
                 var picker = window.rootVisualElement.Q<ObjectField>("parentProfilePicker");
                 Assert.AreSame(_parent, picker.value);
                 Assert.IsTrue(window.rootVisualElement.Query<Button>().ToList().Any(button => button.text == "From " + _parent.name));
-                window.rootVisualElement.Q<Foldout>(className: "acmp-configuration-foldout").value = true;
-                yield return null;
                 var add = window.rootVisualElement.Query<Button>().ToList().First(button => button.text == "+ Add");
                 using (var evt = MouseDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = add.worldBound.center }))
                     add.SendEvent(evt);

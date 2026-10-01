@@ -19,7 +19,8 @@ namespace Anvelop.Components.Tests
         private WeaponAsset[] assets;
         private ComponentRequirementsProfile profile;
         private ComponentRequirementsWindow window;
-        private ListView List => window.rootVisualElement.Q<ListView>();
+        private ListView List => window.rootVisualElement.Q<ListView>("validationList");
+        private ListView Profiles => window.rootVisualElement.Q<ListView>("validationProfiles");
         private VisualElement Details => window.rootVisualElement.Q(className: "acmp-requirements-details");
 
         [SetUp]
@@ -61,25 +62,25 @@ namespace Anvelop.Components.Tests
         }
 
         [UnityTest]
-        public IEnumerator SelectionButtonsRespectFiltersAndNoneSurvivesRefresh()
+        public IEnumerator SelectionMenuRespectsFiltersAndNoneSurvivesRefresh()
         {
             yield return WaitFor(() => List.itemsSource.Count == 4);
             Assert.AreEqual(SelectionType.Multiple, List.selectionType);
-            Click(window.rootVisualElement.Q<Button>("selectAll"));
+            ExecuteMenu("Selection", "All objects");
             Assert.AreEqual(4, List.selectedIndices.Count());
             List.SetSelection(new[] { 0, 2 });
-            Click(window.rootVisualElement.Q<Button>("selectInvert"));
+            ExecuteMenu("Selection", "Invert objects");
             CollectionAssert.AreEqual(new[] { 1, 3 }, List.selectedIndices);
-            Click(window.rootVisualElement.Q<Button>("selectNone"));
+            ExecuteMenu("Selection", "No objects");
             Click(window.rootVisualElement.Query<Button>().ToList().Single(button => button.text == "Refresh"));
             Assert.IsEmpty(List.selectedIndices);
             Assert.IsEmpty(Details.Query<IntegerField>().ToList());
             window.rootVisualElement.Q<ToolbarSearchField>().value = folder + "/GroupA";
-            Click(window.rootVisualElement.Q<Button>("selectAll"));
+            ExecuteMenu("Selection", "All objects");
             Assert.AreEqual(2, List.selectedIndices.Count());
             CollectionAssert.AreEquivalent(assets.Take(2), List.selectedItems.Cast<ComponentRequirementsValidator.Result>().Select(result => result.Asset));
             List.SetSelection(new[] { 0 });
-            Click(window.rootVisualElement.Q<Button>("selectInvert"));
+            ExecuteMenu("Selection", "Invert objects");
             CollectionAssert.AreEqual(new[] { 1 }, List.selectedIndices);
             window.rootVisualElement.Q<ToolbarSearchField>().value = folder;
             Click(window.rootVisualElement.Query<Button>().ToList().Single(button => button.text == "Refresh"));
@@ -113,7 +114,7 @@ namespace Anvelop.Components.Tests
                     Click(validation);
                     yield return WaitFor(() => List.selectedItems.Cast<ComponentRequirementsValidator.Result>()
                         .Select(result => result.Asset).SequenceEqual(new Object[] { assets[0], assets[2] }));
-                    Assert.AreSame(profile, window.rootVisualElement.Q<ObjectField>().value);
+                    Assert.AreSame(profile, Profiles.selectedItem);
                 }
                 finally { inspectorWindow.Close(); }
         }
@@ -156,7 +157,7 @@ namespace Anvelop.Components.Tests
             Assert.AreEqual(42, Cost(assets[2]));
 
             window.rootVisualElement.Q<Toggle>(className: "acmp-problems-filter").value = true;
-            Click(window.rootVisualElement.Q<Button>("selectAll"));
+            ExecuteMenu("Selection", "All objects");
             yield return WaitFor(() => Details.Q(className: "acmp-required-missing-row") != null);
             Assert.AreEqual(3, List.selectedIndices.Count());
             var repair = Details.Q(className: "acmp-required-missing-row").Q<Button>();
@@ -178,6 +179,275 @@ namespace Anvelop.Components.Tests
         }
 
         private static int Cost(WeaponAsset asset) => asset.Components.Components.OfType<Cost>().Single().Amount;
+        private void ExecuteMenu(string title, string actionName)
+        {
+            var action = window.rootVisualElement.Q<ToolbarMenu>("validationMenu:" + title).menu.MenuItems()
+                .OfType<DropdownMenuAction>().Single(item => item.name == actionName);
+            action.UpdateActionStatus(null);
+            Assert.IsFalse((action.status & DropdownMenuAction.Status.Disabled) != 0, actionName + " should be available.");
+            action.Execute();
+        }
+
+        [UnityTest]
+        public IEnumerator CompactLayout_GroupsActionsAndFitsMinimumWidth_WithCountsAtBottom()
+        {
+            window.position = new Rect(80, 80, 680, 480);
+            yield return WaitFor(() => window.rootVisualElement.Q("validationStatusBar").worldBound.width > 0);
+            yield return null;
+            var root = window.rootVisualElement;
+            var bar = root.Q("validationMenuBar");
+            var tools = root.Q("validationMenuTools");
+            CollectionAssert.AreEqual(new[] { "File", "Edit", "Selection", "View", "Help" },
+                bar.Children().OfType<ToolbarMenu>().Select(menu => menu.text));
+            Assert.AreSame(bar, tools.parent);
+            Assert.IsNull(root.Q<ObjectField>("validationProfile"));
+            Assert.AreSame(tools, root.Q<Button>("validationRefresh").parent);
+            Assert.Greater(tools.worldBound.xMin, bar.worldBound.center.x);
+            Assert.LessOrEqual(tools.worldBound.xMax, bar.worldBound.xMax + 1);
+            Assert.IsNull(root.Q<Button>("selectAll"));
+            Assert.AreSame(root.Q("validationStatusBar"), root.Q("validationSelectionSummary").parent);
+            Assert.AreSame(root.Q("validationStatusBar"), root.Q("validationSummary").parent);
+            Assert.IsTrue(root.Q("validationConfiguration").ClassListContains("acmp-hidden"));
+            ExecuteMenu("View", "Profile settings");
+            Assert.IsFalse(root.Q("validationConfiguration").ClassListContains("acmp-hidden"));
+            Assert.IsNotNull(root.Q("validationConfiguration").Q<InspectorElement>());
+            ExecuteMenu("View", "Profile settings");
+            Assert.IsTrue(root.Q("validationConfiguration").ClassListContains("acmp-hidden"));
+            List.SetSelection(new[] { 0, 2 });
+            Assert.AreEqual("2 selected", root.Q<Label>("validationSelectionSummary").text);
+            var previousSelection = Selection.objects;
+            try { ExecuteMenu("Selection", "Select in Unity"); CollectionAssert.AreEquivalent(new Object[] { assets[0], assets[2] }, Selection.objects); }
+            finally { Selection.objects = previousSelection; }
+            Assert.AreEqual(28, List.fixedItemHeight);
+            Assert.AreSame(profile, Profiles.selectedItem);
+            yield return null;
+            var profilesPane = root.Q("validationProfilesPane");
+            var results = root.Q("validationResults");
+            var inspector = root.Q("validationInspector");
+            var workspace = root.Q("validationWorkspace");
+            Assert.LessOrEqual(profilesPane.worldBound.xMax, results.worldBound.xMin + 1);
+            Assert.LessOrEqual(results.worldBound.xMax, inspector.worldBound.xMin + 1);
+            Assert.LessOrEqual(inspector.worldBound.xMax, root.worldBound.xMax + 1,
+                $"All three panes fit the minimum window width. Root {root.worldBound}; workspace {workspace.worldBound}; profiles {profilesPane.worldBound}; results {results.worldBound}; inspector {inspector.worldBound}; inner {results.parent.worldBound}; widths {results.resolvedStyle.width}, {inspector.resolvedStyle.width}; margins {inspector.resolvedStyle.marginLeft}, {inspector.resolvedStyle.marginRight}.");
+        }
+
+        [UnityTest]
+        public IEnumerator FiltersSurviveGUIRecreation_AndEmptyResultsExplainTheFilter()
+        {
+            yield return WaitFor(() => List.itemsSource.Count == 4);
+            window.rootVisualElement.Q<ToolbarSearchField>().value = folder + " GroupB";
+            ExecuteMenu("View", "Only problems");
+            Assert.AreEqual(1, List.itemsSource.Count);
+            List.SetSelection(new[] { 0 });
+            window.CreateGUI();
+            yield return null;
+            Assert.AreEqual(folder + " GroupB", window.rootVisualElement.Q<ToolbarSearchField>().value);
+            Assert.IsTrue(window.rootVisualElement.Q<Toggle>("onlyProblems").value);
+            CollectionAssert.AreEqual(new[] { assets[2] }, List.selectedItems.Cast<ComponentRequirementsValidator.Result>().Select(result => result.Asset));
+            var view = window.rootVisualElement.Q<ToolbarMenu>("validationMenu:View");
+            var onlyProblems = view.menu.MenuItems().OfType<DropdownMenuAction>().Single(item => item.name == "Only problems");
+            onlyProblems.UpdateActionStatus(null);
+            Assert.IsTrue((onlyProblems.status & DropdownMenuAction.Status.Checked) != 0);
+            window.rootVisualElement.Q<ToolbarSearchField>().value = "unknown_unique_object";
+            var empty = window.rootVisualElement.Q<Label>("validationEmptyResults");
+            Assert.IsFalse(empty.ClassListContains("acmp-hidden"));
+            StringAssert.Contains("filters", empty.text);
+            Assert.IsEmpty(List.selectedIndices);
+            window.rootVisualElement.Q<ToolbarSearchField>().value = folder;
+            Assert.IsTrue(empty.ClassListContains("acmp-hidden"));
+            Assert.IsEmpty(List.selectedIndices, "Filtering must not replace a cleared selection with unrelated objects.");
+            ComponentRequirementsWindow.OpenForSelection(profile, new Object[] { assets[3] });
+            Assert.IsFalse(window.rootVisualElement.Q<ToolbarToggle>("onlyProblems").value);
+            Assert.IsFalse(window.rootVisualElement.Q<ToolbarToggle>("onlyProblems").ClassListContains("acmp-validation-problems-active"));
+            Assert.AreEqual("", window.rootVisualElement.Q<ToolbarSearchField>().value);
+            CollectionAssert.AreEqual(new[] { assets[3] }, List.selectedItems.Cast<ComponentRequirementsValidator.Result>().Select(result => result.Asset));
+        }
+
+        [UnityTest]
+        public IEnumerator ProfilesList_SelectsSavedAssets_PreservesSelection_AndTracksAssetChanges()
+        {
+            AssetDatabase.CreateAsset(profile, folder + "/Requirements11.asset");
+            var second = Object.Instantiate(profile);
+            using (var serialized = new SerializedObject(second))
+            {
+                serialized.FindProperty("_requiredTypes").GetArrayElementAtIndex(0).stringValue = typeof(Cost).AssemblyQualifiedName;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+            AssetDatabase.CreateAsset(second, folder + "/Requirements2.asset");
+            ExecuteMenu("File", "Refresh");
+            Assert.AreSame(profile, Profiles.selectedItem);
+            CollectionAssert.AreEqual(new[] { second, profile }, Profiles.itemsSource.Cast<ComponentRequirementsProfile>()
+                .Where(item => item == profile || item == second));
+            List.SetSelection(new[] { 2 });
+            Profiles.SetSelection(Profiles.itemsSource.IndexOf(second));
+            Assert.AreSame(second, Profiles.selectedItem);
+            Assert.IsTrue(List.itemsSource.Cast<ComponentRequirementsValidator.Result>().All(result => result.IsValid));
+            Assert.IsNull(Details.Q(className: "acmp-required-missing-row"));
+            Assert.AreEqual(folder, window.rootVisualElement.Q<ToolbarSearchField>().value);
+            window.CreateGUI();
+            yield return null;
+            Assert.AreSame(second, Profiles.selectedItem);
+            var third = Object.Instantiate(second);
+            AssetDatabase.CreateAsset(third, folder + "/Requirements3.asset");
+            yield return WaitFor(() => Profiles.itemsSource.Contains(third));
+            Assert.AreSame(second, Profiles.selectedItem, "Adding another profile must not change the active one.");
+            Assert.AreEqual("", AssetDatabase.RenameAsset(folder + "/Requirements2.asset", "Requirements20"));
+            yield return WaitFor(() => Profiles.itemsSource.IndexOf(second) > Profiles.itemsSource.IndexOf(profile));
+            Assert.AreSame(second, Profiles.selectedItem, "Renames preserve selection by asset identity.");
+            AssetDatabase.DeleteAsset(folder + "/Requirements20.asset");
+            yield return WaitFor(() => !Profiles.itemsSource.Contains(second));
+            Assert.IsNotNull(Profiles.selectedItem, "Deleting the active profile selects a remaining profile.");
+            Assert.IsNull(window.rootVisualElement.Q<ObjectField>("validationProfile"));
+        }
+
+        [UnityTest]
+        public IEnumerator InheritancePath_NavigatesAncestors_AndUpdatesAfterUndo()
+        {
+            AssetDatabase.CreateAsset(profile, folder + "/WeaponRequirements.asset");
+            var root = CreateProfileAsset("RootRequirements", typeof(Cost));
+            var parent = CreateProfileAsset("GunRequirements", typeof(TitleLocalization), root);
+            SetParent(profile, parent);
+            ExecuteMenu("File", "Refresh");
+            CollectionAssert.AreEqual(new[] { root, parent, profile }, InheritanceProfiles());
+            var path = window.rootVisualElement.Q<ScrollView>("validationInheritance");
+            Assert.AreEqual(2, path.Query<Button>(className: "acmp-validation-ancestor").ToList().Count);
+            var button = path.Query<Button>(className: "acmp-validation-ancestor").ToList().Single(item => item.userData == parent);
+            yield return WaitFor(() => button.worldBound.width > 0);
+            var height = path.worldBound.height;
+            Assert.AreEqual(28, height, 0.1f);
+            var currentLabel = path.Q<Label>(className: "acmp-validation-inheritance-current");
+            Assert.AreEqual(button.resolvedStyle.fontSize, currentLabel.resolvedStyle.fontSize);
+            foreach (var separator in path.Query<Label>(className: "acmp-validation-inheritance-separator").ToList())
+            {
+                Assert.AreEqual(20, separator.worldBound.width, 0.1f, "Separators have enough space on both sides.");
+                Assert.AreEqual(button.worldBound.center.y, separator.worldBound.center.y, 0.1f);
+            }
+            Assert.AreEqual(button.worldBound.center.y, currentLabel.worldBound.center.y, 0.1f);
+            Click(button);
+            Assert.AreSame(parent, Profiles.selectedItem);
+            CollectionAssert.AreEqual(new[] { root, parent }, InheritanceProfiles());
+            Assert.IsTrue(List.itemsSource.Cast<ComponentRequirementsValidator.Result>().All(result => result.IsValid));
+            Assert.AreEqual(folder, window.rootVisualElement.Q<ToolbarSearchField>().value);
+            button = path.Query<Button>(className: "acmp-validation-ancestor").ToList().Single();
+            yield return null;
+            Click(button);
+            Assert.AreSame(root, Profiles.selectedItem);
+            CollectionAssert.AreEqual(new[] { root }, InheritanceProfiles());
+            Assert.IsEmpty(path.Query<Button>(className: "acmp-validation-ancestor").ToList());
+            yield return null;
+            Assert.AreEqual(height, path.worldBound.height, 0.1f, "A single profile keeps the same path height.");
+            ComponentRequirementsWindow.Open(profile);
+            CollectionAssert.AreEqual(new[] { root, parent, profile }, InheritanceProfiles());
+            using (var serialized = new SerializedObject(profile))
+            {
+                serialized.FindProperty("_parent").objectReferenceValue = root;
+                serialized.ApplyModifiedProperties();
+            }
+            ExecuteMenu("File", "Refresh");
+            CollectionAssert.AreEqual(new[] { root, profile }, InheritanceProfiles());
+            Undo.FlushUndoRecordObjects(); Undo.PerformUndo();
+            yield return WaitFor(() => InheritanceProfiles().SequenceEqual(new[] { root, parent, profile }));
+            window.position = new Rect(80, 80, 680, 480);
+            parent.name = new string('P', 120);
+            ExecuteMenu("File", "Refresh");
+            path = window.rootVisualElement.Q<ScrollView>("validationInheritance");
+            yield return WaitFor(() => path.horizontalScroller.highValue > 0);
+            Assert.AreEqual(height, path.worldBound.height, 0.1f, "Long paths scroll horizontally without changing the row height.");
+        }
+
+        [UnityTest]
+        public IEnumerator InheritancePath_ReportsCyclesAndMissingParents_WithoutLooping()
+        {
+            AssetDatabase.CreateAsset(profile, folder + "/WeaponRequirements.asset");
+            var parent = CreateProfileAsset("GunRequirements", typeof(Cost), profile);
+            SetParent(profile, parent);
+            ExecuteMenu("File", "Refresh");
+            var warning = window.rootVisualElement.Q<Label>("validationInheritanceError");
+            Assert.AreEqual("Inheritance cycle", warning.text);
+            StringAssert.Contains("cycle", warning.tooltip);
+            Assert.AreEqual(2, InheritanceProfiles().Length);
+            SetParent(profile, null);
+            ExecuteMenu("File", "Refresh");
+            Assert.IsNull(window.rootVisualElement.Q("validationInheritanceError"));
+            SetParent(parent, null);
+            SetParent(profile, parent);
+            AssetDatabase.SaveAssetIfDirty(profile);
+            AssetDatabase.DeleteAsset(AssetDatabase.GetAssetPath(parent));
+            ExecuteMenu("File", "Refresh");
+            warning = window.rootVisualElement.Q<Label>("validationInheritanceError");
+            Assert.AreEqual("Missing parent", warning.text);
+            StringAssert.Contains("Missing parent", warning.tooltip);
+            Assert.AreEqual(1, InheritanceProfiles().Length);
+            yield return null;
+        }
+
+        private ComponentRequirementsProfile[] InheritanceProfiles() => window.rootVisualElement.Q("validationInheritance").Children()
+            .Select(element => element.userData).OfType<ComponentRequirementsProfile>().ToArray();
+
+        private ComponentRequirementsProfile CreateProfileAsset(string name, Type requirement, ComponentRequirementsProfile parent = null)
+        {
+            var result = Object.Instantiate(profile);
+            using (var serialized = new SerializedObject(result))
+            {
+                serialized.FindProperty("_requiredTypes").GetArrayElementAtIndex(0).stringValue = requirement.AssemblyQualifiedName;
+                serialized.FindProperty("_parent").objectReferenceValue = parent;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+            AssetDatabase.CreateAsset(result, folder + "/" + name + ".asset");
+            return result;
+        }
+
+        private static void SetParent(ComponentRequirementsProfile child, ComponentRequirementsProfile parent)
+        {
+            using (var serialized = new SerializedObject(child))
+            {
+                serialized.FindProperty("_parent").objectReferenceValue = parent;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ThemesFollowTable_AndDoNotRebuildTheSelectedEditor()
+        {
+            var key = ComponentsTableThemes.PreferenceKey;
+            var hadPreference = EditorPrefs.HasKey(key); var previous = EditorPrefs.GetString(key);
+            try
+            {
+                yield return WaitFor(() => List.itemsSource.Count == 4);
+                List.SetSelection(new[] { 0 });
+                yield return WaitFor(() => Details.Q(className: "acmp-inspector") != null);
+                var editor = Details.Q(className: "acmp-inspector");
+                var search = window.rootVisualElement.Q<ToolbarSearchField>();
+                var problems = window.rootVisualElement.Q<ToolbarToggle>("onlyProblems");
+                problems.value = true;
+                foreach (var theme in ComponentsTableThemes.Choices)
+                {
+                    ExecuteMenu("View", "Theme/" + theme.Label);
+                    yield return null;
+                    Assert.IsTrue(window.rootVisualElement.ClassListContains(theme.ClassName));
+                    Assert.AreSame(editor, Details.Q(className: "acmp-inspector"));
+                    Assert.AreSame(search, window.rootVisualElement.Q<ToolbarSearchField>());
+                    Assert.IsTrue(problems.ClassListContains("acmp-validation-problems-active"));
+                    Assert.AreEqual(0f, problems.Q(className: "unity-base-field__input").resolvedStyle.backgroundColor.a, 0.001f,
+                        "The filter highlight must cover the entire control without a field background beneath its text.");
+                    CollectionAssert.AreEqual(new[] { 0 }, List.selectedIndices);
+                    var input = search.Q(className: "unity-text-field__input");
+                    Assert.Greater(input.resolvedStyle.backgroundColor.a, 0.9f);
+                    if (theme.Light)
+                    {
+                        Assert.Greater(input.resolvedStyle.backgroundColor.grayscale, 0.8f);
+                        Assert.Less(search.resolvedStyle.color.grayscale, 0.6f);
+                    }
+                }
+                ComponentsTableThemes.Set("dracula");
+                Assert.IsTrue(window.rootVisualElement.ClassListContains("acmp-theme-dracula"), "Changes from other windows propagate immediately.");
+            }
+            finally
+            {
+                ComponentsTableThemes.Set(previous == "" ? "unity" : previous);
+                if (!hadPreference) EditorPrefs.DeleteKey(key);
+            }
+        }
         private static IEnumerator WaitFor(Func<bool> condition, [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
         {
             var deadline = EditorApplication.timeSinceStartup + 5;

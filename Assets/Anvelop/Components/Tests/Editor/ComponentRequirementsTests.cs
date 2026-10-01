@@ -215,6 +215,7 @@ namespace Anvelop.Components.Tests
                 ComponentRequirementsWindow.Open(_profile);
                 window = UnityEditor.EditorWindow.GetWindow<ComponentRequirementsWindow>();
                 window.rootVisualElement.Q<ToolbarSearchField>().value = path;
+                window.rootVisualElement.Q<ListView>("validationList").SetSelection(0);
                 yield return null;
                 yield return null;
                 Assert.IsTrue(window.rootVisualElement.Query<Button>().ToList().Any(button => button.text == "Add"
@@ -252,6 +253,8 @@ namespace Anvelop.Components.Tests
             {
                 ComponentRequirementsWindow.Open(_profile);
                 window = EditorWindow.GetWindow<ComponentRequirementsWindow>();
+                window.rootVisualElement.Q<ToolbarMenu>("validationMenu:View").menu.MenuItems()
+                    .OfType<DropdownMenuAction>().Single(item => item.name == "Profile settings").Execute();
                 yield return null;
                 yield return null;
                 var scriptPicker = window.rootVisualElement.Q<ObjectField>("assetScriptPicker");
@@ -259,8 +262,6 @@ namespace Anvelop.Components.Tests
                 Assert.AreEqual(typeof(MonoScript), scriptPicker.objectType);
                 Assert.AreEqual(MonoScript.FromScriptableObject(_weapon), scriptPicker.value);
                 Assert.AreEqual("_components", window.rootVisualElement.Q<PopupField<string>>("containerPicker").value);
-                window.rootVisualElement.Q<Foldout>(className: "acmp-configuration-foldout").value = true;
-                yield return null;
                 Click(window.rootVisualElement.Query<Button>().ToList().First(button => button.text == "+ Add"));
                 yield return null;
                 picker = Resources.FindObjectsOfTypeAll<EditorWindow>().First(item => item.titleContent.text == "Add Requirement");

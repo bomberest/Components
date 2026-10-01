@@ -110,6 +110,7 @@ namespace Anvelop.Components.Tests
                 ComponentRequirementsWindow.Open(_profile);
                 window = EditorWindow.GetWindow<ComponentRequirementsWindow>();
                 window.rootVisualElement.Q<ToolbarSearchField>().value = instance.name;
+                window.rootVisualElement.Q<ListView>("validationList").SetSelection(0);
                 yield return null;
                 yield return null;
                 var add = window.rootVisualElement.Query<Button>().ToList().First(button => button.text == "Add");

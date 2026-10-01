@@ -598,31 +598,63 @@
 
 .acmp-requirements-body {
     flex-grow: 1;
+    flex-shrink: 1;
     flex-direction: row;
+    min-width: 0;
     min-height: 100px;
     overflow: hidden;
 }
+.acmp-requirements-body > .unity-two-pane-split-view__content-container { padding-right: 1px; }
 
 .acmp-requirements-assets {
-    flex-shrink: 0;
-    min-width: 190px;
-    border-right-width: 1px;
-    border-right-color: var(--acmp-border);
+    flex-grow: 1;
+    min-height: 0;
 }
 
 .acmp-requirements-asset {
     flex-direction: row;
     align-items: center;
-    height: 34px;
-    padding: 4px 10px;
+    height: 28px;
+    padding: 2px 8px;
 }
 
 .acmp-requirements-details {
     flex-grow: 1;
     flex-basis: 0;
-    padding: 12px;
-    min-width: 240px;
+    padding: 8px;
+    min-width: 0;
 }
+
+.acmp-validation-results { min-width: 190px; }
+.acmp-validation-profiles { min-width: 150px; }
+.acmp-validation-profile-name { padding: 5px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acmp-validation-inheritance { height: 28px; flex-grow: 0; flex-shrink: 0; border-bottom-width: 1px; border-bottom-color: var(--acmp-border); }
+.acmp-validation-inheritance-path { flex-direction: row; flex-wrap: nowrap; align-items: center; min-height: 27px; padding: 0 8px; }
+.acmp-validation-inheritance > .unity-label { margin: 0; height: 24px; font-size: 12px; -unity-text-align: middle-left; }
+.acmp-validation-inheritance > .unity-label,
+.acmp-validation-inheritance > .unity-button { flex-shrink: 0; white-space: nowrap; }
+.acmp-validation-inheritance > .acmp-validation-inheritance-prefix { margin-right: 8px; font-size: 11px; }
+.acmp-validation-inheritance > .acmp-validation-inheritance-separator { width: 20px; font-size: 14px; -unity-text-align: middle-center; }
+.acmp-validation-inheritance-current { padding: 0 6px; -unity-font-style: bold; }
+.acmp-validation-inheritance > .acmp-validation-inheritance-warning { margin-left: 10px; padding-left: 8px; border-left-width: 1px; border-left-color: var(--acmp-border); font-size: 11px; }
+.acmp-requirements-window .acmp-button.acmp-validation-ancestor { background-color: transparent; border-width: 0; border-radius: 3px; color: var(--acmp-accent); margin: 0; padding: 0 6px; height: 24px; min-height: 24px; font-size: 12px; -unity-text-align: middle-center; }
+.acmp-requirements-window .acmp-button.acmp-validation-ancestor:hover { background-color: var(--acmp-hover); }
+.acmp-validation-inspector { flex-grow: 1; min-width: 290px; }
+.acmp-validation-pane-title { padding: 5px 8px; margin: 0; background-color: var(--acmp-panel); border-bottom-width: 1px; border-bottom-color: var(--acmp-border); -unity-font-style: bold; }
+.acmp-validation-configuration { padding: 4px 8px; flex-shrink: 0; border-bottom-width: 1px; border-bottom-color: var(--acmp-border); }
+.acmp-validation-tools { flex-wrap: nowrap; padding: 3px 8px; }
+.acmp-validation-tools > .acmp-search { flex-grow: 1; min-width: 120px; }
+.acmp-validation-tools > .acmp-problems-filter { margin: 0; }
+.acmp-requirements-window .acmp-problems-filter.acmp-validation-problems-active { background-color: var(--acmp-hover); border-color: var(--acmp-accent); color: var(--acmp-accent); }
+.acmp-requirements-window .acmp-problems-filter.acmp-validation-problems-active .unity-toggle__text { color: var(--acmp-accent); }
+.acmp-requirements-window .acmp-problems-filter > .unity-base-field__input,
+.acmp-requirements-window .acmp-problems-filter .unity-toggle__text { background-color: transparent; }
+.acmp-validation-empty { position: absolute; left: 8px; right: 8px; top: 44px; white-space: normal; color: var(--acmp-muted); }
+#validationStatusBar > #validationSummary { flex-grow: 1; margin-left: 0; }
+.acmp-requirements-asset > #assetName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.acmp-requirements-asset > #assetStatus { flex-shrink: 0; }
+.acmp-requirements-window .unity-collection-view__item { background-color: var(--acmp-table-row); }
+.acmp-requirements-window .unity-collection-view__item--alternative-background { background-color: var(--acmp-table-row-alt); }
 
 .acmp-detail-header {
     flex-direction: row;
@@ -688,7 +720,7 @@
 }
 
 .acmp-requirements-assets .unity-collection-view__item--selected {
-    background-color: var(--acmp-hover);
+    background-color: var(--acmp-list-selection);
     border-left-width: 3px;
     border-left-color: var(--acmp-accent);
 }

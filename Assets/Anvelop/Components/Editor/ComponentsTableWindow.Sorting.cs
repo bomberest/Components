@@ -102,7 +102,7 @@ namespace Anvelop.Components.Editor
                 Convert.ToString(b, CultureInfo.InvariantCulture));
         }
 
-        private static int CompareNaturalText(string a, string b)
+        internal static int CompareNaturalText(string a, string b)
         {
             a = a ?? ""; b = b ?? "";
             var left = 0; var right = 0; var zeroOrder = 0;

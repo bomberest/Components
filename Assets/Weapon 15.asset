@@ -19,7 +19,7 @@ MonoBehaviour:
     - rid: 3785708204141838416
     - rid: 3785708204141838458
     - rid: 3785708197574083333
-    - rid: 3785708267444372077
+    - rid: 7882208674494546308
     - rid: 3785708204141838679
   references:
     version: 2
@@ -47,11 +47,11 @@ MonoBehaviour:
         _source: {fileID: 11400000, guid: e99681acbfdfe4c4992bfac6366d98cd, type: 2}
         _typeName: Anvelop.Components.Samples.Cost, Anvelop.Components.Samples, Version=0.0.0.0,
           Culture=neutral, PublicKeyToken=null
-    - rid: 3785708267444372077
-      type: {class: ColorComponent, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
-      data:
-        _color: {r: 0, g: 0, b: 0, a: 0}
     - rid: 3785708269642712018
       type: {class: BulletPrefabComponent, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
       data:
         _prefab: {fileID: 8468337390038938953, guid: 59d78b532de894ac98bd06d867f894bd, type: 3}
+    - rid: 7882208674494546308
+      type: {class: ColorComponent, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
+      data:
+        _color: {r: 0, g: 0, b: 0, a: 0.64705884}
