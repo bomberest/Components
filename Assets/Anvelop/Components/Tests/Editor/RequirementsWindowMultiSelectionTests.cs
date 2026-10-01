@@ -171,18 +171,21 @@ namespace Anvelop.Components.Tests
         }
 
         [UnityTest]
-        public IEnumerator Navigation_WithoutMatchingProfiles_OpensEmptyContextWithoutCreatingAssets()
+        public IEnumerator Navigation_WithoutMatchingProfiles_ShowsObjectsAndEditableComponentsWithoutCreatingAssets()
         {
             AssetDatabase.CreateAsset(profile, folder + "/UnrelatedProfile.asset");
             var owner = ScriptableObject.CreateInstance<ComponentsBasicAsset>();
+            owner.Components.Add<Cost>().Amount = 42;
             AssetDatabase.CreateAsset(owner, folder + "/Owner.asset");
+            var empty = ScriptableObject.CreateInstance<ComponentsBasicAsset>();
+            AssetDatabase.CreateAsset(empty, folder + "/Empty Default.asset");
             var assetPaths = AssetDatabase.FindAssets("", new[] { folder });
             // This context deliberately has no profile, while the window has an unrelated one.
             ComponentRequirementsNavigation.OpenFor(owner, "_components");
             yield return null;
             Assert.IsEmpty(Profiles.itemsSource);
             Assert.IsNull(Profiles.selectedItem);
-            Assert.IsEmpty(List.itemsSource);
+            CollectionAssert.AreEqual(new Object[] { owner }, List.itemsSource.Cast<ComponentRequirementsValidator.Result>().Select(result => result.Asset));
             var configuration = window.rootVisualElement.Q("validationConfiguration");
             Assert.IsFalse(configuration.ClassListContains("acmp-hidden"));
             Assert.IsNotNull(configuration.Query<Button>().ToList().Single(button => button.text == "New profile"));
@@ -192,6 +195,28 @@ namespace Anvelop.Components.Tests
             Assert.IsTrue(window.rootVisualElement.Q<Button>("validationObjectsTab").ClassListContains("acmp-inspector-tab-active"));
             Assert.IsEmpty(Profiles.itemsSource);
             Assert.IsTrue(window.rootVisualElement.Q<Button>("validationRequirementsTab").enabledSelf);
+            yield return WaitFor(() => Details.Q<IntegerField>()?.value == 42);
+            Assert.IsNotNull(Details.Q<HelpBox>("validationNoRequirements"));
+            Assert.IsTrue(Details.Q<IntegerField>().enabledInHierarchy);
+            Details.Q<IntegerField>().value = 57;
+            yield return WaitFor(() => owner.Components.Components.OfType<Cost>().Single().Amount == 57);
+            Undo.FlushUndoRecordObjects();
+            Undo.PerformUndo();
+            yield return WaitFor(() => owner.Components.Components.OfType<Cost>().Single().Amount == 42);
+            window.CreateGUI();
+            CollectionAssert.AreEqual(new Object[] { owner }, List.selectedItems.Cast<ComponentRequirementsValidator.Result>().Select(result => result.Asset));
+            ExecuteMenu("Selection", "No objects");
+            ExecuteMenu("File", "Refresh");
+            Assert.IsEmpty(List.selectedIndices);
+            Assert.AreEqual(1, List.itemsSource.Count, "Refresh must keep the navigation context even after clearing selection.");
+            ComponentRequirementsNavigation.OpenValidation(new Object[] { empty }, "_components");
+            yield return WaitFor(() => Details.Q<HelpBox>("validationNoRequirements") != null);
+            CollectionAssert.AreEqual(new Object[] { empty }, List.selectedItems.Cast<ComponentRequirementsValidator.Result>().Select(result => result.Asset));
+            Assert.IsNotNull(Details.Q(className: "acmp-inspector"), "An empty asset still needs its component editor and Add action.");
+            yield return WaitFor(() => List.Query<Label>("assetStatus").ToList().Any(label => label.text == "No requirements"));
+            ComponentRequirementsNavigation.OpenValidation(new Object[] { owner, empty }, "_components");
+            yield return WaitFor(() => Details.Q<IntegerField>()?.value == 42);
+            CollectionAssert.AreEquivalent(new Object[] { owner, empty }, List.selectedItems.Cast<ComponentRequirementsValidator.Result>().Select(result => result.Asset));
             CollectionAssert.AreEquivalent(assetPaths, AssetDatabase.FindAssets("", new[] { folder }),
                 "Opening navigation must not create a profile or modify project assets.");
             ComponentRequirementsWindow.OpenWindow();

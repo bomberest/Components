@@ -28,6 +28,10 @@ matching profile or selecting the first one. No profile chooser or creation dial
 interrupts opening the window. If no profile exists, create one through **File → New
 requirements profile…**; its script and container are already configured. The IMGUI
 drawer exposes the same actions. The toolbar wraps in narrow inspectors.
+When no profile exists, Validation still lists the objects opened from the inspector
+and lets you edit their components. The list and Inspector show **No requirements**
+instead of claiming the objects passed validation. Refreshing or clearing the
+selection keeps these objects in the list; filters still apply.
 
 The Components inspector checks matching profiles (including inherited requirements).
 Its header shows a missing-component count. The expanded container lists missing

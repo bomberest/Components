@@ -13,6 +13,7 @@ namespace Anvelop.Components.Editor
         [SerializeField] private ComponentRequirementsProfile _profile;
         [SerializeField] private MonoScript _contextScript;
         [SerializeField] private string _contextContainerPath;
+        [SerializeField] private List<UnityEngine.Object> _contextAssets = new List<UnityEngine.Object>();
         [SerializeField] private List<UnityEngine.Object> _selectedAssets = new List<UnityEngine.Object>();
         [SerializeField] private bool _selectionExplicitlyCleared;
         private UnityEngine.Object _selectedAsset => _selectedAssets.FirstOrDefault();
@@ -56,6 +57,7 @@ namespace Anvelop.Components.Editor
             window.minSize = new Vector2(680, 400);
             window._contextScript = null;
             window._contextContainerPath = null;
+            window._contextAssets.Clear();
             if (profile != null && window._profile != profile)
             {
                 window._profile = profile;
@@ -95,6 +97,7 @@ namespace Anvelop.Components.Editor
                 window._profile = ComponentRequirementsNavigation.FindProfiles(type, path).FirstOrDefault();
             window._contextScript = script;
             window._contextContainerPath = path;
+            window._contextAssets = new List<UnityEngine.Object>(targets);
             window._query = "";
             window._onlyProblemsEnabled = false;
             window._selectedAssets = targets;
@@ -506,7 +509,9 @@ namespace Anvelop.Components.Editor
             _configurationProfile = _profile;
             if (_profile == null)
             {
-                _configuration.Add(new HelpBox("Choose a requirements profile in the left list, or create a new one.", HelpBoxMessageType.Info));
+                _configuration.Add(new HelpBox(_contextScript != null
+                    ? "No requirements profile is defined for these objects. You can edit their components in Inspector, or create a requirements profile."
+                    : "Choose a requirements profile in the left list, or create a new one.", HelpBoxMessageType.Info));
                 var create = ComponentsEditorUI.Button("New profile", CreateProfile);
                 _configuration.Add(create);
                 return;
@@ -542,7 +547,10 @@ namespace Anvelop.Components.Editor
         {
             ShowConfiguration();
             ShowInheritance();
-            _results = ComponentRequirementsValidator.Scan(_profile);
+            _results = _profile == null && _contextScript != null
+                ? _contextAssets.Where(asset => asset != null).Distinct()
+                    .Select(asset => new ComponentRequirementsValidator.Result { Asset = asset }).ToList()
+                : ComponentRequirementsValidator.Scan(_profile);
             ApplyFilter(!_hasRefreshed);
             _hasRefreshed = true;
         }
@@ -573,8 +581,11 @@ namespace Anvelop.Components.Editor
             _profileErrors.EnableInClassList("acmp-hidden", errors.Count == 0 || _profile == null);
             var problems = _results.Count(result => !result.IsValid);
             _summary.text = $"{_visible.Count} / {_results.Count} objects" + (problems > 0 ? $" · {problems} with issues" : "");
+            if (_profile == null && _contextScript != null) _summary.text += " · No requirements";
             _summary.tooltip = "Shown / total objects. Scans assets, prefabs, open scenes and Prefab Mode; closed scenes are excluded.";
-            _emptyResults.text = _profile == null ? "Choose a requirements profile."
+            _emptyResults.text = _profile == null && _contextScript == null ? "Choose a requirements profile."
+                : _profile == null ? _onlyProblems.value && words.Length == 0
+                    ? "No requirements are defined for these objects." : "No objects match the current filters."
                 : errors.Count > 0 ? "Fix the requirements profile to validate objects."
                 : _results.Count == 0 ? "No matching objects found for this profile."
                 : _onlyProblems.value && words.Length == 0 ? "No validation problems found."
@@ -621,10 +632,12 @@ namespace Anvelop.Components.Editor
             row.Q<Label>("assetName").text = result.Asset.name;
             row.tooltip = ComponentRequirementsValidator.GetLocation(result.Asset);
             var status = row.Q<Label>("assetStatus");
-            status.text = result.Errors.Count > 0 ? "Error" : result.Missing.Count > 0 ? $"{result.Missing.Count} missing" : "Ready";
+            status.text = _profile == null ? "No requirements"
+                : result.Errors.Count > 0 ? "Error" : result.Missing.Count > 0 ? $"{result.Missing.Count} missing" : "Ready";
             status.EnableInClassList("acmp-status-issue", !result.IsValid);
             status.EnableInClassList("acmp-warn-text", !result.IsValid);
-            status.tooltip = string.Join("\n", result.Errors.Concat(result.Missing.Select(type => "Missing: " + ObjectNames.NicifyVariableName(type.Name))));
+            status.tooltip = _profile == null ? "No requirements profile is defined for this type and container. Its components are still editable."
+                : string.Join("\n", result.Errors.Concat(result.Missing.Select(type => "Missing: " + ObjectNames.NicifyVariableName(type.Name))));
         }
 
         private void ReleaseDetails()
@@ -638,7 +651,7 @@ namespace Anvelop.Components.Editor
 
         private void ShowDetails()
         {
-            if (_selectedAssets.Count == 0 || _profile == null)
+            if (_selectedAssets.Count == 0 || _profile == null && _contextScript == null)
             {
                 ReleaseDetails();
                 _details.Add(ComponentsEditorUI.Text("Select objects to inspect and edit their components.", "acmp-empty-title"));
@@ -650,9 +663,10 @@ namespace Anvelop.Components.Editor
         private void ShowSelectedDetails()
         {
             // Component value changes must not rebuild the editor and steal keyboard focus.
-            var errors = ComponentRequirementsValidator.ValidateProfile(_profile);
+            var errors = _profile != null ? ComponentRequirementsValidator.ValidateProfile(_profile) : new List<string>();
+            var path = _profile != null ? _profile.ContainerPath : _contextContainerPath;
             var signature = "multi:" + string.Join(",", _selectedAssets.Select(asset => asset.GetInstanceID()))
-                + ":" + _profile.GetInstanceID() + ":" + _profile.ContainerPath + ":" + string.Join("|", errors);
+                + ":" + (_profile != null ? _profile.GetInstanceID() : 0) + ":" + path + ":" + string.Join("|", errors);
             if (_detailsSignature == signature) return;
             ReleaseDetails();
             _detailsSignature = signature;
@@ -660,10 +674,13 @@ namespace Anvelop.Components.Editor
             header.AddToClassList("acmp-detail-header");
             header.Add(ComponentsEditorUI.Text(_selectedAssets.Count == 1 ? _selectedAsset.name : $"{_selectedAssets.Count} selected objects", "acmp-row-title"));
             _details.Add(header);
+            if (_profile == null)
+                _details.Add(new HelpBox("No requirements profile is defined for these objects. Their components are shown without requirements validation.", HelpBoxMessageType.Info)
+                    { name = "validationNoRequirements" });
             foreach (var error in errors) _details.Add(new HelpBox(error, HelpBoxMessageType.Error));
             if (errors.Count > 0) return;
             _selectedSerialized = new SerializedObject(_selectedAssets.ToArray());
-            var container = ComponentRequirementsValidator.FindContainer(_selectedSerialized, _profile.ContainerPath);
+            var container = ComponentRequirementsValidator.FindContainer(_selectedSerialized, path);
             if (container == null)
             {
                 _details.Add(new HelpBox("The selected objects do not share this Components field.", HelpBoxMessageType.Error));
