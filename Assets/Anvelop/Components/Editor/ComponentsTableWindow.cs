@@ -873,6 +873,7 @@ namespace Anvelop.Components.Editor
             private readonly bool complex;
             private ComponentMultiEditSession session;
             private PropertyField field;
+            private Button sharedSourceButton;
             private VisualElement preview;
             private readonly SimpleField simpleField;
             private ContextualMenuManipulator contextMenu;
@@ -937,7 +938,7 @@ namespace Anvelop.Components.Editor
 
             private ContentState ContentKind(IComponent raw) => raw == null ? ContentState.Missing
                 : Components.Resolve(raw) == null ? ContentState.Broken
-                : complex ? ContentState.Complex : raw is SharedComponentReference ? ContentState.Shared : ContentState.Local;
+                : raw is SharedComponentReference ? ContentState.Shared : complex ? ContentState.Complex : ContentState.Local;
 
             private void UpdateTooltip(IComponent raw)
             {
@@ -946,6 +947,8 @@ namespace Anvelop.Components.Editor
                     : raw is SharedComponentReference reference
                         ? $"Shared · Read only · {reference.Source.name}\nDouble-click to open the source in the Inspector pane."
                         : $"{Target.Owner.name} · {Target.ComponentType.Name} · {Target.Path}";
+                if (sharedSourceButton != null)
+                    sharedSourceButton.tooltip = cell.tooltip + "\nClick S to choose a different shared source.";
             }
 
             // Recreates the content of this cell on its existing element. A component
@@ -961,7 +964,7 @@ namespace Anvelop.Components.Editor
             {
                 cell.Unbind(); cell.Clear();
                 session?.Dispose(); session = null;
-                field = null; preview = null; Editing = false; Selectable = false;
+                field = null; sharedSourceButton = null; preview = null; Editing = false; Selectable = false;
                 cell.RemoveFromClassList("acmp-table-cell-selected");
                 cell.RemoveFromClassList("acmp-table-cell-shared");
                 cell.RemoveFromClassList("acmp-table-required-missing");
@@ -991,6 +994,7 @@ namespace Anvelop.Components.Editor
                 if (complex || (window._simpleView && !simpleField.Supported))
                 {
                     cell.Add(ComponentsEditorUI.Button(path.Length == 0 ? "Present" : "Edit…", () => window.EditDetails(Target.Owner, type)));
+                    AddSharedSourceButton();
                     return;
                 }
                 if (window._simpleView)
@@ -1017,9 +1021,10 @@ namespace Anvelop.Components.Editor
                 if (Shared)
                 {
                     cell.AddToClassList("acmp-table-cell-shared");
-                    var choose = ComponentsEditorUI.Button("⇄", () => window.ChooseSharedSource(Target));
+                    var choose = ComponentsEditorUI.Button("S", () => window.ChooseSharedSource(Target));
+                    sharedSourceButton = choose;
                     choose.name = "sharedSourcePicker";
-                    choose.tooltip = "Shared · Read only. Choose the shared source…; double-click the cell to inspect the current source.";
+                    choose.tooltip = cell.tooltip + "\nClick S to choose a different shared source.";
                     choose.SetEnabled(ComponentRequirementsValidator.CanEdit(Target.Owner));
                     choose.AddToClassList("acmp-table-shared-source"); cell.Add(choose);
                 }

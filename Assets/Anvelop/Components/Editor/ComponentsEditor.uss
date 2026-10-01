@@ -936,8 +936,31 @@
 .acmp-table-feedback { flex-grow: 1; min-width: 0; }
 
 .acmp-table-cell { position: relative; }
-.acmp-table-cell-shared { padding-right: 28px; }
-.acmp-table-shared-source { position: absolute; right: 2px; top: 2px; bottom: 2px; width: 22px; padding: 0; margin: 0; }
+.acmp-table-cell-shared {
+    padding-right: 28px;
+    border-top-width: 1px;
+    border-top-color: transparent;
+}
+.acmp-table-window .acmp-button.acmp-table-shared-source {
+    position: absolute;
+    right: 4px;
+    top: 4px;
+    bottom: 4px;
+    width: 18px;
+    min-height: 0;
+    padding: 0;
+    margin: 0;
+    font-size: 10px;
+    -unity-font-style: bold;
+    color: var(--acmp-accent);
+    background-color: transparent;
+    border-color: var(--acmp-border);
+    border-radius: 3px;
+}
+.acmp-table-window .acmp-button.acmp-table-shared-source:hover {
+    background-color: var(--acmp-hover);
+    border-color: var(--acmp-accent);
+}
 
 
 .acmp-table-grid { flex-grow: 1; min-width: 240px; }

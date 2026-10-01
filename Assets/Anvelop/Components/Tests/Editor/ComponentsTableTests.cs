@@ -221,6 +221,25 @@ namespace Anvelop.Components.Tests
             if (simple) Assert.IsNull(CostCell(assets[0]).Q<PropertyField>());
             else Assert.IsFalse(CostCell(assets[0]).Q<IntegerField>().enabledInHierarchy);
             StringAssert.Contains("Read only", CostCell(assets[0]).tooltip);
+            var sharedBadge = CostCell(assets[0]).Q<Button>("sharedSourcePicker");
+            Assert.AreEqual("S", sharedBadge.text);
+            StringAssert.Contains(source.name, sharedBadge.tooltip);
+            Assert.IsTrue(CostCell(assets[0]).ClassListContains("acmp-table-cell-shared"));
+            Assert.IsNull(CostCell(assets[2]).Q<Button>("sharedSourcePicker"));
+            yield return WaitFor(() => sharedBadge.worldBound.width > 0);
+            yield return null;
+            var cell = CostCell(assets[0]);
+            var badgeOffset = sharedBadge.worldBound.center.y - cell.worldBound.yMin;
+            using (var down = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = cell.worldBound.center })) cell.SendEvent(down);
+            using (var up = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = cell.worldBound.center })) cell.SendEvent(up);
+            yield return WaitFor(() => cell.ClassListContains("acmp-table-cell-selected"));
+            yield return null;
+            yield return null;
+            Assert.AreEqual(badgeOffset, sharedBadge.worldBound.center.y - cell.worldBound.yMin, 0.01f,
+                "Selecting a shared cell must not shift its badge.");
+            Assert.AreEqual(cell.worldBound.center.y, sharedBadge.worldBound.center.y, 0.5f,
+                "The shared badge must remain centered within the cell.");
+            Assert.LessOrEqual(sharedBadge.worldBound.yMax, cell.worldBound.yMax);
             using (var serialized = new SerializedObject(source))
             {
                 ComponentEditorOperations.Find(serialized.FindProperty("_components"), typeof(Cost)).FindPropertyRelative("_amount").intValue = 91;
@@ -231,6 +250,8 @@ namespace Anvelop.Components.Tests
             source.Container.Remove<Cost>(); EditorUtility.SetDirty(source);
             window.Refresh(false);
             yield return WaitFor(() => CostCell(assets[0])?.Q<Button>()?.text == "Broken reference…");
+            Assert.IsNull(CostCell(assets[0]).Q<Button>("sharedSourcePicker"));
+            Assert.IsFalse(CostCell(assets[0]).ClassListContains("acmp-table-cell-shared"));
             Assert.AreEqual(2, Amount(assets[2]));
         }
 

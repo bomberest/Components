@@ -607,8 +607,8 @@ single asset there. Click asset names with Ctrl/Cmd or Shift,
 or use the Select menu, to edit those assets together in the inspector.
 **Edit…** opens complex fields and arrays in that panel while preserving a selected
 group when the clicked asset belongs to it. Missing components have an **Add
-component** button, using the normal defaults and Undo. Linked values show **⇄**
-in the cell and their source in the tooltip and remain read-only. The panel keeps the
+component** button, using the normal defaults and Undo. Linked values show a small **S** (Shared) badge
+in the cell, show their source in the tooltip and remain read-only. The badge is also visible in Simple view and on complex fields. The panel keeps the
 Requirement, Validation and Add actions but not the **Table** button, because the
 panel already is the table.
 
@@ -617,7 +617,7 @@ before, and any row selection or **Edit…** moves back to it. **Shared Inspecto
 the source asset a shared component points at, with the same components editor. A
 double-click on a read-only shared cell opens the panel on that source and selects
 the source in Unity. **Sharing → Open source** in its context menu and **Open source**
-in a shared row's menu do the same, and **Edit…** does it for rows. The **⇄** button in a shared cell does the other half of the job and
+in a shared row's menu do the same, and **Edit…** does it for rows. The **S** badge in a shared cell does the other half of the job and
 opens **Choose Shared Source**: that window lists the project's Components Assets,
 searchable by name or path, and marks each one **Has `Cost`** or **Missing `Cost`**,
 so it is obvious which assets can act as the shared source. Assets that own the
@@ -639,7 +639,7 @@ Changing the asset type or Components field clears cell selection.
 
 Right-click any component cell for **Sharing → Use shared source / Change source**,
 **Open source** or **Make local copy**. These actions work on selected assets/cells
-of that component type. The **⇄** button in a shared cell opens **Choose Shared
+of that component type. The **S** badge in a shared cell opens **Choose Shared
 Source**, the same window as **Change source**: instead of an asset field it lists the
 project's Components Assets with a per-asset **Has / Missing** badge for the
 component, so it is clear which of them may be referenced. Shared
