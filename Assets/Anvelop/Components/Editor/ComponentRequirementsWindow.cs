@@ -438,9 +438,6 @@ namespace Anvelop.Components.Editor
                 .Where(asset => asset != null).Select(asset => asset is MonoBehaviour behaviour ? behaviour.gameObject : asset)
                 .Distinct().ToArray(), HasSelection);
             var view = Menu("View");
-            view.menu.AppendAction("Profile settings", _ => SetInspectorMode(!_showConfiguration),
-                _ => _profile == null ? DropdownMenuAction.Status.Disabled : _showConfiguration
-                    ? DropdownMenuAction.Status.Normal | DropdownMenuAction.Status.Checked : DropdownMenuAction.Status.Normal);
             view.menu.AppendAction("Only problems", _ => _onlyProblems.value = !_onlyProblems.value,
                 _ => _onlyProblemsEnabled ? DropdownMenuAction.Status.Normal | DropdownMenuAction.Status.Checked : DropdownMenuAction.Status.Normal);
             view.menu.AppendSeparator();

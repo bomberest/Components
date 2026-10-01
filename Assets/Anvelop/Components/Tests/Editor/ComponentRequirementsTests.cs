@@ -253,9 +253,9 @@ namespace Anvelop.Components.Tests
             {
                 ComponentRequirementsWindow.Open(_profile);
                 window = EditorWindow.GetWindow<ComponentRequirementsWindow>();
-                window.rootVisualElement.Q<ToolbarMenu>("validationMenu:View").menu.MenuItems()
-                    .OfType<DropdownMenuAction>().Single(item => item.name == "Profile settings").Execute();
                 yield return null;
+                yield return null;
+                Click(window.rootVisualElement.Q<Button>("validationRequirementsTab"));
                 yield return null;
                 var scriptPicker = window.rootVisualElement.Q<PopupField<MonoScript>>("assetScriptPicker");
                 Assert.IsNotNull(scriptPicker);

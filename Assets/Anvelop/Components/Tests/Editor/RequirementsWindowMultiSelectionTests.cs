@@ -313,10 +313,12 @@ namespace Anvelop.Components.Tests
             Assert.AreSame(root.Q("validationStatusBar"), root.Q("validationSelectionSummary").parent);
             Assert.AreSame(root.Q("validationStatusBar"), root.Q("validationSummary").parent);
             Assert.IsTrue(root.Q("validationConfiguration").ClassListContains("acmp-hidden"));
-            ExecuteMenu("View", "Profile settings");
+            Assert.IsFalse(root.Q<ToolbarMenu>("validationMenu:View").menu.MenuItems()
+                .OfType<DropdownMenuAction>().Any(item => item.name == "Profile settings"));
+            Click(root.Q<Button>("validationRequirementsTab"));
             Assert.IsFalse(root.Q("validationConfiguration").ClassListContains("acmp-hidden"));
             Assert.IsNotNull(root.Q("validationConfiguration").Q<InspectorElement>());
-            ExecuteMenu("View", "Profile settings");
+            Click(root.Q<Button>("validationObjectsTab"));
             Assert.IsTrue(root.Q("validationConfiguration").ClassListContains("acmp-hidden"));
             List.SetSelection(new[] { 0, 2 });
             Assert.AreEqual("2 selected", root.Q<Label>("validationSelectionSummary").text);

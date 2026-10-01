@@ -166,9 +166,13 @@ namespace Anvelop.Components.Tests
             {
                 ComponentRequirementsWindow.Open(_child);
                 window = EditorWindow.GetWindow<ComponentRequirementsWindow>();
-                window.rootVisualElement.Q<ToolbarMenu>("validationMenu:View").menu.MenuItems()
-                    .OfType<DropdownMenuAction>().Single(item => item.name == "Profile settings").Execute();
                 yield return null;
+                yield return null;
+                var requirementsTab = window.rootVisualElement.Q<Button>("validationRequirementsTab");
+                using (var evt = MouseDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = requirementsTab.worldBound.center }))
+                    requirementsTab.SendEvent(evt);
+                using (var evt = MouseUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = requirementsTab.worldBound.center }))
+                    requirementsTab.SendEvent(evt);
                 yield return null;
                 var picker = window.rootVisualElement.Q<ObjectField>("parentProfilePicker");
                 Assert.AreSame(_parent, picker.value);

@@ -94,7 +94,7 @@ and sub-assets, with Ready/Missing/Error status. Search by name/path or enable
 **Only problems**. Select an asset to see every required component and every
 missing type. **Selection → Select in Unity** locates the selected owners. Single and multiple selection
 use the same grouped component cards, missing rows, filters and editing toolbar.
-Profile settings are hidden by default; drag the divider to resize the object
+Open the **Requirements** tab to edit profile settings; drag the divider to resize the object
 list and editor. Right-click a component to open its script or the profile defining
 its requirement. Script navigation requires an unambiguous source file. Use
 **Add** to create it with default values, then configure its fields. Add and field
