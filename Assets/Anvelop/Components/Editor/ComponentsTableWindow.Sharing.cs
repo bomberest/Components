@@ -50,6 +50,8 @@ namespace Anvelop.Components.Editor
             Add("Paste/Whole component as local copy", () => PasteComponent(cell, false), payload?.Type == cell.ComponentType && editable);
             Add("Paste/Whole component as shared reference", () => PasteComponent(cell, true), payload?.Type == cell.ComponentType && payload.SourceAsset != null && editable);
             menu.AppendSeparator();
+            BuildCellMathMenu(menu, cell);
+            menu.AppendSeparator();
             Add(source == null ? "Sharing/Use shared source…" : "Sharing/Change source…", () =>
             {
                 using (var serialized = new SerializedObject(ComponentTargets(cell)))

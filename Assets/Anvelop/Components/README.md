@@ -379,6 +379,17 @@ The filter matches name/path/GUID (full or partial), ignores case, and requires 
 word to match. The **Selection** menu contains **All assets / No assets / Invert assets** and **Select in Project**, which
 transfers selected assets to Unity. Hidden rows are removed from both kinds of selection.
 Separators distinguish asset-row selection, cell selection and navigation to Project.
+
+**Selection → Math** and the cell context menu offer **Sum**, **Average**,
+**Minimum**, **Maximum**, **Median** and **Count** for selected numeric cells.
+Each operation opens this table's console with the result and the number of
+numeric cells used. Integer and floating-point fields, including shared values,
+are read without changing assets. Other types, missing fields and NaN/infinite
+values are excluded; the message reports how many cells were skipped. Count counts
+the numeric cells used. With no usable numeric cells, these commands are disabled.
+Right-clicking within the cell selection uses the full selection; right-clicking
+elsewhere uses only that cell. Selecting asset rows alone does not select cells.
+
 Use **is:missing** to show only rows missing at least one required component.
 **Validation → Show rows with missing required components** adds this keyword to the
 search field while preserving the rest of the query. Repeating the command keeps the

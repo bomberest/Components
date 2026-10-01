@@ -20,7 +20,8 @@ namespace Anvelop.Components.Editor
             "File/Refresh", "File/Export selected rows as TSV", "File/Export all visible rows as TSV", "Edit/Undo", "Edit/Redo", "Edit/Copy", "Edit/Paste",
             "Selection/All assets", "Selection/No assets", "Selection/Invert assets", "Selection/Clear cells",
             "Selection/Select in Project", "Selection/Select column", "Columns/Unpin all columns", "View/Console", "Help/Table controls"
-        }.Concat(new[] { MissingRequiredMenuPath, AddMissingVisibleMenuPath, AddMissingSelectedMenuPath }).Concat(ComponentsTableThemes.Choices.Select(theme => ComponentsTableThemes.MenuPrefix + theme.Label)));
+        }.Concat(SelectionMathCommands().Select(command => command.Path))
+            .Concat(new[] { MissingRequiredMenuPath, AddMissingVisibleMenuPath, AddMissingSelectedMenuPath }).Concat(ComponentsTableThemes.Choices.Select(theme => ComponentsTableThemes.MenuPrefix + theme.Label)));
 
         /// <summary>Capture this window's current rows and cell selection for an editor extension.</summary>
         public ComponentsTableContext GetContext() => new ComponentsTableContext(this, AssetType, _containerPath,
@@ -44,6 +45,7 @@ namespace Anvelop.Components.Editor
             yield return new ComponentsTableExtensions.Command("Selection/Invert assets", _ => SetSelection(_visible.Where(asset => !_selected.Contains(asset)).ToArray()), context => context.VisibleAssets.Count > 0, 2, section: "rows");
             yield return new ComponentsTableExtensions.Command("Selection/Clear cells", _ => { _selectedCells.Clear(); UpdateCellSelection(); }, context => context.SelectedCells.Count > 0, 10, section: "cells");
             yield return new ComponentsTableExtensions.Command("Selection/Select column", _ => SelectCellColumn(), context => context.SelectedCells.Count > 0, 11, section: "cells");
+            foreach (var command in SelectionMathCommands()) yield return command;
             yield return new ComponentsTableExtensions.Command("Selection/Select in Project", _ => Selection.objects = _selected.ToArray(), context => context.SelectedAssets.Count > 0, 20, section: "project");
             yield return new ComponentsTableExtensions.Command("Columns/Unpin all columns", _ => ClearColumnPins(), _ => _pinAssetNames || _pinnedColumnKeys.Count > 0, 0);
             yield return new ComponentsTableExtensions.Command("View/Console", _ => ShowConsole(!_showConsole), null, 0, false, "console");

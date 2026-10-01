@@ -23,7 +23,7 @@ namespace Anvelop.Components.Tests
             Assert.Throws<ArgumentNullException>(() => ComponentsTableExtensions.Register("Tests/Null", null));
             Assert.Throws<ArgumentException>(() => ComponentsTableExtensions.Register("File/Refresh", _ => { }));
             Assert.Throws<ArgumentException>(() => ComponentsTableExtensions.Register("File/Refresh/Nested", _ => { }));
-            foreach (var path in new[] { "File/Export selected rows as TSV", "File/Export all visible rows as TSV", "Columns/Unpin all columns", "View/Theme" })
+            foreach (var path in new[] { "File/Export selected rows as TSV", "File/Export all visible rows as TSV", "Columns/Unpin all columns", "View/Theme", "Selection/Math", "Selection/Math/Sum" })
                 Assert.Throws<ArgumentException>(() => ComponentsTableExtensions.Register(path, _ => { }));
             using (ComponentsTableExtensions.Register("Tests/Parent/Child", _ => { }))
                 Assert.Throws<ArgumentException>(() => ComponentsTableExtensions.Register("Tests/Parent", _ => { }));
