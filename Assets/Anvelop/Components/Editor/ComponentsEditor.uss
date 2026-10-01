@@ -1109,6 +1109,16 @@
 .acmp-help-content .acmp-text { white-space: normal; }
 .acmp-help-title { font-size: 18px; -unity-font-style: bold; margin: 12px 10px; }
 .acmp-help-footer { padding: 8px 12px; flex-shrink: 0; }
+.acmp-help-code { margin: 8px 0; flex-shrink: 0; }
+.acmp-help-code .unity-text-field__input {
+    padding: 10px;
+    font-size: 12px;
+    white-space: normal;
+    color: var(--acmp-list-text);
+    background-color: var(--acmp-panel);
+    border-color: var(--acmp-border);
+}
+.acmp-help-copy-code { align-self: flex-start; margin: 0 0 4px 0; }
 
 
 .acmp-column-sort {

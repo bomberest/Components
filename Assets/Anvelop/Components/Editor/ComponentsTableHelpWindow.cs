@@ -11,8 +11,18 @@ namespace Anvelop.Components.Editor
         {
             internal readonly string Title;
             internal readonly (string Title, string Text)[] Entries;
+            internal CodeExample[] Examples = System.Array.Empty<CodeExample>();
             internal Topic(string title, params (string Title, string Text)[] entries)
             { Title = title; Entries = entries; }
+        }
+
+        private sealed class CodeExample
+        {
+            internal readonly string Title;
+            internal readonly string Description;
+            internal readonly string Code;
+            internal CodeExample(string title, string description, string code)
+            { Title = title; Description = description; Code = code; }
         }
 
         private static readonly Topic[] Topics =
@@ -66,7 +76,124 @@ namespace Anvelop.Components.Editor
                 ("Scroll sideways", "Use Shift+mouse wheel or a horizontal trackpad gesture. Resize and hide columns using their headings."),
                 ("Open the Inspector", "Click the Inspector tab on the right. Drag the divider to resize the pane. Double-click an asset name to inspect only that asset."),
                 ("Choose what to inspect", "Inspector edits selected asset rows. Shared Inspector edits the shared source. Clicking a cell points the pane at that component without opening the pane."),
-                ("Read the bottom bar", "It shows visible/total assets, selected rows, selected cells and the latest operation message. Hover a shortened message to read it in full."))
+                ("Read the bottom bar", "It shows visible/total assets, selected rows, selected cells and the latest operation message. Hover a shortened message to read it in full.")),
+            new Topic("Extensions",
+                ("Where to put the code", "Save the first example as Assets/Editor/MyTableCommands.cs, outside the plugin. If you use an asmdef, make it Editor-only and reference Anvelop.Components.Editor. Examples 2–6 go inside Register() in that script. Each path and toolbar ID must be unique. Lower priority numbers appear first; toolbar buttons appear to the left of Simple view."))
+            {
+                Examples = new[]
+                {
+                    new CodeExample("1. Complete script: LogSum in the menu and toolbar", "Select numeric cells, then use Selection → My LogSum or the Sum button. Shared values are included; other types are ignored. Both actions are disabled when no numeric cells are selected. InitializeOnLoadMethod restores them after recompilation.", @"using System.Linq;
+using Anvelop.Components.Editor;
+using UnityEditor;
+using UnityEngine;
+
+public static class MyTableCommands
+{
+    [InitializeOnLoadMethod]
+    private static void Register()
+    {
+        ComponentsTableExtensions.Register(
+            ""Selection/My LogSum"", LogSum,
+            context => context.SelectedCells.Any(
+                cell => cell.TryGetNumber(out _)));
+
+        ComponentsTableExtensions.RegisterToolbarButton(
+            ""MyTools.Sum"", ""Sum"", LogSum,
+            context => context.SelectedCells.Any(
+                cell => cell.TryGetNumber(out _)),
+            tooltip: ""Sum selected numeric cells"");
+    }
+
+    private static void LogSum(ComponentsTableContext context)
+    {
+        double sum = 0;
+        foreach (var cell in context.SelectedCells)
+            if (cell.TryGetNumber(out var value)) sum += value;
+        Debug.Log($""Selected sum: {sum}"");
+    }
+}"),
+                    new CodeExample("2. Select asset rows in Unity", "Works with selected asset rows, rather than selected cells. This adds a submenu under Tools and disables the action when no rows are selected.", @"ComponentsTableExtensions.Register(
+    ""Tools/My selection/Select in Unity"",
+    context => Selection.objects = context.SelectedAssets.ToArray(),
+    validate: context => context.SelectedAssets.Count > 0,
+    priority: 10);"),
+                    new CodeExample("3. Report GUIDs of filtered rows", "VisibleAssets follows the current search filter; Assets contains all rows. This action logs each visible asset's GUID and path without requiring a selection.", @"ComponentsTableExtensions.Register(
+    ""Tools/My reports/Visible GUIDs"",
+    context =>
+    {
+        foreach (var asset in context.VisibleAssets)
+        {
+            var path = AssetDatabase.GetAssetPath(asset);
+            var guid = AssetDatabase.AssetPathToGUID(path);
+            Debug.Log($""{guid}  {path}"", asset);
+        }
+    },
+    validate: context => context.VisibleAssets.Count > 0);"),
+                    new CodeExample("4. Increment selected integer cells", "Select editable int cells, then run Selection → My increment integers. The whole edit is one Undo step. SetSelectedValues returns an error string if validation rejects the edit; no partial changes are applied.", @"ComponentsTableExtensions.Register(
+    ""Selection/My increment integers"",
+    context =>
+    {
+        var error = context.SetSelectedValues(cell =>
+        {
+            cell.TryGetValue(out var value);
+            return checked((int)value + 1);
+        });
+        if (error != null) Debug.LogWarning(error);
+    },
+    validate: context => context.SelectedCells.Count > 0
+        && context.SelectedCells.All(cell =>
+            cell.CanEdit && cell.ValueType == typeof(int)));"),
+                    new CodeExample("5. Set selected float cells to zero", "Adds a toolbar button for editable float cells. Return a float (0f), preserving the value type. Shared cells are read-only and Min/Range constraints still apply.", @"ComponentsTableExtensions.RegisterToolbarButton(
+    ""MyTools.ZeroFloats"", ""Zero floats"",
+    context =>
+    {
+        var error = context.SetSelectedValues(cell => 0f);
+        if (error != null) Debug.LogWarning(error);
+    },
+    validate: context => context.SelectedCells.Count > 0
+        && context.SelectedCells.All(cell =>
+            cell.CanEdit && cell.ValueType == typeof(float)),
+    priority: 20,
+    tooltip: ""Set selected float cells to zero (Undo available)"");"),
+                    new CodeExample("6. Refresh values or rescan assets", "Use Refresh() after external value changes and Refresh(true) after creating or deleting assets. Commands already refresh values after execution. Direct edits must record Undo or use SerializedObject; reading the selection does not modify it.", @"ComponentsTableExtensions.RegisterToolbarButton(
+    ""MyTools.Rescan"", ""Rescan assets"",
+    context => context.Refresh(true),
+    tooltip: ""Rescan newly created or deleted assets"");
+
+ComponentsTableExtensions.Register(
+    ""Tools/My reports/Table counts"",
+    context => Debug.Log(
+        $""All: {context.Assets.Count}, "" +
+        $""Visible: {context.VisibleAssets.Count}, "" +
+        $""Selected rows: {context.SelectedAssets.Count}, "" +
+        $""Selected cells: {context.SelectedCells.Count}""));"),
+                    new CodeExample("7. Register and remove a temporary extension", "Save this as a separate Editor script. Remove demo disposes both registration handles and updates all open tables. Recompilation registers the demo again.", @"using System;
+using Anvelop.Components.Editor;
+using UnityEditor;
+using UnityEngine;
+
+public static class TemporaryTableCommands
+{
+    private static IDisposable menu;
+    private static IDisposable button;
+
+    [InitializeOnLoadMethod]
+    private static void Register()
+    {
+        menu = ComponentsTableExtensions.Register(
+            ""Tools/Temporary/Log row count"",
+            context => Debug.Log(context.VisibleAssets.Count));
+        button = ComponentsTableExtensions.RegisterToolbarButton(
+            ""MyTools.RemoveDemo"", ""Remove demo"",
+            context =>
+            {
+                menu.Dispose();
+                button.Dispose();
+            });
+    }
+}")
+                }
+            }
         };
 
         [SerializeField] private int _topic;
@@ -123,6 +250,18 @@ namespace Anvelop.Components.Editor
             {
                 var section = ComponentsEditorUI.Section(entry.Title);
                 section.Add(ComponentsEditorUI.Text(entry.Text)); _content.Add(section);
+            }
+            foreach (var example in Topics[index].Examples)
+            {
+                var section = ComponentsEditorUI.Section(example.Title);
+                section.Add(ComponentsEditorUI.Text(example.Description));
+                var copy = ComponentsEditorUI.Button("Copy code", () => EditorGUIUtility.systemCopyBuffer = example.Code);
+                copy.AddToClassList("acmp-help-copy-code");
+                section.Add(copy);
+                var code = new TextField { multiline = true, isReadOnly = true, value = example.Code };
+                code.AddToClassList("acmp-help-code");
+                section.Add(code);
+                _content.Add(section);
             }
             _content.scrollOffset = Vector2.zero;
         }
