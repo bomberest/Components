@@ -262,7 +262,7 @@ namespace Anvelop.Components.Tests
                 Assert.AreEqual(typeof(MonoScript), scriptPicker.objectType);
                 Assert.AreEqual(MonoScript.FromScriptableObject(_weapon), scriptPicker.value);
                 Assert.AreEqual("_components", window.rootVisualElement.Q<PopupField<string>>("containerPicker").value);
-                Click(window.rootVisualElement.Query<Button>().ToList().First(button => button.text == "+ Add"));
+                Click(window.rootVisualElement.Q("validationConfiguration").Query<Button>().ToList().First(button => button.text == "+ Add"));
                 yield return null;
                 picker = Resources.FindObjectsOfTypeAll<EditorWindow>().First(item => item.titleContent.text == "Add Requirement");
                 var search = picker.rootVisualElement.Q<ToolbarSearchField>();

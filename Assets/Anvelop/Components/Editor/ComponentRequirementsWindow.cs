@@ -11,6 +11,8 @@ namespace Anvelop.Components.Editor
     public sealed class ComponentRequirementsWindow : EditorWindow
     {
         [SerializeField] private ComponentRequirementsProfile _profile;
+        [SerializeField] private MonoScript _contextScript;
+        [SerializeField] private string _contextContainerPath;
         [SerializeField] private List<UnityEngine.Object> _selectedAssets = new List<UnityEngine.Object>();
         [SerializeField] private bool _selectionExplicitlyCleared;
         private UnityEngine.Object _selectedAsset => _selectedAssets.FirstOrDefault();
@@ -22,6 +24,10 @@ namespace Anvelop.Components.Editor
         private ListView _list;
         private ScrollView _details;
         private VisualElement _configuration;
+        private ComponentRequirementsProfile _configurationProfile;
+        private ComponentRequirementsProfileEditor _configurationEditor;
+        private Button _objectsTab;
+        private Button _requirementsTab;
         private Label _summary;
         private Label _selectionSummary;
         private bool _updatingSelection;
@@ -48,6 +54,8 @@ namespace Anvelop.Components.Editor
         {
             var window = GetWindow<ComponentRequirementsWindow>("Component Validation");
             window.minSize = new Vector2(680, 400);
+            window._contextScript = null;
+            window._contextContainerPath = null;
             if (profile != null && window._profile != profile)
             {
                 window._profile = profile;
@@ -69,7 +77,31 @@ namespace Anvelop.Components.Editor
             window._onlyProblemsEnabled = false;
             window._selectedAssets = owners.Where(owner => owner != null).Distinct().ToList();
             window._selectionExplicitlyCleared = false;
+            window.SetInspectorMode(false);
             window.Refresh();
+        }
+
+        internal static void OpenForOwners(UnityEngine.Object[] owners, string containerPath, bool requirements)
+        {
+            var targets = owners?.Where(owner => owner != null).Distinct().ToList();
+            if (targets == null || targets.Count == 0) return;
+            var script = ComponentRequirementsNavigation.GetOwnerScript(targets[0]);
+            if (script == null) return;
+            var type = targets[0].GetType();
+            var path = ComponentContainerPaths.Resolve(type, containerPath);
+            var window = GetWindow<ComponentRequirementsWindow>("Component Validation");
+            // Keep the user's choice when several profiles match this inspector.
+            if (window._profile == null || window._profile.AssetType != type || window._profile.ContainerPath != path)
+                window._profile = ComponentRequirementsNavigation.FindProfiles(type, path).FirstOrDefault();
+            window._contextScript = script;
+            window._contextContainerPath = path;
+            window._query = "";
+            window._onlyProblemsEnabled = false;
+            window._selectedAssets = targets;
+            window._selectionExplicitlyCleared = false;
+            window._showConfiguration = requirements;
+            window.CreateGUI();
+            window.Show();
         }
 
         private void OnEnable()
@@ -88,6 +120,7 @@ namespace Anvelop.Components.Editor
             Undo.undoRedoPerformed -= QueueRefresh;
             ObjectChangeEvents.changesPublished -= OnObjectsChanged;
             ComponentsTableThemes.Changed -= ThemeChanged;
+            ReleaseConfiguration();
             ReleaseDetails();
         }
 
@@ -120,6 +153,7 @@ namespace Anvelop.Components.Editor
 
         public void CreateGUI()
         {
+            ReleaseConfiguration();
             ReleaseDetails();
             _refreshQueued = false;
             _hasRefreshed = false;
@@ -139,7 +173,6 @@ namespace Anvelop.Components.Editor
             menuTools.Add(refresh);
             _configuration = new VisualElement { name = "validationConfiguration" };
             _configuration.AddToClassList("acmp-validation-configuration");
-            root.Add(_configuration);
             var filters = new VisualElement { name = "validationToolbar" };
             filters.AddToClassList("acmp-window-toolbar");
             filters.AddToClassList("acmp-validation-tools");
@@ -184,6 +217,7 @@ namespace Anvelop.Components.Editor
                 _selectedAssets = _visible.Where(result => result.Asset != null && selected.Contains(result.Asset))
                     .Select(result => result.Asset).Distinct().ToList();
                 _selectionExplicitlyCleared = _selectedAssets.Count == 0;
+                if (_showConfiguration) SetInspectorMode(false);
                 UpdateSelectionSummary();
                 ShowDetails();
             };
@@ -195,13 +229,23 @@ namespace Anvelop.Components.Editor
             body.Add(resultsPane);
             var inspector = new VisualElement { name = "validationInspector" };
             inspector.AddToClassList("acmp-validation-inspector");
-            inspector.Add(ComponentsEditorUI.Text("Inspector", "acmp-validation-pane-title"));
+            var tabs = new VisualElement { name = "validationInspectorTabs" };
+            tabs.AddToClassList("acmp-inspector-tabs");
+            _objectsTab = new Button(() => SetInspectorMode(false))
+            { name = "validationObjectsTab", text = "Inspector", tooltip = "Edit components of the selected objects." };
+            _requirementsTab = new Button(() => SetInspectorMode(true))
+            { name = "validationRequirementsTab", text = "Requirements", tooltip = "Edit the selected requirements profile: parent, required components and target script." };
+            _objectsTab.AddToClassList("acmp-inspector-tab");
+            _requirementsTab.AddToClassList("acmp-inspector-tab");
+            tabs.Add(_objectsTab); tabs.Add(_requirementsTab);
+            inspector.Add(tabs);
             _details = new ScrollView(ScrollViewMode.Vertical)
             {
                 horizontalScrollerVisibility = ScrollerVisibility.Hidden
             };
             _details.AddToClassList("acmp-requirements-details");
             inspector.Add(_details);
+            inspector.Add(_configuration);
             body.Add(inspector);
             workspace.Add(body);
             root.Add(workspace);
@@ -339,7 +383,9 @@ namespace Anvelop.Components.Editor
             _profiles.Clear();
             _profiles.AddRange(AssetDatabase.FindAssets("t:ComponentRequirementsProfile")
                 .Select(AssetDatabase.GUIDToAssetPath).Distinct()
-                .SelectMany(path => AssetDatabase.LoadAllAssetsAtPath(path).OfType<ComponentRequirementsProfile>()));
+                .SelectMany(path => AssetDatabase.LoadAllAssetsAtPath(path).OfType<ComponentRequirementsProfile>())
+                .Where(profile => _contextScript == null || profile.AssetType == _contextScript.GetClass()
+                    && profile.ContainerPath == _contextContainerPath));
             if (_profile != null && !_profiles.Contains(_profile)) _profiles.Add(_profile);
             _profiles.Sort((left, right) =>
             {
@@ -386,7 +432,7 @@ namespace Anvelop.Components.Editor
                 .Where(asset => asset != null).Select(asset => asset is MonoBehaviour behaviour ? behaviour.gameObject : asset)
                 .Distinct().ToArray(), HasSelection);
             var view = Menu("View");
-            view.menu.AppendAction("Profile settings", _ => { _showConfiguration = !_showConfiguration; ShowConfiguration(); },
+            view.menu.AppendAction("Profile settings", _ => SetInspectorMode(!_showConfiguration),
                 _ => _profile == null ? DropdownMenuAction.Status.Disabled : _showConfiguration
                     ? DropdownMenuAction.Status.Normal | DropdownMenuAction.Status.Checked : DropdownMenuAction.Status.Normal);
             view.menu.AppendAction("Only problems", _ => _onlyProblems.value = !_onlyProblems.value,
@@ -401,43 +447,85 @@ namespace Anvelop.Components.Editor
                 "Search by object name or path; separate words with spaces. Only problems shows missing components and errors.\n\n" +
                 "Use Ctrl/Cmd-click or Shift-click to select several objects. Selection → All objects and Invert objects apply to the filtered list.\n\n" +
                 "Edit components in the Inspector on the right. Add supplies a missing required component to the selected objects. Changes support Undo/Redo.\n\n" +
-                "View → Profile settings edits the requirements. Themes are shared with Components Table.\n\n" +
+                "The Requirements tab on the right edits the selected profile's parent and required components. From… opens the profile defining an inherited requirement. Themes are shared with Components Table.\n\n" +
                 "Refresh scans assets, prefabs, open scenes and Prefab Mode. Closed scenes are excluded.", "Close"));
             return bar;
         }
 
         private void CreateProfile()
         {
-            var path = EditorUtility.SaveFilePanelInProject("Create requirements profile", "ComponentRequirements", "asset",
+            var name = _contextScript != null ? _contextScript.GetClass().Name + "Requirements" : "ComponentRequirements";
+            var path = EditorUtility.SaveFilePanelInProject("Create requirements profile", name, "asset",
                 "Keep editor profiles in an Editor folder, outside Resources.", "Assets");
             if (string.IsNullOrEmpty(path)) return;
             _profile = CreateInstance<ComponentRequirementsProfile>();
+            if (_contextScript != null)
+                using (var serialized = new SerializedObject(_profile))
+                {
+                    serialized.FindProperty("_assetScript").objectReferenceValue = _contextScript;
+                    serialized.FindProperty("_containerPath").stringValue = _contextContainerPath;
+                    serialized.ApplyModifiedPropertiesWithoutUndo();
+                }
+            _showConfiguration = true;
             AssetDatabase.CreateAsset(_profile, path);
             AssetDatabase.SaveAssetIfDirty(_profile);
             CreateGUI();
         }
 
+        private void SetInspectorMode(bool requirements)
+        {
+            _showConfiguration = requirements;
+            ShowConfiguration();
+            if (!requirements) ShowDetails();
+        }
+
+        private void ReleaseConfiguration()
+        {
+            _configuration?.Unbind();
+            _configuration?.Clear();
+            if (_configurationEditor != null) DestroyImmediate(_configurationEditor);
+            _configurationEditor = null;
+            _configurationProfile = null;
+        }
+
         private void ShowConfiguration()
         {
-            _configuration.Unbind();
-            _configuration.Clear();
+            _objectsTab?.EnableInClassList("acmp-inspector-tab-active", !_showConfiguration);
+            _requirementsTab?.EnableInClassList("acmp-inspector-tab-active", _showConfiguration);
+            _requirementsTab?.SetEnabled(true);
+            _details?.EnableInClassList("acmp-hidden", _showConfiguration);
+            _configuration.EnableInClassList("acmp-hidden", !_showConfiguration);
+            if (_configurationProfile != _profile || _profile == null && !ReferenceEquals(_configurationProfile, null)) ReleaseConfiguration();
+            if (!_showConfiguration) return;
+            if (_configuration.childCount > 0)
+            {
+                var title = _configuration.Q<Label>("validationRequirementsTitle");
+                if (title != null) title.text = string.IsNullOrEmpty(_profile?.name) ? "Requirements profile" : _profile.name;
+                return;
+            }
+            _configurationProfile = _profile;
             if (_profile == null)
             {
-                _configuration.RemoveFromClassList("acmp-hidden");
                 _configuration.Add(new HelpBox("Choose a requirements profile in the left list, or create a new one.", HelpBoxMessageType.Info));
                 var create = ComponentsEditorUI.Button("New profile", CreateProfile);
                 _configuration.Add(create);
                 return;
             }
-            _configuration.EnableInClassList("acmp-hidden", !_showConfiguration);
-            if (!_showConfiguration) return;
-            _configuration.Add(ComponentsEditorUI.Text("Requirements · profile settings", "acmp-section-title"));
+            var heading = ComponentsEditorUI.Text(string.IsNullOrEmpty(_profile.name) ? "Requirements profile" : _profile.name, "acmp-section-title");
+            heading.name = "validationRequirementsTitle";
+            _configuration.Add(heading);
             var scroll = new ScrollView(ScrollViewMode.Vertical)
             {
                 horizontalScrollerVisibility = ScrollerVisibility.Hidden
             };
             scroll.AddToClassList("acmp-requirements-config");
-            var inspector = new InspectorElement(_profile);
+            _configurationEditor = (ComponentRequirementsProfileEditor)UnityEditor.Editor.CreateEditor(_profile);
+            _configurationEditor.NavigateToProfile = profile =>
+            {
+                if (profile == null) return;
+                SetProfile(profile); Refresh();
+            };
+            var inspector = new InspectorElement(_configurationEditor);
             inspector.AddToClassList("acmp-profile-host");
             scroll.Add(inspector);
             _configuration.Add(scroll);
@@ -452,6 +540,7 @@ namespace Anvelop.Components.Editor
 
         private void RefreshResults()
         {
+            ShowConfiguration();
             ShowInheritance();
             _results = ComponentRequirementsValidator.Scan(_profile);
             ApplyFilter(!_hasRefreshed);

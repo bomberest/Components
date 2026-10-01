@@ -553,7 +553,8 @@
 }
 
 .acmp-requirements-config {
-    max-height: 190px;
+    flex-grow: 1;
+    min-height: 0;
     margin: 0;
     flex-shrink: 1;
 }
@@ -641,7 +642,7 @@
 .acmp-requirements-window .acmp-button.acmp-validation-ancestor:hover { background-color: var(--acmp-hover); }
 .acmp-validation-inspector { flex-grow: 1; min-width: 290px; }
 .acmp-validation-pane-title { padding: 5px 8px; margin: 0; background-color: var(--acmp-panel); border-bottom-width: 1px; border-bottom-color: var(--acmp-border); -unity-font-style: bold; }
-.acmp-validation-configuration { padding: 4px 8px; flex-shrink: 0; border-bottom-width: 1px; border-bottom-color: var(--acmp-border); }
+.acmp-validation-configuration { padding: 8px; flex-grow: 1; flex-shrink: 1; min-height: 0; min-width: 0; }
 .acmp-validation-tools { flex-wrap: nowrap; padding: 3px 8px; }
 .acmp-validation-tools > .acmp-search { flex-grow: 1; min-width: 120px; }
 .acmp-validation-tools > .acmp-problems-filter { margin: 0; }

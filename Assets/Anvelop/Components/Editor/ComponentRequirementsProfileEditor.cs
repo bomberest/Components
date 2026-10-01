@@ -9,6 +9,7 @@ namespace Anvelop.Components.Editor
     [CustomEditor(typeof(ComponentRequirementsProfile))]
     public sealed class ComponentRequirementsProfileEditor : UnityEditor.Editor
     {
+        internal System.Action<ComponentRequirementsProfile> NavigateToProfile;
         public override VisualElement CreateInspectorGUI()
         {
             var root = new VisualElement();
@@ -103,6 +104,7 @@ namespace Anvelop.Components.Editor
                         ? ObjectNames.NicifyVariableName(inheritedType.Name) : "Missing type", "acmp-row-title"));
                     var source = ComponentsEditorUI.Button("From " + requirement.Source.name, () =>
                     {
+                        if (NavigateToProfile != null) { NavigateToProfile(requirement.Source); return; }
                         Selection.activeObject = requirement.Source;
                         EditorGUIUtility.PingObject(requirement.Source);
                     });

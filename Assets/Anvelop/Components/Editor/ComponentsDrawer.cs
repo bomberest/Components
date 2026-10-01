@@ -79,8 +79,9 @@ namespace Anvelop.Components.Editor
             {
                 root.AddToClassList("acmp-has-requirement");
                 var requirement = ComponentsEditorUI.Button("Requirement", () =>
-                    ComponentRequirementsNavigation.OpenFor(serializedObject.targetObject, path));
-                requirement.tooltip = "Open the requirements profile for this type and container, or create one";
+                    ComponentRequirementsNavigation.OpenRequirements(serializedObject.targetObjects, path));
+                requirement.name = "openRequirements";
+                requirement.tooltip = "Open Validation on the Requirements tab for this type and container";
                 requirement.AddToClassList("acmp-header-button");
                 actions.Add(requirement);
                 var validation = ComponentsEditorUI.Button("Validation", () =>
@@ -471,7 +472,7 @@ namespace Anvelop.Components.Editor
                 if (GUI.Button(new Rect(line.xMax - 176, line.y, 76, line.height), "Validation"))
                     ComponentRequirementsNavigation.OpenValidation(property.serializedObject.targetObjects, property.propertyPath);
                 if (GUI.Button(new Rect(line.xMax - 96, line.y, 96, line.height), "Requirement"))
-                    ComponentRequirementsNavigation.OpenFor(property.serializedObject.targetObject, property.propertyPath);
+                    ComponentRequirementsNavigation.OpenRequirements(property.serializedObject.targetObjects, property.propertyPath);
             }
             property.isExpanded = EditorGUI.Foldout(foldoutLine, property.isExpanded,
                 new GUIContent($"{label.text} ({list.arraySize})" + RequirementsSuffix(requirements), label.tooltip), true);

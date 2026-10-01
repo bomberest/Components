@@ -21,13 +21,13 @@ asset. Existing requirements are marked **Added** and cannot be added twice.
 This records the type in the profile without constructing a component instance.
 
 The **Requirement** button in a ScriptableObject or MonoBehaviour's Components toolbar
-inspector selects its matching requirements profile. If several profiles describe
-the same type and container, it offers a choice. If none exists, it offers to
-create a profile with the asset script and container already configured. Canceling
-leaves the project unchanged. The IMGUI drawer also exposes this button.
-**Validation** opens the Component Validation window with the matching profile and
-current objects selected. Multiple profiles offer a choice; absent profiles can
-be created through the same workflow. The toolbar wraps in narrow inspectors.
+opens Component Validation directly on its **Requirements** tab. **Validation** opens
+the **Inspector** tab with the current objects selected. Both buttons show profiles
+matching the inspected type and container in the left list, keeping the current
+matching profile or selecting the first one. No profile chooser or creation dialog
+interrupts opening the window. If no profile exists, create one through **File → New
+requirements profile…**; its script and container are already configured. The IMGUI
+drawer exposes the same actions. The toolbar wraps in narrow inspectors.
 
 The Components inspector checks matching profiles (including inherited requirements).
 Its header shows a missing-component count. The expanded container lists missing
@@ -109,8 +109,14 @@ future build/CI checks; no build blocking is enabled by default.
 Validation uses the same compact layout and shared themes as Components Table.
 Choose a profile in the **Requirements** list on the left. **Refresh** stays on
 the right of the menu row; **File → New
-requirements profile** creates a profile. **View → Profile settings** shows or
-hides its editor. Search and **Only problems** sit below the menu; search matches
+requirements profile** creates a profile. The **Requirements** tab in the right
+pane edits the current profile's Parent, own required components, target Script
+and Container. **+ Add** opens the component picker; **−** removes a local
+requirement. Inherited requirements show **From…**, which selects their defining
+profile in the window for editing. Changes support Undo/Redo and refresh results.
+The **Inspector** tab edits the selected objects; selecting object rows returns
+to this tab. Both tabs keep their state while switching. **View → Profile
+settings** also switches tabs. Search and **Only problems** sit below the menu; search matches
 all space-separated words in the object name and location. Filters survive window
 recreation, and rows use natural name order (`Weapon 2` before `Weapon 10`).
 **Selection → All objects / No objects / Invert objects** operates on the visible

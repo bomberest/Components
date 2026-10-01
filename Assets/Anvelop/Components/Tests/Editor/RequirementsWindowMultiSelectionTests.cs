@@ -120,6 +120,85 @@ namespace Anvelop.Components.Tests
         }
 
         [UnityTest]
+        public IEnumerator InspectorButtons_OpenMatchingProfileAndTabDirectly_WithoutLosingMultiSelection()
+        {
+            AssetDatabase.CreateAsset(profile, folder + "/Profile.asset");
+            var second = Object.Instantiate(profile);
+            AssetDatabase.CreateAsset(second, folder + "/SecondProfile.asset");
+            var unrelated = Object.Instantiate(profile);
+            using (var serialized = new SerializedObject(unrelated))
+            {
+                serialized.FindProperty("_assetScript").objectReferenceValue = null;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+            AssetDatabase.CreateAsset(unrelated, folder + "/Unrelated.asset");
+            ComponentRequirementsWindow.Open(second);
+            window.rootVisualElement.Q<ToolbarSearchField>().value = "hide_everything";
+            window.rootVisualElement.Q<Toggle>("onlyProblems").value = true;
+            var inspectorWindow = ScriptableObject.CreateInstance<RequirementsDrawerTestWindow>();
+            using (var serialized = new SerializedObject(new Object[] { assets[0], assets[2] }))
+                try
+                {
+                    var property = serialized.FindProperty("_components");
+                    property.isExpanded = true;
+                    inspectorWindow.rootVisualElement.Add(new ComponentsDrawer().CreatePropertyGUI(property));
+                    inspectorWindow.ShowUtility();
+                    var requirements = inspectorWindow.rootVisualElement.Q<Button>("openRequirements");
+                    yield return WaitFor(() => requirements.worldBound.width > 0);
+                    Click(requirements);
+                    yield return WaitFor(() => window.rootVisualElement.Q<Button>("validationRequirementsTab")
+                        .ClassListContains("acmp-inspector-tab-active"));
+                    Assert.AreSame(second, Profiles.selectedItem, "Keep the already chosen matching profile.");
+                    CollectionAssert.Contains(Profiles.itemsSource, profile);
+                    CollectionAssert.Contains(Profiles.itemsSource, second);
+                    CollectionAssert.DoesNotContain(Profiles.itemsSource, unrelated);
+                    CollectionAssert.AreEquivalent(new Object[] { assets[0], assets[2] }, List.selectedItems
+                        .Cast<ComponentRequirementsValidator.Result>().Select(result => result.Asset));
+                    Assert.AreEqual("", window.rootVisualElement.Q<ToolbarSearchField>().value);
+                    Assert.IsFalse(window.rootVisualElement.Q<Toggle>("onlyProblems").value);
+                    Assert.IsNotNull(window.rootVisualElement.Q("validationConfiguration").Q<ObjectField>("parentProfilePicker"));
+                    window.CreateGUI();
+                    Assert.AreSame(second, Profiles.selectedItem);
+                    CollectionAssert.DoesNotContain(Profiles.itemsSource, unrelated);
+                    Click(inspectorWindow.rootVisualElement.Q<Button>("openValidation"));
+                    yield return WaitFor(() => window.rootVisualElement.Q<Button>("validationObjectsTab")
+                        .ClassListContains("acmp-inspector-tab-active"));
+                    Assert.AreSame(second, Profiles.selectedItem);
+                    CollectionAssert.AreEquivalent(new Object[] { assets[0], assets[2] }, List.selectedItems
+                        .Cast<ComponentRequirementsValidator.Result>().Select(result => result.Asset));
+                }
+                finally { inspectorWindow.Close(); }
+        }
+
+        [UnityTest]
+        public IEnumerator Navigation_WithoutMatchingProfiles_OpensEmptyContextWithoutCreatingAssets()
+        {
+            AssetDatabase.CreateAsset(profile, folder + "/UnrelatedProfile.asset");
+            var owner = ScriptableObject.CreateInstance<ComponentsBasicAsset>();
+            AssetDatabase.CreateAsset(owner, folder + "/Owner.asset");
+            var assetPaths = AssetDatabase.FindAssets("", new[] { folder });
+            // This context deliberately has no profile, while the window has an unrelated one.
+            ComponentRequirementsNavigation.OpenFor(owner, "_components");
+            yield return null;
+            Assert.IsEmpty(Profiles.itemsSource);
+            Assert.IsNull(Profiles.selectedItem);
+            Assert.IsEmpty(List.itemsSource);
+            var configuration = window.rootVisualElement.Q("validationConfiguration");
+            Assert.IsFalse(configuration.ClassListContains("acmp-hidden"));
+            Assert.IsNotNull(configuration.Query<Button>().ToList().Single(button => button.text == "New profile"));
+            window.CreateGUI();
+            Assert.IsEmpty(Profiles.itemsSource);
+            ComponentRequirementsNavigation.OpenValidation(new Object[] { owner }, "_components");
+            Assert.IsTrue(window.rootVisualElement.Q<Button>("validationObjectsTab").ClassListContains("acmp-inspector-tab-active"));
+            Assert.IsEmpty(Profiles.itemsSource);
+            Assert.IsTrue(window.rootVisualElement.Q<Button>("validationRequirementsTab").enabledSelf);
+            CollectionAssert.AreEquivalent(assetPaths, AssetDatabase.FindAssets("", new[] { folder }),
+                "Opening navigation must not create a profile or modify project assets.");
+            ComponentRequirementsWindow.OpenWindow();
+            Assert.That(Profiles.itemsSource, Contains.Item(profile), "Opening from Tools restores the full profile list.");
+        }
+
+        [UnityTest]
         public IEnumerator SelectedObjectsAcceptKeyboardEditsAndBatchRequirementRepairs()
         {
             yield return WaitFor(() => List.itemsSource.Count == 4);
@@ -353,6 +432,68 @@ namespace Anvelop.Components.Tests
             path = window.rootVisualElement.Q<ScrollView>("validationInheritance");
             yield return WaitFor(() => path.horizontalScroller.highValue > 0);
             Assert.AreEqual(height, path.worldBound.height, 0.1f, "Long paths scroll horizontally without changing the row height.");
+        }
+
+        [UnityTest]
+        public IEnumerator RequirementsTab_EditsSelectedProfile_UpdatesValidationWithUndo_AndOpensDefiningParent()
+        {
+            AssetDatabase.CreateAsset(profile, folder + "/WeaponRequirements.asset");
+            var parent = CreateProfileAsset("ParentRequirements", typeof(Cost));
+            SetParent(profile, parent);
+            ExecuteMenu("File", "Refresh");
+            window.position = new Rect(80, 80, 900, 620);
+            List.SetSelection(new[] { 0, 2 });
+            Click(window.rootVisualElement.Q<Button>("validationRequirementsTab"));
+            ObjectField parentPicker = null;
+            var configuration = window.rootVisualElement.Q("validationConfiguration");
+            yield return WaitFor(() => (parentPicker = configuration.Q<ObjectField>("parentProfilePicker")) != null && parentPicker.worldBound.width > 0);
+            Assert.AreSame(window.rootVisualElement.Q("validationInspector"), configuration.parent);
+            Assert.Greater(configuration.worldBound.height, 190, "The profile editor uses the Inspector pane's available height.");
+            Assert.IsTrue(Details.ClassListContains("acmp-hidden"));
+            CollectionAssert.AreEqual(new[] { 0, 2 }, List.selectedIndices);
+            Assert.AreSame(parent, parentPicker.value);
+            parentPicker.value = null;
+            yield return WaitFor(() => profile.Parent == null && InheritanceProfiles().Length == 1);
+            Undo.FlushUndoRecordObjects(); Undo.PerformUndo();
+            yield return WaitFor(() => profile.Parent == parent && InheritanceProfiles().Length == 2);
+            Assert.AreSame(parentPicker, configuration.Q<ObjectField>("parentProfilePicker"), "Refreshing validation preserves the profile editor.");
+            EditorWindow picker = null;
+            try
+            {
+                Click(configuration.Query<Button>().ToList().Single(button => button.text == "+ Add"));
+                yield return null;
+                picker = Resources.FindObjectsOfTypeAll<EditorWindow>().Single(item => item.titleContent.text == "Add Requirement");
+                picker.rootVisualElement.Q<ToolbarSearchField>().value = typeof(Speed).FullName;
+                picker.rootVisualElement.Q<ListView>().SetSelection(0);
+                yield return null;
+                Click(picker.rootVisualElement.Query<Button>().ToList().Single(button => button.text == "Add Requirement"));
+                yield return WaitFor(() => profile.RequiredTypes.Contains(typeof(Speed).AssemblyQualifiedName)
+                    && List.itemsSource.Cast<ComponentRequirementsValidator.Result>().All(result => result.Missing.Contains(typeof(Speed))));
+                Assert.IsTrue(window.rootVisualElement.Q<Button>("validationRequirementsTab").ClassListContains("acmp-inspector-tab-active"));
+                Assert.IsTrue(assets.All(asset => !asset.Components.Has<Speed>()));
+                Undo.FlushUndoRecordObjects(); Undo.PerformUndo();
+                yield return WaitFor(() => !profile.RequiredTypes.Contains(typeof(Speed).AssemblyQualifiedName)
+                    && List.itemsSource.Cast<ComponentRequirementsValidator.Result>().All(result => !result.Missing.Contains(typeof(Speed))));
+            }
+            finally { if (picker != null) picker.Close(); }
+            Click(window.rootVisualElement.Q<Button>("validationObjectsTab"));
+            yield return null;
+            Assert.IsFalse(Details.ClassListContains("acmp-hidden"));
+            CollectionAssert.AreEqual(new[] { 0, 2 }, List.selectedIndices);
+            Click(window.rootVisualElement.Q<Button>("validationRequirementsTab"));
+            var source = configuration.Query<Button>().ToList().Single(button => button.text == "From " + parent.name);
+            yield return WaitFor(() => source.worldBound.width > 0);
+            Click(source);
+            Assert.AreSame(parent, Profiles.selectedItem);
+            Assert.IsTrue(window.rootVisualElement.Q<Button>("validationRequirementsTab").ClassListContains("acmp-inspector-tab-active"));
+            Assert.IsNull(configuration.Q<ObjectField>("parentProfilePicker").value);
+            Assert.IsTrue(List.itemsSource.Cast<ComponentRequirementsValidator.Result>().All(result => result.IsValid));
+            window.CreateGUI();
+            yield return null;
+            Assert.AreSame(parent, Profiles.selectedItem);
+            Assert.IsTrue(window.rootVisualElement.Q<Button>("validationRequirementsTab").ClassListContains("acmp-inspector-tab-active"));
+            List.SetSelection(new[] { 1 });
+            Assert.IsTrue(window.rootVisualElement.Q<Button>("validationObjectsTab").ClassListContains("acmp-inspector-tab-active"));
         }
 
         [UnityTest]

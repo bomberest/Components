@@ -149,7 +149,7 @@ namespace Anvelop.Components.Tests
                 var picker = window.rootVisualElement.Q<ObjectField>("parentProfilePicker");
                 Assert.AreSame(_parent, picker.value);
                 Assert.IsTrue(window.rootVisualElement.Query<Button>().ToList().Any(button => button.text == "From " + _parent.name));
-                var add = window.rootVisualElement.Query<Button>().ToList().First(button => button.text == "+ Add");
+                var add = window.rootVisualElement.Q("validationConfiguration").Query<Button>().ToList().First(button => button.text == "+ Add");
                 using (var evt = MouseDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = add.worldBound.center }))
                     add.SendEvent(evt);
                 using (var evt = MouseUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = add.worldBound.center }))
