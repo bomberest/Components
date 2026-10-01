@@ -79,11 +79,12 @@ namespace Anvelop.Components.Editor
                 ("Choose what to inspect", "Inspector edits selected asset rows. Shared Inspector edits the shared source. Clicking a cell points the pane at that component without opening the pane."),
                 ("Read the bottom bar", "It shows visible/total assets, selected rows, selected cells and the latest operation message. Hover a shortened message to read it in full.")),
             new Topic("Extensions",
-                ("Where to put the code", "Save the first example as Assets/Editor/MyTableCommands.cs, outside the plugin. If you use an asmdef, make it Editor-only and reference Anvelop.Components.Editor. Examples 2–6 go inside Register() in that script. Each path and toolbar ID must be unique. Lower priority numbers appear first; toolbar buttons appear to the left of Simple view."))
+                ("Where to put the code", "Save the first example as Assets/Editor/MyTableCommands.cs, outside the plugin. If you use an asmdef, make it Editor-only and reference Anvelop.Components.Editor. Snippets go inside Register(); example 7 is a separate script. Each path and toolbar ID must be unique. Lower priority numbers appear first; toolbar buttons appear to the left of Simple view."),
+                ("Add operations to both cell menus", "RegisterCellCommand(\"Math/My operation\", ...) adds Selection → Math → My operation and Math → My operation in the cell context menu. The path is relative to Selection. A right-click inside the selected cells uses the entire selection; outside it uses only that cell. Commands are disabled without cells; your validator can restrict types or require editable values. Set refreshAfterExecute: false for reports. Dispose the handle to remove both menu items."))
             {
                 Examples = new[]
                 {
-                    new CodeExample("1. Complete script: LogSum in the menu and toolbar", "Select numeric cells, then use Selection → My LogSum or the Sum button. Open Console at the bottom to see the sum. Shared values are included; other types are ignored. Both actions are disabled when no numeric cells are selected. InitializeOnLoadMethod restores them after recompilation.", @"using System.Linq;
+                    new CodeExample("1. Complete script: LogSum in both menus and the toolbar", "Select numeric cells, then use Selection → Math → My LogSum, right-click → Math → My LogSum, or the Sum button. The table console opens with the sum. Shared values are included; other types are ignored. Actions are disabled when no numeric cells are selected. InitializeOnLoadMethod restores them after recompilation.", @"using System.Linq;
 using Anvelop.Components.Editor;
 using UnityEditor;
 using UnityEngine;
@@ -93,10 +94,11 @@ public static class MyTableCommands
     [InitializeOnLoadMethod]
     private static void Register()
     {
-        ComponentsTableExtensions.Register(
-            ""Selection/My LogSum"", LogSum,
+        ComponentsTableExtensions.RegisterCellCommand(
+            ""Math/My LogSum"", LogSum,
             context => context.SelectedCells.Any(
-                cell => cell.TryGetNumber(out _)));
+                cell => cell.TryGetNumber(out _)),
+            refreshAfterExecute: false);
 
         ComponentsTableExtensions.RegisterToolbarButton(
             ""MyTools.Sum"", ""Sum"", LogSum,
@@ -110,6 +112,7 @@ public static class MyTableCommands
         double sum = 0;
         foreach (var cell in context.SelectedCells)
             if (cell.TryGetNumber(out var value)) sum += value;
+        context.ShowConsole();
         context.Log($""Selected sum: {sum}"");
     }
 }"),
@@ -192,7 +195,38 @@ public static class TemporaryTableCommands
                 button.Dispose();
             });
     }
-}")
+}"),
+                    new CodeExample("8. Cell operation: numeric range", "Adds Math → My range to both menus. The range is max minus min. Shared values are read, nonnumeric and non-finite values are ignored, and the command does not refresh assets because it only reads them.", @"ComponentsTableExtensions.RegisterCellCommand(
+    ""Math/My range"",
+    context =>
+    {
+        var values = context.SelectedCells
+            .Select(cell => cell.TryGetNumber(out var value)
+                ? value : double.NaN)
+            .Where(value => !double.IsNaN(value)
+                && !double.IsInfinity(value)).ToArray();
+        if (values.Length == 0) return;
+        var range = values.Max() - values.Min();
+        context.ShowConsole();
+        context.Log($""Range: {range} ({values.Length} numeric cells)"");
+    },
+    validate: context => context.SelectedCells.Any(cell =>
+        cell.TryGetNumber(out var value) && !double.IsNaN(value)
+            && !double.IsInfinity(value)),
+    refreshAfterExecute: false);"),
+                    new CodeExample("9. Cell operation: double float values", "Adds My tools → Double floats to both menus. Only editable float cells enable the command. The whole edit is one Undo step; constraints and read-only shared fields are still enforced.", @"ComponentsTableExtensions.RegisterCellCommand(
+    ""My tools/Double floats"",
+    context =>
+    {
+        var error = context.SetSelectedValues(cell =>
+        {
+            cell.TryGetValue(out var value);
+            return (float)value * 2f;
+        });
+        if (error != null) context.Log(error, LogType.Warning);
+    },
+    validate: context => context.SelectedCells.All(cell =>
+        cell.CanEdit && cell.ValueType == typeof(float)));")
                 }
             },
             new Topic("Console",

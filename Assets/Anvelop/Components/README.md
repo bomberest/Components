@@ -551,6 +551,82 @@ values), ignore other field types, and log the sum and numeric cell count to
 the table console (open **Console** in the bottom bar). With no numeric cells selected, the item is disabled. Selecting asset
 rows alone does not select their cells.
 
+#### Adding cell operations to both menus
+
+Use `RegisterCellCommand(path, execute, validate = null, priority = 100,
+refreshAfterExecute = true)` for operations on selected cells. Its path is relative
+to **Selection**: `Math/Range` adds **Selection → Math → Range** and **Math → Range**
+in the cell context menu. A simple path such as `My operation` works too. The same
+command, validator and priority are used in both menus. Cell operations are grouped
+together before **Select in Project**. Existing `Register` commands appear only in
+the menu bar; toolbar registration is unchanged.
+
+Register from `InitializeOnLoadMethod` in an Editor script outside the plugin:
+
+```csharp
+using System.Globalization;
+using System.Linq;
+using Anvelop.Components.Editor;
+using UnityEditor;
+
+public static class MyCellOperations
+{
+    private static bool Finite(double value) =>
+        !double.IsNaN(value) && !double.IsInfinity(value);
+
+    [InitializeOnLoadMethod]
+    private static void Register()
+    {
+        ComponentsTableExtensions.RegisterCellCommand("Math/My range", context =>
+        {
+            var values = context.SelectedCells
+                .Select(cell => cell.TryGetNumber(out var value) ? value : double.NaN)
+                .Where(Finite).ToArray();
+            if (values.Length == 0) return;
+            var range = values.Max() - values.Min();
+            context.ShowConsole();
+            context.Log($"Range: {range.ToString(CultureInfo.InvariantCulture)} " +
+                $"({values.Length} numeric cells)");
+        },
+        validate: context => context.SelectedCells.Any(cell =>
+            cell.TryGetNumber(out var value) && Finite(value)),
+        refreshAfterExecute: false);
+    }
+}
+```
+
+The callback and validator receive the effective cell selection: right-click
+inside the selection uses all selected cells; outside it uses only the clicked
+cell. Opening a context menu alone does not change the selection. Missing fields
+are still addressed by `Owner`, `ComponentType` and `PropertyPath`; value reads
+return false. Without any cells selected, the menu-bar command is disabled even
+when no validator was supplied. Validators should be fast and free of side effects.
+
+For an operation that modifies cells, use `context.SetSelectedValues` to preserve
+type checks, shared-value restrictions, constraints and grouped Undo. For example:
+
+```csharp
+ComponentsTableExtensions.RegisterCellCommand("My tools/Double floats", context =>
+{
+    var error = context.SetSelectedValues(cell =>
+    {
+        cell.TryGetValue(out var value);
+        return (float)value * 2f;
+    });
+    if (error != null) context.Log(error, UnityEngine.LogType.Warning);
+}, validate: context => context.SelectedCells.All(cell =>
+    cell.CanEdit && cell.ValueType == typeof(float)));
+```
+
+Keep the returned `IDisposable` to remove a command from both menus. Registration
+and disposal update every open table window; register again after a domain reload.
+Cell commands share the menu-path registry with `Register`, so duplicates and
+conflicts with built-in menu/context commands are rejected. Set
+`refreshAfterExecute: false` for calculations and reports that only read values.
+The project example `Assets/TableExtensions/Editor/TableSelectionCommands.cs`
+registers **Math → Range** through this public API. Built-in Math commands use the
+same cell-command handling for selection, validation and execution.
+
 `Register(path, execute, validate = null, priority = 100)` returns an
 `IDisposable` handle. Keep and dispose it if the command should be removed later;
 otherwise it stays registered until domain reload. Use `InitializeOnLoadMethod`

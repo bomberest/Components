@@ -17,12 +17,13 @@ namespace Anvelop.Components.Editor
             internal readonly string Section;
             internal readonly string ToolbarLabel;
             internal readonly string Tooltip;
+            internal readonly bool CellCommand;
 
             internal Command(string path, Action<ComponentsTableContext> execute,
                 Predicate<ComponentsTableContext> validate, int priority = 100, bool refreshAfterExecute = true, string section = null,
-                string toolbarLabel = null, string tooltip = null)
+                string toolbarLabel = null, string tooltip = null, bool cellCommand = false)
             { Path = path; Execute = execute; Validate = validate; Priority = priority; RefreshAfterExecute = refreshAfterExecute; Section = section;
-                ToolbarLabel = toolbarLabel; Tooltip = tooltip; }
+                ToolbarLabel = toolbarLabel; Tooltip = tooltip; CellCommand = cellCommand; }
 
             public void Dispose()
             {
@@ -39,6 +40,7 @@ namespace Anvelop.Components.Editor
         internal static event Action Changed;
         internal static event Action ToolbarChanged;
         internal static IEnumerable<Command> Registered => Commands.Values.ToArray();
+        internal static IEnumerable<Command> RegisteredCellCommands => Commands.Values.Where(command => command.CellCommand).ToArray();
         internal static IEnumerable<Command> RegisteredToolbarButtons => ToolbarButtons.Values.ToArray();
 
         /// <summary>
@@ -49,6 +51,26 @@ namespace Anvelop.Components.Editor
         /// </summary>
         public static IDisposable Register(string path, Action<ComponentsTableContext> execute,
             Predicate<ComponentsTableContext> validate = null, int priority = 100)
+            => RegisterCommand(path, execute, validate, priority, true, false);
+
+        /// <summary>
+        /// Add a cell operation to both Selection and the cell context menu. The path is
+        /// relative to Selection, for example Math/Range or My tools/Normalize.
+        /// Commands are disabled without selected cells. A context menu uses the full
+        /// cell selection when clicked inside it, otherwise only the clicked cell.
+        /// Validation and execution receive that same effective selection.
+        /// Set refreshAfterExecute to false for reports that only read values.
+        /// Register from InitializeOnLoadMethod; dispose the handle to remove the command.
+        /// </summary>
+        public static IDisposable RegisterCellCommand(string path, Action<ComponentsTableContext> execute,
+            Predicate<ComponentsTableContext> validate = null, int priority = 100, bool refreshAfterExecute = true)
+        {
+            if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("Use a cell menu path relative to Selection, for example Math/Range.", nameof(path));
+            return RegisterCommand("Selection/" + path, execute, validate, priority, refreshAfterExecute, true);
+        }
+
+        private static IDisposable RegisterCommand(string path, Action<ComponentsTableContext> execute,
+            Predicate<ComponentsTableContext> validate, int priority, bool refreshAfterExecute, bool cellCommand)
         {
             if (string.IsNullOrWhiteSpace(path) || path.Split('/').Length < 2 ||
                 path.Split('/').Any(part => string.IsNullOrWhiteSpace(part) || part != part.Trim()))
@@ -57,7 +79,11 @@ namespace Anvelop.Components.Editor
             if (Commands.Keys.Concat(ComponentsTableWindow.BuiltInMenuPaths).Any(existing =>
                 existing == path || existing.StartsWith(path + "/", StringComparison.Ordinal) || path.StartsWith(existing + "/", StringComparison.Ordinal)))
                 throw new ArgumentException("A table command already uses this path or conflicts with its submenu: " + path, nameof(path));
-            var command = new Command(path, execute, validate, priority);
+            if (cellCommand && ComponentsTableWindow.BuiltInCellMenuPaths.Any(existing =>
+                existing == path || existing.StartsWith(path + "/", StringComparison.Ordinal) || path.StartsWith(existing + "/", StringComparison.Ordinal)))
+                throw new ArgumentException("A built-in cell command already uses this path or conflicts with its submenu: " + path, nameof(path));
+            var command = new Command(path, execute, validate, priority, refreshAfterExecute,
+                section: cellCommand ? "cellCommands" : null, cellCommand: cellCommand);
             Commands.Add(path, command);
             Changed?.Invoke();
             return command;

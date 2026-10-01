@@ -182,6 +182,126 @@ namespace Anvelop.Components.Tests
         }
 
         [Test]
+        public void CellExtension_UsesMatchingSelectionForValidationAndExecution_InBothMenus()
+        {
+            ComponentsTableContext received = null;
+            ComponentsTableContext validated = null;
+            using (ComponentsTableExtensions.RegisterCellCommand("Math/Test range", context =>
+            {
+                received = context;
+                var values = context.SelectedCells.Select(cell => cell.TryGetNumber(out var value) ? value : double.NaN).ToArray();
+                context.ShowConsole(); context.Log("Range: " + (values.Max() - values.Min()).ToString(CultureInfo.InvariantCulture));
+            }, context =>
+            {
+                validated = context;
+                return context.SelectedCells.All(cell => cell.TryGetNumber(out _));
+            }, refreshAfterExecute: false))
+            {
+                var items = SelectionMenu.menu.MenuItems().OfType<DropdownMenuAction>().ToArray();
+                var action = Action(SelectionMenu.menu, "Test range");
+                Assert.Less(Array.IndexOf(items, action), Array.FindIndex(items, item => item.name == "Select in Project"),
+                    "Cell operations stay grouped before Project navigation, regardless of their priority.");
+                action.UpdateActionStatus(null);
+                Assert.AreEqual(DropdownMenuAction.Status.Disabled, action.status);
+                action.Execute(); Assert.IsNull(received);
+                Select(Cell(assets[0]), Cell(assets[3]));
+                action.UpdateActionStatus(null); action.Execute();
+                Assert.AreSame(window, received.Window);
+                Assert.AreSame(validated, received, "Execution must validate the context passed to the callback.");
+                Assert.AreEqual("Range: 12", LastMessage());
+
+                var menu = new DropdownMenu();
+                window.BuildCellMenu(menu, Cell(assets[3]));
+                Action(menu, "Test range").Execute();
+                CollectionAssert.AreEqual(new[] { assets[0], assets[3] }, received.SelectedCells.Select(cell => cell.Owner));
+                Assert.AreEqual("Range: 12", LastMessage());
+                menu = new DropdownMenu();
+                window.BuildCellMenu(menu, Cell(assets[1]));
+                Action(menu, "Test range").UpdateActionStatus(null);
+                CollectionAssert.AreEqual(new[] { assets[1] }, validated.SelectedCells.Select(cell => cell.Owner));
+                Action(menu, "Test range").Execute();
+                Assert.AreSame(validated, received);
+                Assert.AreEqual("Range: 0", LastMessage());
+                CollectionAssert.AreEqual(new[] { assets[1] }, received.SelectedCells.Select(cell => cell.Owner));
+
+                using (ComponentsTableExtensions.Register("Selection/Tests/Menu only", _ => { }))
+                {
+                    menu = new DropdownMenu(); window.BuildCellMenu(menu, Cell(assets[1]));
+                    Assert.IsFalse(menu.MenuItems().OfType<DropdownMenuAction>().Any(item => item.name == "Tests/Menu only"),
+                        "Existing menu extensions retain their original scope.");
+                }
+            }
+            Assert.IsFalse(SelectionMenu.menu.MenuItems().OfType<DropdownMenuAction>().Any(item => item.name == "Math/Test range"));
+            var after = new DropdownMenu(); window.BuildCellMenu(after, Cell(assets[1]));
+            Assert.IsFalse(after.MenuItems().OfType<DropdownMenuAction>().Any(item => item.name == "Math/Test range"));
+        }
+
+        [UnityTest]
+        public IEnumerator CellExtension_UpdatesEveryWindow_SurvivesGUIRecreation_AndWritesOnlyToItsConsole()
+        {
+            var other = ScriptableObject.CreateInstance<ComponentsTableWindow>();
+            try
+            {
+                other.ShowUtility(); other.CreateGUI();
+                using (ComponentsTableExtensions.RegisterCellCommand("Test count", context => context.Log("Cells: " + context.SelectedCells.Count)))
+                {
+                    Select(Cell(assets[0]));
+                    var action = SelectionMenu.menu.MenuItems().OfType<DropdownMenuAction>().Single(item => item.name == "Test count");
+                    action.UpdateActionStatus(null);
+                    Assert.AreEqual(DropdownMenuAction.Status.Normal, action.status);
+                    var otherAction = other.rootVisualElement.Q<ToolbarMenu>("tableMenu:Selection").menu.MenuItems()
+                        .OfType<DropdownMenuAction>().Single(item => item.name == "Test count");
+                    otherAction.UpdateActionStatus(null);
+                    Assert.AreEqual(DropdownMenuAction.Status.Disabled, otherAction.status);
+                    action.Execute();
+                    Assert.AreEqual("Cells: 1", LastMessage());
+                    Assert.AreEqual(0, other.rootVisualElement.Q<ListView>("tableConsoleMessages").itemsSource.Count);
+                    window.CreateGUI(); yield return null; yield return null;
+                    action = SelectionMenu.menu.MenuItems().OfType<DropdownMenuAction>().Single(item => item.name == "Test count");
+                    action.Execute();
+                    Assert.AreEqual(2, Messages.itemsSource.Count);
+                    Assert.AreEqual("Cells: 1", LastMessage());
+                }
+                Assert.IsFalse(other.rootVisualElement.Q<ToolbarMenu>("tableMenu:Selection").menu.MenuItems()
+                    .OfType<DropdownMenuAction>().Any(item => item.name == "Test count"));
+            }
+            finally { other.Close(); }
+        }
+
+        [Test]
+        public void CellExtension_CanEditSelectionAtomicallyWithUndo_AndReceivesClickedMissingFields()
+        {
+            using (ComponentsTableExtensions.RegisterCellCommand("Tests/Increment", context =>
+            {
+                Assert.IsNull(context.SetSelectedValues(cell =>
+                {
+                    cell.TryGetValue(out var value); return checked((int)value + 1);
+                }));
+            }, context => context.SelectedCells.All(cell => cell.CanEdit && cell.ValueType == typeof(int))))
+            {
+                Select(new ComponentTableCell(assets[0], typeof(Cost), "_amount"), new ComponentTableCell(assets[1], typeof(Cost), "_amount"));
+                var menu = new DropdownMenu(); window.BuildCellMenu(menu, new ComponentTableCell(assets[0], typeof(Cost), "_amount"));
+                menu.MenuItems().OfType<DropdownMenuAction>().Single(item => item.name == "Tests/Increment").Execute();
+                assets[0].Components.TryGet(out Cost first); assets[1].Components.TryGet(out Cost second);
+                Assert.AreEqual(1, first.Amount); Assert.AreEqual(2, second.Amount);
+                Undo.FlushUndoRecordObjects(); Undo.PerformUndo();
+                assets[0].Components.TryGet(out first); assets[1].Components.TryGet(out second);
+                Assert.AreEqual(0, first.Amount); Assert.AreEqual(1, second.Amount);
+            }
+            ComponentsTableContext received = null;
+            using (ComponentsTableExtensions.RegisterCellCommand("Tests/Inspect field", context => received = context, refreshAfterExecute: false))
+            {
+                Select(Cell(assets[0]));
+                var menu = new DropdownMenu(); window.BuildCellMenu(menu, Cell(assets[1], "missing"));
+                menu.MenuItems().OfType<DropdownMenuAction>().Single(item => item.name == "Tests/Inspect field").Execute();
+                Assert.AreEqual(1, received.SelectedCells.Count);
+                Assert.AreSame(assets[1], received.SelectedCells[0].Owner);
+                Assert.AreEqual("missing", received.SelectedCells[0].PropertyPath);
+                Assert.IsFalse(received.SelectedCells[0].TryGetValue(out _));
+            }
+        }
+
+        [Test]
         public void Math_SkipsNonFiniteAndMissingValues_AndReportsOverflow()
         {
             assets[0].Components.TryGet(out MathProbeComponent first); first.number = double.NaN;

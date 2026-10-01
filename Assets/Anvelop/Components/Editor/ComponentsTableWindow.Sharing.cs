@@ -9,6 +9,14 @@ namespace Anvelop.Components.Editor
 {
     public sealed partial class ComponentsTableWindow
     {
+        internal static readonly string[] BuiltInCellMenuPaths = new[]
+        {
+            "Copy/Field values", "Copy/Component as local copy", "Copy/Component as shared reference  Ctrl/Cmd+Shift+C",
+            "Paste/Field values", "Paste/Whole component as local copy", "Paste/Whole component as shared reference",
+            "Sharing/Use shared source…", "Sharing/Change source…", "Sharing/Open source", "Sharing/Make local copy",
+            "Edit component in Inspector"
+        }.Select(path => "Selection/" + path).ToArray();
+
         private Object[] ComponentTargets(ComponentTableCell cell)
         {
             if (_selectedCells.Any(selected => selected.Key == cell.Key))
@@ -50,7 +58,7 @@ namespace Anvelop.Components.Editor
             Add("Paste/Whole component as local copy", () => PasteComponent(cell, false), payload?.Type == cell.ComponentType && editable);
             Add("Paste/Whole component as shared reference", () => PasteComponent(cell, true), payload?.Type == cell.ComponentType && payload.SourceAsset != null && editable);
             menu.AppendSeparator();
-            BuildCellMathMenu(menu, cell);
+            BuildCellCommandsMenu(menu, cell);
             menu.AppendSeparator();
             Add(source == null ? "Sharing/Use shared source…" : "Sharing/Change source…", () =>
             {

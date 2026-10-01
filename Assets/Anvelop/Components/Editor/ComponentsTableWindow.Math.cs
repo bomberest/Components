@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using UnityEngine;
-using UnityEngine.UIElements;
 
 namespace Anvelop.Components.Editor
 {
@@ -22,7 +21,7 @@ namespace Anvelop.Components.Editor
         private static ComponentsTableExtensions.Command MathCommand(string name, Func<List<double>, double> calculate, int priority) =>
             new ComponentsTableExtensions.Command("Selection/Math/" + name, context => LogSelectionMath(context, name, calculate),
                 context => context.SelectedCells.Any(cell => cell.TryGetNumber(out var value) && IsFiniteNumber(value)),
-                priority, false, "math");
+                priority, false, "cellCommands", cellCommand: true);
 
         private static bool IsFiniteNumber(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
 
@@ -48,25 +47,6 @@ namespace Anvelop.Components.Editor
             context.Log("Math / " + name + ": " + (IsFiniteNumber(result)
                     ? result.ToString(CultureInfo.InvariantCulture) : "result is outside the supported numeric range")
                 + " (" + summary + ")", IsFiniteNumber(result) ? LogType.Log : LogType.Warning);
-        }
-
-        // A right-click inside the selection uses all selected cells. Elsewhere it
-        // previews the clicked cell without changing the selection until execution.
-        private ComponentsTableContext MathContext(ComponentTableCell cell) =>
-            _selectedCells.Any(selected => selected.Key == cell.Key) ? GetContext()
-                : new ComponentsTableContext(this, AssetType, _containerPath, _assets, _visible, _selected, new[] { cell });
-
-        private void BuildCellMathMenu(DropdownMenu menu, ComponentTableCell cell)
-        {
-            foreach (var command in SelectionMathCommands())
-                menu.AppendAction(command.Path.Substring("Selection/".Length),
-                    _ =>
-                    {
-                        if (!CanExecuteMenuCommand(command, MathContext(cell))) return;
-                        SelectForMenu(cell); ExecuteMenuCommand(command);
-                    },
-                    _ => CanExecuteMenuCommand(command, MathContext(cell))
-                        ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled);
         }
     }
 }

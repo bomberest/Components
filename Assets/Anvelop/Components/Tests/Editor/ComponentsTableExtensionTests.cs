@@ -38,6 +38,26 @@ namespace Anvelop.Components.Tests
         }
 
         [Test]
+        public void CellRegistration_ReservesBothMenus_AndDisposesOnlyItsOwnCommand()
+        {
+            foreach (var path in new[] { "", " ", "/Range", "Math/", "Math//Range", " Math/Range", "Math/ Range",
+                "Math", "Math/Sum", "Math/Sum/Nested", "Copy", "Copy/Field values", "Sharing/Open source", "Edit component in Inspector" })
+                Assert.Throws<ArgumentException>(() => ComponentsTableExtensions.RegisterCellCommand(path, _ => { }));
+            Assert.Throws<ArgumentNullException>(() => ComponentsTableExtensions.RegisterCellCommand("Tests/Null", null));
+            using (ComponentsTableExtensions.Register("Selection/Tests/Shared", _ => { }))
+                Assert.Throws<ArgumentException>(() => ComponentsTableExtensions.RegisterCellCommand("Tests/Shared", _ => { }));
+            var first = ComponentsTableExtensions.RegisterCellCommand("Tests/Reusable", _ => { });
+            Assert.Throws<ArgumentException>(() => ComponentsTableExtensions.Register("Selection/Tests/Reusable", _ => { }));
+            Assert.Throws<ArgumentException>(() => ComponentsTableExtensions.RegisterCellCommand("Tests/Reusable/Nested", _ => { }));
+            first.Dispose(); first.Dispose();
+            using (ComponentsTableExtensions.RegisterCellCommand("Tests/Reusable", _ => { }))
+            {
+                first.Dispose();
+                Assert.Throws<ArgumentException>(() => ComponentsTableExtensions.RegisterCellCommand("Tests/Reusable", _ => { }));
+            }
+        }
+
+        [Test]
         public void ToolbarRegistration_RejectsInvalidIDsAndLabels_AndDisposesOnlyItsOwnRegistration()
         {
             foreach (var id in new[] { "", " ", " tests.button" })

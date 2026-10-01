@@ -76,7 +76,8 @@ namespace Anvelop.Components.Editor
             {
                 var menu = new ToolbarMenu { text = group.Key, name = "tableMenu:" + group.Key };
                 ComponentsTableExtensions.Command previous = null;
-                foreach (var command in group.OrderBy(item => item.Priority).ThenBy(item => item.Path, StringComparer.Ordinal))
+                foreach (var command in group.OrderBy(item => item.CellCommand ? 12 : item.Priority)
+                    .ThenBy(item => item.CellCommand ? item.Priority : 0).ThenBy(item => item.Path, StringComparer.Ordinal))
                 {
                     if (previous != null && previous.Section != command.Section) menu.menu.AppendSeparator();
                     menu.menu.AppendAction(command.Path.Substring(group.Key.Length + 1),
@@ -123,20 +124,45 @@ namespace Anvelop.Components.Editor
 
         private bool CanExecuteMenuCommand(ComponentsTableExtensions.Command command, ComponentsTableContext context = null)
         {
-            try { return command.Validate == null || command.Validate(context ?? GetContext()); }
+            try
+            {
+                context = context ?? GetContext();
+                return (!command.CellCommand || context.SelectedCells.Count > 0)
+                    && (command.Validate == null || command.Validate(context));
+            }
             catch (Exception exception) { Debug.LogException(exception); return false; }
         }
 
-        private void ExecuteMenuCommand(ComponentsTableExtensions.Command command)
+        private void ExecuteMenuCommand(ComponentsTableExtensions.Command command, ComponentsTableContext context = null)
         {
-            if (!CanExecuteMenuCommand(command)) return;
-            try { command.Execute(GetContext()); }
+            context = context ?? GetContext();
+            if (!CanExecuteMenuCommand(command, context)) return;
+            try { command.Execute(context); }
             catch (Exception exception)
             {
                 Debug.LogException(exception);
                 ClipboardMessage("Command failed: " + (command.ToolbarLabel ?? command.Path) + ". " + exception.Message, LogType.Error);
             }
             finally { if (command.RefreshAfterExecute) QueueRefresh(false); }
+        }
+
+        private ComponentsTableContext CellMenuContext(ComponentTableCell cell) =>
+            _selectedCells.Any(selected => selected.Key == cell.Key) ? GetContext()
+                : new ComponentsTableContext(this, AssetType, _containerPath, _assets, _visible, _selected, new[] { cell });
+
+        private void BuildCellCommandsMenu(DropdownMenu menu, ComponentTableCell cell)
+        {
+            foreach (var command in SelectionMathCommands().Concat(ComponentsTableExtensions.RegisteredCellCommands)
+                .OrderBy(item => item.Priority).ThenBy(item => item.Path, StringComparer.Ordinal))
+                menu.AppendAction(command.Path.Substring("Selection/".Length),
+                    _ =>
+                    {
+                        var context = CellMenuContext(cell);
+                        if (!CanExecuteMenuCommand(command, context)) return;
+                        SelectForMenu(cell); ExecuteMenuCommand(command, context);
+                    },
+                    _ => CanExecuteMenuCommand(command, CellMenuContext(cell))
+                        ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled);
         }
     }
 }
