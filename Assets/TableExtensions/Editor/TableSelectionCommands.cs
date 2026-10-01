@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Linq;
 using Anvelop.Components.Editor;
 using UnityEditor;
-using UnityEngine;
 
 // This example intentionally lives outside the plugin and uses only its public API.
 namespace TableExtensions
@@ -16,7 +15,7 @@ namespace TableExtensions
                 context => context.SelectedCells.Any(cell => cell.TryGetNumber(out _)));
             ComponentsTableExtensions.RegisterToolbarButton("TableExtensions.LogSum", "Log sum", LogSum,
                 context => context.SelectedCells.Any(cell => cell.TryGetNumber(out _)),
-                tooltip: "Log the sum of selected numeric cells to the Console");
+                tooltip: "Log the sum of selected numeric cells to the table console");
         }
 
         private static void LogSum(ComponentsTableContext context)
@@ -29,7 +28,7 @@ namespace TableExtensions
                 sum += number;
                 count++;
             }
-            Debug.Log($"Selection sum: {sum.ToString(CultureInfo.InvariantCulture)} ({count} numeric cells)");
+            context.Log($"Selection sum: {sum.ToString(CultureInfo.InvariantCulture)} ({count} numeric cells)");
         }
     }
 }

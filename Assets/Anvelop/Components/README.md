@@ -458,6 +458,51 @@ status bar. A single toolbar puts search first, followed by a compact asset-type
 picker, the container choice (when needed), Refresh and Simple view. Filter warnings
 appear below it only when a condition cannot be used.
 
+### Table console
+
+Click **Console** in the bottom status bar or **View → Console** to show the panel.
+It starts hidden and keeps collecting messages while hidden. Enable
+**Settings → Show console on log** to open it automatically when a message arrives;
+this option is off by default. **×** returns the space to the table. Drag the
+handle above the console toolbar to change its height. Height, visibility and both
+console settings are remembered per project. Each window owns its own history,
+preserved during UI/domain reloads.
+**Clear** removes that window's messages. Clipboard/export/repair results, batch
+cell edits and extension command failures are also recorded here.
+The compact toolbar and severity icons follow Unity Console styling. Counts on the
+right show messages, warnings and errors; exceptions and asserts count as errors.
+
+The first message appears at the bottom; new messages stay below older ones and
+move them upward. Messages wrap and preserve multiple lines. Their rows are virtualized and batches
+of writes update the list together. When the scrollbar is within two pixels of the
+bottom, the panel follows new output. Scrolling up stops following; returning to
+the bottom resumes it. Select message text and use **Ctrl/Cmd+C** or **Copy selected
+text**, or use toolbar **Copy** / right-click **Copy message** to copy the full message
+without its timestamp. Text is displayed literally, including rich-text-like tags.
+
+The public API is available on both `ComponentsTableContext` and
+`ComponentsTableWindow`, on Unity's main thread:
+
+```csharp
+context.Log("Balance check complete.");
+context.Log("A config needs review.", UnityEngine.LogType.Warning);
+context.Log("Validation failed.\nSee the affected asset.", UnityEngine.LogType.Error);
+context.ShowConsole();       // Optional when Show console on log is enabled.
+context.ShowConsole(false);  // Hide while keeping messages.
+context.ClearConsole();
+```
+
+This console receives explicit table API output; `Debug.Log` continues to write to
+Unity's Console. Extension callbacks already receive the correct table context:
+
+```csharp
+ComponentsTableExtensions.Register("Tools/My reports/Counts", context =>
+{
+    context.ShowConsole();
+    context.Log($"Visible rows: {context.VisibleAssets.Count}");
+});
+```
+
 ### Extending the table from your own Editor code
 
 The window has a menu bar with **File**, **Edit**, **Selection**, **Columns**, **View**, and **Help**. Register
@@ -481,7 +526,7 @@ public static class MyTableCommands
             double sum = 0;
             foreach (var cell in context.SelectedCells)
                 if (cell.TryGetNumber(out var number)) sum += number;
-            Debug.Log($"Sum: {sum}");
+            context.Log($"Sum: {sum}");
         }, context => context.SelectedCells.Any(cell => cell.TryGetNumber(out _)));
     }
 }
@@ -491,8 +536,8 @@ Place this in an `Editor` folder outside the plugin. If you use an asmdef, make
 it Editor-only and reference `Anvelop.Components.Editor`. The project includes
 an independent example at `Assets/TableExtensions/Editor/TableSelectionCommands.cs`
 that adds **Custom / LogSum** and a **Log sum** toolbar button. They sum selected numeric cells (including shared
-values), ignores other field types, and logs the sum and numeric cell count to
-the Console. With no numeric cells selected, the item is disabled. Selecting asset
+values), ignore other field types, and log the sum and numeric cell count to
+the table console (open **Console** in the bottom bar). With no numeric cells selected, the item is disabled. Selecting asset
 rows alone does not select their cells.
 
 `Register(path, execute, validate = null, priority = 100)` returns an

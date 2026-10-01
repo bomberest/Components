@@ -330,6 +330,7 @@ namespace Anvelop.Components.Editor
                 feedback.text = error ?? $"Updated {_selectedCells.Count} cells. Undo is available.";
                 feedback.messageType = error == null ? HelpBoxMessageType.Info : HelpBoxMessageType.Warning;
                 feedback.RemoveFromClassList("acmp-hidden");
+                Log(feedback.text, error == null ? LogType.Log : LogType.Warning);
                 QueueRefresh(false);
             }, true);
             apply.name = "applyCellValue";

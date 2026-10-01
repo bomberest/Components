@@ -4,14 +4,16 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using UnityEditor;
+using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace Anvelop.Components.Editor
 {
     public sealed partial class ComponentsTableWindow
     {
-        private void ClipboardMessage(string message)
+        private void ClipboardMessage(string message, LogType type = LogType.Log)
         {
+            Log(message, type);
             var feedback = _tableFeedback.Q<HelpBox>("clipboardFeedback");
             if (feedback == null) { _tableFeedback.Clear(); feedback = new HelpBox("", HelpBoxMessageType.Info) { name = "clipboardFeedback" }; _tableFeedback.Add(feedback); }
             feedback.text = message; feedback.tooltip = message;

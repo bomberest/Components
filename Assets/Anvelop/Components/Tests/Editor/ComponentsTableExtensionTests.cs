@@ -221,7 +221,7 @@ namespace Anvelop.Components.Tests
                 Assert.IsInstanceOf<DropdownMenuSeparator>(selection[6]);
                 CollectionAssert.AreEqual(new[] { "Unpin all columns" }, window.rootVisualElement.Q<ToolbarMenu>("tableMenu:Columns").menu.MenuItems().OfType<DropdownMenuAction>().Select(item => item.name));
                 var view = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:View").menu.MenuItems();
-                Assert.IsTrue(view.OfType<DropdownMenuAction>().All(item => item.name.StartsWith("Theme/")));
+                Assert.IsTrue(view.OfType<DropdownMenuAction>().All(item => item.name == "Console" || item.name.StartsWith("Theme/")));
                 var validation = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:Validation").menu.MenuItems();
                 CollectionAssert.AreEqual(new[] { "Show rows with missing required components", "Add missing required components to visible rows",
                     "Add missing required components to selected assets" }, validation.OfType<DropdownMenuAction>().Select(item => item.name));

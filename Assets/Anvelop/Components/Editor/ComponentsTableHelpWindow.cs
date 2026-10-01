@@ -82,7 +82,7 @@ namespace Anvelop.Components.Editor
             {
                 Examples = new[]
                 {
-                    new CodeExample("1. Complete script: LogSum in the menu and toolbar", "Select numeric cells, then use Selection → My LogSum or the Sum button. Shared values are included; other types are ignored. Both actions are disabled when no numeric cells are selected. InitializeOnLoadMethod restores them after recompilation.", @"using System.Linq;
+                    new CodeExample("1. Complete script: LogSum in the menu and toolbar", "Select numeric cells, then use Selection → My LogSum or the Sum button. Open Console at the bottom to see the sum. Shared values are included; other types are ignored. Both actions are disabled when no numeric cells are selected. InitializeOnLoadMethod restores them after recompilation.", @"using System.Linq;
 using Anvelop.Components.Editor;
 using UnityEditor;
 using UnityEngine;
@@ -109,7 +109,7 @@ public static class MyTableCommands
         double sum = 0;
         foreach (var cell in context.SelectedCells)
             if (cell.TryGetNumber(out var value)) sum += value;
-        Debug.Log($""Selected sum: {sum}"");
+        context.Log($""Selected sum: {sum}"");
     }
 }"),
                     new CodeExample("2. Select asset rows in Unity", "Works with selected asset rows, rather than selected cells. This adds a submenu under Tools and disables the action when no rows are selected.", @"ComponentsTableExtensions.Register(
@@ -192,6 +192,27 @@ public static class TemporaryTableCommands
             });
     }
 }")
+                }
+            },
+            new Topic("Console",
+                ("Show, hide and resize", "Click Console in the bottom status bar or use View → Console. The × button closes the panel without clearing messages. Drag the handle above the console toolbar to change its height. The bottom button shows the message count even while hidden. Height and visibility are remembered for this project."),
+                ("Read message types", "Unity's log, warning and error icons mark each row. The counters on the toolbar show how many messages of each type are stored. Exceptions and asserts count as errors. Clear and Copy are on the left; Settings and × are on the right."),
+                ("Console settings", "Settings → Show timestamps displays or hides the local time of each message. Enable Show console on log to open the panel automatically on new output; it is off by default. Both settings are saved for this project. Clear removes messages from this table window only."),
+                ("Follow new output", "The first message appears at the bottom. New messages appear below it and move older messages upward. When the scrollbar is at the bottom, new messages stay in view. Scroll up to read older output without being moved by incoming messages. Return to the bottom to resume following. Messages can span multiple lines."),
+                ("Select and copy text", "Drag across message text to select it, then use Ctrl/Cmd+C or Copy selected text in its context menu. Copy in the console toolbar and right-click → Copy message copy the entire selected message, including all lines, without the timestamp."),
+                ("Output from extensions", "Use context.Log(message) or context.Log(message, LogType.Warning/Error) inside a menu or toolbar callback. Messages belong to the table window used. Show console on log controls automatic opening; context.ShowConsole() opens it explicitly. context.ClearConsole() clears it. The same methods are public on ComponentsTableWindow. Call them on Unity's main thread."))
+            {
+                Examples = new[]
+                {
+                    new CodeExample("Example: write to the table console", "Add this inside Register() from the Extensions examples. This writes to the table console; Debug.Log writes to Unity's Console instead.", @"ComponentsTableExtensions.Register(
+    ""Tools/My reports/Selection count"",
+    context =>
+    {
+        context.ShowConsole();
+        context.Log($""Selected rows: {context.SelectedAssets.Count}"");
+        context.Log(
+            $""Selected cells: {context.SelectedCells.Count}"");
+    });")
                 }
             }
         };

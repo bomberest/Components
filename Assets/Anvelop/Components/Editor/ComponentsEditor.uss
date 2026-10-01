@@ -9,6 +9,8 @@
     --acmp-list-text: rgb(210, 210, 210);
     --acmp-list-selection: rgb(61, 63, 67);
     --acmp-warn: rgb(226, 178, 84);
+    --acmp-error: rgb(244, 135, 113);
+    --acmp-console-selection: rgb(44, 93, 135);
 }
 
 .acmp-light {
@@ -22,6 +24,8 @@
     --acmp-list-text: rgb(40, 40, 40);
     --acmp-list-selection: rgb(216, 219, 224);
     --acmp-warn: rgb(158, 96, 6);
+    --acmp-error: rgb(180, 35, 24);
+    --acmp-console-selection: rgb(50, 95, 150);
 }
 
 .acmp-root {
@@ -1142,6 +1146,51 @@
     border-color: var(--acmp-border);
 }
 .acmp-help-copy-code { align-self: flex-start; margin: 0 0 4px 0; }
+
+.acmp-table-console {
+    height: 180px;
+    max-height: 65%;
+    min-height: 90px;
+    flex-shrink: 1;
+    border-top-width: 1px;
+    border-top-color: var(--acmp-border);
+    background-color: var(--acmp-panel);
+}
+.acmp-console-resize { height: 6px; flex-shrink: 0; cursor: resize-vertical; align-items: center; justify-content: center; }
+.acmp-console-resize:hover, .acmp-console-resizing { background-color: var(--acmp-hover); }
+.acmp-console-resize-grip { width: 36px; height: 2px; background-color: var(--acmp-border); }
+.acmp-console-toolbar { flex-direction: row; align-items: center; height: 24px; flex-shrink: 0; margin: 0; padding: 0; border-bottom-width: 1px; border-bottom-color: var(--acmp-border); }
+.acmp-console-count { flex-grow: 1; min-width: 0; height: 22px; margin: 0; padding: 0; }
+.acmp-table-window .acmp-console-toolbar > .acmp-button { height: 22px; min-height: 0; flex-shrink: 0; margin: 0; padding: 0 8px; font-size: 11px; -unity-text-align: middle-center; border-radius: 0; border-width: 0; border-right-width: 1px; border-right-color: var(--acmp-border); background-color: transparent; color: var(--acmp-list-text); }
+.acmp-table-window .acmp-console-toolbar > .acmp-button:hover { background-color: var(--acmp-hover); }
+.acmp-table-window .acmp-console-toolbar > .acmp-button:disabled { color: var(--acmp-muted); }
+.acmp-table-window .acmp-console-toolbar > .acmp-console-close { font-size: 16px; padding: 0 6px; border-right-width: 0; }
+.acmp-console-toolbar .unity-toolbar-menu__text { height: 22px; margin: 0; padding: 0; font-size: 11px; -unity-text-align: middle-left; }
+.acmp-console-levels { flex-direction: row; align-items: center; height: 22px; flex-shrink: 0; margin-right: 8px; }
+.acmp-console-level { flex-direction: row; align-items: center; height: 22px; padding: 0 6px; }
+.acmp-console-level > .unity-label { height: 22px; margin: 0 0 0 4px; padding: 0; font-size: 11px; -unity-text-align: middle-left; color: var(--acmp-list-text); }
+.acmp-console-level-icon { width: 16px; height: 16px; flex-shrink: 0; }
+.acmp-console-output { flex-grow: 1; min-height: 0; justify-content: flex-end; overflow: hidden; background-color: var(--acmp-table-row); }
+.acmp-console-messages { height: 100%; min-height: 0; max-height: 100%; flex-shrink: 0; }
+.acmp-console-messages .unity-collection-view__item { background-color: var(--acmp-table-row); }
+.acmp-console-messages .unity-collection-view__item--alternative-background { background-color: var(--acmp-table-row-alt); }
+.acmp-console-messages .unity-collection-view__item:hover { background-color: var(--acmp-hover); }
+.acmp-table-window .acmp-console-messages .unity-collection-view__item--selected,
+.acmp-table-window .acmp-console-messages .unity-collection-view__item--selected:hover { background-color: var(--acmp-console-selection); }
+.acmp-console-messages .unity-collection-view__item--selected .acmp-console-message,
+.acmp-console-messages .unity-collection-view__item--selected .acmp-console-time { color: white; }
+.acmp-console-item { margin: 0; padding: 0; }
+.acmp-console-row { flex-direction: row; align-items: center; min-height: 24px; padding: 3px 8px; }
+.acmp-console-icon { width: 16px; height: 16px; flex-shrink: 0; margin: 1px 8px 0 0; align-self: flex-start; }
+.acmp-console-icon, .acmp-console-level-icon { --unity-image-tint-color: white; }
+.acmp-console-info-icon { --unity-image-tint-color: var(--acmp-muted); }
+.acmp-console-messages .unity-collection-view__item--selected .acmp-console-info-icon { --unity-image-tint-color: white; }
+.acmp-console-time { width: 84px; height: 16px; flex-shrink: 0; align-self: flex-start; margin: 1px 0 0; padding: 0 8px 0 0; -unity-text-align: middle-left; white-space: nowrap; color: var(--acmp-muted); font-size: 11px; }
+.acmp-console-message { flex-grow: 1; min-width: 0; align-self: center; margin: 0; padding: 0; -unity-text-align: middle-left; white-space: normal; color: var(--acmp-list-text); font-size: 12px; }
+.acmp-console-no-timestamps .acmp-console-time { display: none; }
+.acmp-console-empty { position: absolute; left: 8px; right: 8px; top: 0; bottom: 0; margin: 0; -unity-text-align: middle-center; color: var(--acmp-muted); font-size: 12px; }
+.acmp-table-window .acmp-console-toggle { min-height: 20px; margin: 0 0 0 8px; padding: 0 8px; font-size: 11px; }
+.acmp-table-window .acmp-console-toggle-active { color: var(--acmp-accent); border-color: var(--acmp-accent); }
 
 
 .acmp-column-sort {

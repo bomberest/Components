@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
+using UnityEngine;
 using Object = UnityEngine.Object;
 
 namespace Anvelop.Components.Editor
@@ -32,6 +33,24 @@ namespace Anvelop.Components.Editor
         public void Refresh(bool rescan = false)
         {
             if (Window != null) Window.RefreshFromExtension(rescan);
+        }
+
+        /// <summary>Write to this window's table console on Unity's main thread.</summary>
+        public void Log(string message, LogType type = LogType.Log)
+        {
+            if (Window != null) Window.Log(message, type);
+        }
+
+        /// <summary>Show or hide this table's console without clearing it.</summary>
+        public void ShowConsole(bool visible = true)
+        {
+            if (Window != null) Window.ShowConsole(visible);
+        }
+
+        /// <summary>Clear this table's console messages.</summary>
+        public void ClearConsole()
+        {
+            if (Window != null) Window.ClearConsole();
         }
 
         /// <summary>

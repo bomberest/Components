@@ -82,6 +82,10 @@ namespace Anvelop.Components.Editor
         private void OnEnable()
         {
             _simpleView = EditorPrefs.GetBool(SimpleViewPreferenceKey, true);
+            _showConsole = EditorPrefs.GetBool(ConsolePreferenceKey, false);
+            _consoleTimestamps = EditorPrefs.GetBool(ConsoleTimestampsPreferenceKey, true);
+            _consoleShowOnLog = EditorPrefs.GetBool(ConsoleShowOnLogPreferenceKey, false);
+            _consoleHeight = Mathf.Max(90, EditorPrefs.GetFloat(ConsoleHeightPreferenceKey, 180));
             minSize = new Vector2(800, 400);
             EditorApplication.projectChanged += ProjectChanged;
             Undo.undoRedoPerformed += ValuesChanged;
@@ -93,6 +97,7 @@ namespace Anvelop.Components.Editor
 
         private void OnDisable()
         {
+            ReleaseConsoleViews();
             CancelRowDrag();
             EditorApplication.projectChanged -= ProjectChanged;
             Undo.undoRedoPerformed -= ValuesChanged;
@@ -143,6 +148,7 @@ namespace Anvelop.Components.Editor
 
         public void CreateGUI()
         {
+            ReleaseConsoleViews();
             _menuTools = null;
             _extensionToolbar = null; _toolbarButtons.Clear();
             CancelRowDrag();
@@ -290,6 +296,7 @@ namespace Anvelop.Components.Editor
             _summary = ComponentsEditorUI.Text("", "acmp-muted"); _summary.name = "assetSummary";
             statusBar.Add(_summary);
             ConfigureCellSelection(statusBar);
+            ConfigureConsole(root, statusBar);
             root.Add(statusBar);
             SetInspectorVisible(_showInspector);
             ConfigureAssetTypes();
