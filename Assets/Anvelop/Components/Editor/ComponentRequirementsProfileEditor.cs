@@ -16,13 +16,13 @@ namespace Anvelop.Components.Editor
             ComponentsEditorUI.ApplyTheme(root);
             root.AddToClassList("acmp-profile-inspector");
             var settings = ComponentsEditorUI.Section();
-            var script = new ObjectField("Script")
+            var script = new PopupField<MonoScript>("Type")
             {
-                name = "assetScriptPicker", objectType = typeof(MonoScript), allowSceneObjects = false,
-                tooltip = "Choose the ScriptableObject or MonoBehaviour script using the picker, or drag it here."
+                name = "assetScriptPicker",
+                formatSelectedValueCallback = ComponentOwnerTypes.Label, formatListItemCallback = ComponentOwnerTypes.Label,
+                tooltip = "Choose a ScriptableObject or MonoBehaviour type with a serialized Components field. None leaves this profile as shared requirements only."
             };
             script.AddToClassList("acmp-profile-field");
-            script.BindProperty(serializedObject.FindProperty("_assetScript"));
             settings.Add(script);
             var parent = new ObjectField("Parent")
             {
@@ -66,6 +66,10 @@ namespace Anvelop.Components.Editor
                 if (target == null) return;
                 serializedObject.UpdateIfRequiredOrScript();
                 var profile = (ComponentRequirementsProfile)target;
+                var choices = ComponentOwnerTypes.Scripts(true);
+                if (script.choices == null || script.choices.Count != choices.Count + 1 || !script.choices.Skip(1).SequenceEqual(choices))
+                    script.choices = new[] { (MonoScript)null }.Concat(choices).ToList();
+                script.SetValueWithoutNotify(serializedObject.FindProperty("_assetScript").objectReferenceValue as MonoScript);
                 parent.SetValueWithoutNotify(profile.Parent);
                 var resolved = profile.GetRequirements(out var chainError);
                 inheritanceError.text = parentSelectionError ?? chainError ?? "";
@@ -79,7 +83,7 @@ namespace Anvelop.Components.Editor
                 hint.EnableInClassList("acmp-hidden", paths.Count == 1);
                 hint.text = paths.Count == 1 ? "Container detected automatically by its Components type."
                     : paths.Count > 1 ? "This type has several containers. Choose which one this profile describes."
-                    : "Choose a ScriptableObject or MonoBehaviour script containing a serialized Components field.";
+                    : "Choose a type with a serialized Components field, or leave None for a shared requirements profile.";
                 // Persist the repaired name when inspecting a profile; scanning remains read-only.
                 var storedPath = serializedObject.FindProperty("_containerPath");
                 if (effectivePath != null && storedPath.stringValue != effectivePath)
@@ -146,6 +150,15 @@ namespace Anvelop.Components.Editor
                 if (types.arraySize == 0)
                     rows.Add(ComponentsEditorUI.Text("No own requirements.", "acmp-muted"));
             }
+
+            script.RegisterValueChangedCallback(evt =>
+            {
+                if (!script.choices.Contains(evt.newValue)) return;
+                serializedObject.Update();
+                serializedObject.FindProperty("_assetScript").objectReferenceValue = evt.newValue;
+                serializedObject.ApplyModifiedProperties();
+                Refresh();
+            });
 
             parent.RegisterValueChangedCallback(evt =>
             {

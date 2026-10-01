@@ -243,7 +243,7 @@ namespace Anvelop.Components.Tests
         }
 
         [UnityTest]
-        public IEnumerator ProfileInspector_UsesObjectPickerAndSharedRequirementPicker()
+        public IEnumerator ProfileInspector_UsesTypeSelectorAndSharedRequirementPicker()
         {
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
                 Assert.Ignore("Window interaction requires a graphics device.");
@@ -257,10 +257,13 @@ namespace Anvelop.Components.Tests
                     .OfType<DropdownMenuAction>().Single(item => item.name == "Profile settings").Execute();
                 yield return null;
                 yield return null;
-                var scriptPicker = window.rootVisualElement.Q<ObjectField>("assetScriptPicker");
+                var scriptPicker = window.rootVisualElement.Q<PopupField<MonoScript>>("assetScriptPicker");
                 Assert.IsNotNull(scriptPicker);
-                Assert.AreEqual(typeof(MonoScript), scriptPicker.objectType);
+                Assert.AreEqual("Type", scriptPicker.label);
+                Assert.IsNull(window.rootVisualElement.Q<ObjectField>("assetScriptPicker"));
                 Assert.AreEqual(MonoScript.FromScriptableObject(_weapon), scriptPicker.value);
+                Assert.IsTrue(scriptPicker.choices.Any(script => script != null && script.GetClass() == typeof(WeaponBehaviour)));
+                Assert.IsFalse(scriptPicker.choices.Any(script => script != null && script.GetClass() == typeof(ComponentRequirementsProfile)));
                 Assert.AreEqual("_components", window.rootVisualElement.Q<PopupField<string>>("containerPicker").value);
                 Click(window.rootVisualElement.Q("validationConfiguration").Query<Button>().ToList().First(button => button.text == "+ Add"));
                 yield return null;
@@ -286,6 +289,52 @@ namespace Anvelop.Components.Tests
             {
                 if (picker != null) picker.Close();
                 if (window != null) window.Close();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ProfileTypeSelector_ChangesTargetWithUndoAndAllowsSharedRequirementsWithoutTarget()
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) Assert.Ignore("Requires graphics.");
+            var editor = UnityEditor.Editor.CreateEditor(_profile);
+            var host = ScriptableObject.CreateInstance<RequirementsDrawerTestWindow>();
+            try
+            {
+                host.rootVisualElement.Add(editor.CreateInspectorGUI());
+                host.ShowUtility();
+                var picker = host.rootVisualElement.Q<PopupField<MonoScript>>("assetScriptPicker");
+                yield return null;
+                var originalRequirements = _profile.RequiredTypes.ToArray();
+                var weaponScript = MonoScript.FromScriptableObject(_weapon);
+                var behaviourScript = picker.choices.Single(script => script != null && script.GetClass() == typeof(WeaponBehaviour));
+                Assert.IsTrue(picker.choices.Where(script => script != null).All(script =>
+                    ComponentRequirementsValidator.IsSupportedOwner(script.GetClass()) && !script.GetClass().IsAbstract
+                    && !script.GetClass().ContainsGenericParameters && ComponentContainerPaths.Find(script.GetClass()).Count > 0));
+                picker.value = behaviourScript;
+                Assert.AreEqual(typeof(WeaponBehaviour), _profile.AssetType);
+                Assert.AreEqual("_components", _profile.ContainerPath);
+                CollectionAssert.AreEqual(originalRequirements, _profile.RequiredTypes);
+                Undo.FlushUndoRecordObjects();
+                Undo.PerformUndo();
+                yield return new WaitForSecondsRealtime(0.4f);
+                Assert.AreSame(weaponScript, picker.value);
+                Assert.AreEqual(typeof(WeaponAsset), _profile.AssetType);
+                Undo.PerformRedo();
+                yield return new WaitForSecondsRealtime(0.4f);
+                Assert.AreSame(behaviourScript, picker.value);
+                picker.value = null;
+                Assert.IsNull(_profile.AssetType);
+                CollectionAssert.AreEqual(originalRequirements, _profile.RequiredTypes);
+                Undo.FlushUndoRecordObjects();
+                Undo.PerformUndo();
+                yield return new WaitForSecondsRealtime(0.4f);
+                Assert.AreSame(behaviourScript, picker.value);
+                Assert.AreEqual(typeof(WeaponBehaviour), _profile.AssetType);
+            }
+            finally
+            {
+                host.Close();
+                if (editor != null) Object.DestroyImmediate(editor);
             }
         }
 

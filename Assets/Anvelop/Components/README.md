@@ -7,8 +7,10 @@ assets or include them in Addressables/build content.
 
 For the sample weapon assets:
 
-1. Use the **Target Script** object picker to select `WeaponAsset.cs` (or drag the
-   script onto the field).
+1. Select **Weapon Asset** in the **Type** dropdown. It lists only concrete
+   ScriptableObject and MonoBehaviour types with a serialized Components field.
+   Types are sorted by name; duplicate names include their namespace. **None**
+   keeps a profile usable as a shared requirements list without a target type.
 2. **Container** is detected by the serialized field's `Components` type. Empty
    and outdated names recover automatically when there is one matching field,
    including inherited private fields and nested serializable data. If several
@@ -72,7 +74,7 @@ owner inspectors must opt into Unity multi-object editing with
 `[CanEditMultipleObjects]`.
 
 For a MonoBehaviour such as `WeaponBehaviour`, use the same button on the scene
-object or prefab, or select `WeaponBehaviour.cs` as the profile's **Target Script**.
+object or prefab, or select **Weapon Behaviour** in the profile's **Type** dropdown.
 The container is detected automatically. Profiles apply to the owner type and
 container, so `WeaponAsset` and `WeaponBehaviour` have separate profiles.
 
@@ -114,7 +116,7 @@ Validation uses the same compact layout and shared themes as Components Table.
 Choose a profile in the **Requirements** list on the left. **Refresh** stays on
 the right of the menu row; **File → New
 requirements profile** creates a profile. The **Requirements** tab in the right
-pane edits the current profile's Parent, own required components, target Script
+pane edits the current profile's Parent, own required components, target Type
 and Container. **+ Add** opens the component picker; **−** removes a local
 requirement. Inherited requirements show **From…**, which selects their defining
 profile in the window for editing. Changes support Undo/Redo and refresh results.
@@ -150,8 +152,8 @@ and unique components in Weapon. Parent/child direction is determined by this
 reference, not by asset names or C# inheritance.
 
 Only the component requirements are inherited: each validated profile keeps its
-own Script and Container. A parent can also act purely as a shared requirements
-list without a Script; select a configured child when validating objects. This
+own Type and Container. A parent can also act purely as a shared requirements
+list with Type set to None; select a configured child when validating objects. This
 allows sharing the same common contract between ScriptableObject and MonoBehaviour
 profiles. Parent edits affect children immediately; requirements are not copied.
 
@@ -292,8 +294,12 @@ instance, so use shared components for configuration rather than per-object stat
 
 Open **Table** from the Components toolbar on a ScriptableObject (single or
 multiple selection), or **Tools → Anvelop → Components → Asset Table**. The window
-selects the current script and Components field automatically. The **Asset type**
-script picker switches types; **Container** chooses between multiple fields.
+selects the current type and Components field automatically. The **Asset type**
+dropdown lists only concrete ScriptableObject types with a serialized Components
+field, including inherited or nested fields. Unrelated scripts and MonoBehaviours
+are excluded. Types are sorted by name; duplicate names include their namespace.
+Switching types clears the previous filter and selection, and the chosen type
+survives window recreation. **Container** chooses between multiple fields.
 The table includes assets and sub-assets of that exact type under `Assets`.
 
 **Simple view** is enabled by default and highlighted in yellow when active. The
@@ -470,7 +476,7 @@ Keep validators fast and free of side effects. Callback exceptions are logged;
 validator exceptions disable the item.
 
 Use `RegisterToolbarButton(id, label, execute, validate = null, priority = 100,
-tooltip = null)` to add a button before **Simple view**. The script picker, Components
+tooltip = null)` to add a button before **Simple view**. The type selector, Components
 field selector and **Refresh** sit on the right of the menu row. For example, register from
 an `InitializeOnLoadMethod` in your own Editor assembly:
 

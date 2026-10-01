@@ -39,6 +39,9 @@ namespace Anvelop.Components.Editor
         private Label _filterHint;
         private HelpBox _message;
         private PopupField<string> _containers;
+        private PopupField<MonoScript> _assetTypes;
+        private bool _assetTypesDirty = true;
+        private List<MonoScript> _assetTypeScripts = new List<MonoScript>();
         private SerializedObject _selectionObject;
         private string _detailsKey;
         // Column layout and per-asset component lists change independently. Names,
@@ -116,7 +119,7 @@ namespace Anvelop.Components.Editor
             }).ExecuteLater(30);
         }
 
-        private void ProjectChanged() => QueueRefresh(true);
+        private void ProjectChanged() { _assetTypesDirty = true; QueueRefresh(true); }
         private void ValuesChanged() => QueueRefresh(false);
         private void ObjectsChanged(ref ObjectChangeEventStream stream)
         {
@@ -174,13 +177,14 @@ namespace Anvelop.Components.Editor
                     "Use is:missing to show rows with missing required components."
             };
             search.AddToClassList("acmp-search"); toolbar.Add(search);
-            var script = new ObjectField
+            _assetTypes = new PopupField<MonoScript>
             {
-                objectType = typeof(MonoScript), allowSceneObjects = false, value = _script, name = "assetType",
-                tooltip = "Asset type · Choose the ScriptableObject script whose assets appear in the table."
+                name = "assetType",
+                formatSelectedValueCallback = AssetTypeLabel, formatListItemCallback = AssetTypeLabel,
+                tooltip = "Asset type · Switch between ScriptableObject types with a serialized Components field."
             };
-            script.AddToClassList("acmp-table-type");
-            _menuTools.Add(script);
+            _assetTypes.AddToClassList("acmp-table-type");
+            _menuTools.Add(_assetTypes);
             _containers = new PopupField<string>(new List<string> { _containerPath ?? "" }, 0)
             { tooltip = "Components field · Choose which container to display when the asset has several." };
             _containers.AddToClassList("acmp-table-container");
@@ -194,11 +198,9 @@ namespace Anvelop.Components.Editor
             RebuildToolbarButtons();
             ConfigureSimpleView(toolbar);
             root.Add(toolbar);
-            script.RegisterValueChangedCallback(evt =>
+            _assetTypes.RegisterValueChangedCallback(evt =>
             {
-                _script = evt.newValue as MonoScript;
-                _containerPath = null;
-                _selected.Clear(); _selectedCells.Clear(); _cellAnchor = null;
+                SetAssetType(evt.newValue);
                 ConfigureContainers();
                 Refresh(true);
             });
@@ -290,6 +292,7 @@ namespace Anvelop.Components.Editor
             ConfigureCellSelection(statusBar);
             root.Add(statusBar);
             SetInspectorVisible(_showInspector);
+            ConfigureAssetTypes();
             ConfigureContainers();
             Refresh(true);
         }
@@ -313,6 +316,36 @@ namespace Anvelop.Components.Editor
             evt.PreventDefault();
         }
 
+        private string AssetTypeLabel(MonoScript script) => script != null
+            ? ComponentOwnerTypes.Label(script)
+            : "No compatible types";
+
+        private void SetAssetType(MonoScript script)
+        {
+            _script = script;
+            _containerPath = null;
+            _query = "";
+            _search?.SetValueWithoutNotify("");
+            HideCompletion();
+            _selected.Clear(); _selectedCells.Clear(); _cellAnchor = null;
+            ResetStructureCache();
+            ReleaseDetails();
+            ReleaseCellDraft();
+        }
+
+        private void ConfigureAssetTypes()
+        {
+            if (_assetTypesDirty)
+            {
+                _assetTypesDirty = false;
+                _assetTypeScripts = ComponentOwnerTypes.Scripts(false);
+            }
+            if (!_assetTypeScripts.Contains(_script)) SetAssetType(_assetTypeScripts.FirstOrDefault());
+            _assetTypes.choices = _assetTypeScripts.Count > 0 ? _assetTypeScripts : new List<MonoScript> { null };
+            _assetTypes.SetValueWithoutNotify(_script);
+            _assetTypes.SetEnabled(_assetTypeScripts.Count > 0);
+        }
+
         private void ConfigureContainers()
         {
             var paths = ComponentContainerPaths.Find(AssetType).ToList();
@@ -329,6 +362,7 @@ namespace Anvelop.Components.Editor
             // Column surgery rebinds cells repeatedly; a re-entrant refresh would run
             // against a half-built header, so it is deferred to the next tick.
             if (_suppressCellBinding) { QueueRefresh(rescan); return; }
+            if (_assetTypesDirty) { ConfigureAssetTypes(); ConfigureContainers(); rescan = true; }
             _simpleRows.Clear();
             RefreshRequirements();
             var type = AssetType;

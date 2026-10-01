@@ -89,6 +89,39 @@ namespace Anvelop.Components.Tests
         }
 
         [UnityTest]
+        public IEnumerator AssetTypeSelector_OffersCompatibleTypesAndSwitchesTableWithoutStaleFilters()
+        {
+            var basic = ScriptableObject.CreateInstance<ComponentsBasicAsset>();
+            basic.Components.Add<Cost>().Amount = 42;
+            AssetDatabase.CreateAsset(basic, folder + "/Basic.asset");
+            var picker = window.rootVisualElement.Q<PopupField<MonoScript>>("assetType");
+            yield return WaitFor(() => picker != null && picker.worldBound.width > 0);
+            Assert.IsNull(window.rootVisualElement.Q<ObjectField>("assetType"));
+            Assert.AreSame(MonoScript.FromScriptableObject(assets[0]), picker.value);
+            CollectionAssert.Contains(picker.choices, MonoScript.FromScriptableObject(basic));
+            Assert.IsTrue(picker.choices.All(script => script != null && typeof(ScriptableObject).IsAssignableFrom(script.GetClass())
+                && !script.GetClass().IsAbstract && !script.GetClass().ContainsGenericParameters
+                && ComponentContainerPaths.Find(script.GetClass()).Count > 0));
+            Assert.IsFalse(picker.choices.Any(script => script.GetClass() == typeof(WeaponBehaviour)
+                || script.GetClass() == typeof(ComponentRequirementsProfile)));
+            Filter.value = "cost > 9999";
+            Assert.IsEmpty(Table.itemsSource);
+            picker.value = MonoScript.FromScriptableObject(basic);
+            yield return WaitFor(() => Table.itemsSource.Cast<Object>().Contains(basic));
+            Assert.AreEqual("", Filter.value);
+            Assert.IsTrue(Table.itemsSource.Cast<Object>().All(asset => asset.GetType() == typeof(ComponentsBasicAsset)));
+            Assert.IsFalse(Table.selectedItems.Cast<Object>().Any(asset => assets.Contains(asset)));
+            window.CreateGUI();
+            picker = window.rootVisualElement.Q<PopupField<MonoScript>>("assetType");
+            Assert.AreSame(MonoScript.FromScriptableObject(basic), picker.value);
+            Assert.IsTrue(Table.itemsSource.Cast<Object>().Contains(basic));
+            picker.value = MonoScript.FromScriptableObject(assets[0]);
+            Filter.value = folder;
+            yield return WaitFor(() => Table.itemsSource.Count == assets.Length);
+            CollectionAssert.AreEquivalent(assets, Table.itemsSource);
+        }
+
+        [UnityTest]
         public IEnumerator TableButton_TransfersSelectionAndIncludesSubAssetsOnlyOfTargetType()
         {
             var sub = ScriptableObject.CreateInstance<WeaponAsset>(); sub.name = "Sub weapon";

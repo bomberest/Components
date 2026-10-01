@@ -88,11 +88,11 @@ namespace Anvelop.Components.Tests
                     Assert.AreEqual("Inspect selected assets", button.tooltip);
                     AssertToolbarLayout(window);
                     var typeTools = window.rootVisualElement.Q("tableTypeTools");
-                    var script = typeTools.Q<ObjectField>("assetType");
+                    var script = typeTools.Q<PopupField<MonoScript>>("assetType");
                     using (ComponentsTableExtensions.Register("Tests/Toolbar layout", _ => { }))
                     {
                         Assert.AreSame(typeTools, window.rootVisualElement.Q("tableTypeTools"));
-                        Assert.AreSame(script, typeTools.Q<ObjectField>("assetType"), "Menu changes must preserve script controls.");
+                        Assert.AreSame(script, typeTools.Q<PopupField<MonoScript>>("assetType"), "Menu changes must preserve type controls.");
                         Assert.AreSame(typeTools, window.rootVisualElement.Q("tableMenuBar").Children().Last());
                     }
                     window.position = new Rect(80, 80, 800, 600);
@@ -152,11 +152,11 @@ namespace Anvelop.Components.Tests
             var extensions = root.Q("tableToolbarExtensions");
             var simple = root.Q<ToolbarToggle>("simpleView");
             Assert.AreSame(menu, tools.parent);
-            Assert.AreSame(tools, root.Q<ObjectField>("assetType").parent);
+            Assert.AreSame(tools, root.Q<PopupField<MonoScript>>("assetType").parent);
             Assert.AreSame(tools, root.Q<Button>("tableRefresh").parent);
             Assert.AreSame(toolbar, extensions.parent);
             Assert.AreSame(toolbar, simple.parent);
-            Assert.IsNull(toolbar.Q<ObjectField>("assetType"));
+            Assert.IsNull(toolbar.Q<PopupField<MonoScript>>("assetType"));
             Assert.LessOrEqual(extensions.worldBound.xMax, simple.worldBound.xMin + 1, "Custom buttons precede Simple view.");
             Assert.Greater(tools.worldBound.xMin, menu.worldBound.center.x, "Script controls stay on the right.");
             Assert.LessOrEqual(tools.worldBound.xMax, menu.worldBound.xMax + 1, "Script controls fit the window.");
