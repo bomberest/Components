@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Linq;
 using Anvelop.Components.Editor;
 using Anvelop.Components.Samples;
@@ -34,6 +35,132 @@ namespace Anvelop.Components.Tests
                 registration.Dispose();
                 Assert.Throws<ArgumentException>(() => ComponentsTableExtensions.Register("Tests/Unique", _ => { }));
             }
+        }
+
+        [Test]
+        public void ToolbarRegistration_RejectsInvalidIDsAndLabels_AndDisposesOnlyItsOwnRegistration()
+        {
+            foreach (var id in new[] { "", " ", " tests.button" })
+                Assert.Throws<ArgumentException>(() => ComponentsTableExtensions.RegisterToolbarButton(id, "Run", _ => { }));
+            foreach (var label in new[] { "", " ", " Run" })
+                Assert.Throws<ArgumentException>(() => ComponentsTableExtensions.RegisterToolbarButton("tests.button", label, _ => { }));
+            Assert.Throws<ArgumentNullException>(() => ComponentsTableExtensions.RegisterToolbarButton("tests.button", "Run", null));
+            using (ComponentsTableExtensions.Register("Tests/SharedID", _ => { }))
+            using (ComponentsTableExtensions.RegisterToolbarButton("Tests/SharedID", "Run", _ => { }))
+                Assert.Throws<ArgumentException>(() => ComponentsTableExtensions.RegisterToolbarButton("Tests/SharedID", "Other", _ => { }));
+            var first = ComponentsTableExtensions.RegisterToolbarButton("tests.reused", "First", _ => { });
+            first.Dispose(); first.Dispose();
+            using (ComponentsTableExtensions.RegisterToolbarButton("tests.reused", "Second", _ => { }))
+            {
+                first.Dispose();
+                Assert.Throws<ArgumentException>(() => ComponentsTableExtensions.RegisterToolbarButton("tests.reused", "Third", _ => { }));
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator Toolbar_UpdatesAllWindows_OrdersButtons_AndKeepsCurrentContextAfterGUIRecreation()
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) Assert.Ignore("Requires graphics");
+            var folder = "Assets/ToolbarTest_" + Guid.NewGuid().ToString("N");
+            AssetDatabase.CreateFolder("Assets", folder.Substring(7));
+            var rows = Enumerable.Range(0, 2).Select(index =>
+            {
+                var row = ScriptableObject.CreateInstance<WeaponAsset>(); row.Components.Add<Cost>().Amount = index;
+                AssetDatabase.CreateAsset(row, folder + "/Row" + index + ".asset"); return row;
+            }).ToArray();
+            ComponentsTableWindow window = null, other = null; IDisposable inspect = null;
+            ComponentsTableContext received = null;
+            try
+            {
+                using (ComponentsTableExtensions.RegisterToolbarButton("tests.second", "Second", _ => { }, priority: 10))
+                using (ComponentsTableExtensions.RegisterToolbarButton("tests.early", "Early", _ => { }, priority: 0))
+                {
+                    window = ToolbarWindow(rows[0], folder); other = ToolbarWindow(rows[0], folder);
+                    yield return null; yield return null;
+                    var search = window.rootVisualElement.Q<ToolbarSearchField>("assetFilter");
+                    inspect = ComponentsTableExtensions.RegisterToolbarButton("tests.first", "Inspect", context => received = context,
+                        context => context.SelectedAssets.Count > 0, 10, "Inspect selected assets");
+                    yield return null; yield return null;
+                    var group = window.rootVisualElement.Q("tableToolbarExtensions");
+                    CollectionAssert.AreEqual(new[] { "Early", "Inspect", "Second" }, group.Children().Cast<Button>().Select(button => button.text));
+                    Assert.AreSame(search, window.rootVisualElement.Q<ToolbarSearchField>("assetFilter"), "Registration must not rebuild built-in controls.");
+                    var button = group.Q<Button>("tableToolbarButton:tests.first");
+                    Assert.AreEqual("Inspect selected assets", button.tooltip);
+                    AssertToolbarLayout(window);
+                    var typeTools = window.rootVisualElement.Q("tableTypeTools");
+                    var script = typeTools.Q<ObjectField>("assetType");
+                    using (ComponentsTableExtensions.Register("Tests/Toolbar layout", _ => { }))
+                    {
+                        Assert.AreSame(typeTools, window.rootVisualElement.Q("tableTypeTools"));
+                        Assert.AreSame(script, typeTools.Q<ObjectField>("assetType"), "Menu changes must preserve script controls.");
+                        Assert.AreSame(typeTools, window.rootVisualElement.Q("tableMenuBar").Children().Last());
+                    }
+                    window.position = new Rect(80, 80, 800, 600);
+                    yield return null; yield return null;
+                    AssertToolbarLayout(window);
+                    Assert.IsFalse(button.enabledSelf);
+                    Assert.IsFalse(other.rootVisualElement.Q<Button>(button.name).enabledSelf);
+                    window.rootVisualElement.Q<MultiColumnListView>().SetSelection(new[] { 1 });
+                    Assert.IsTrue(button.enabledSelf);
+                    Assert.IsFalse(other.rootVisualElement.Q<Button>(button.name).enabledSelf, "Each window has its own selection.");
+                    ToolbarClick(button);
+                    Assert.AreSame(window, received.Window); CollectionAssert.AreEqual(new[] { rows[1] }, received.SelectedAssets);
+                    window.CreateGUI(); yield return null; yield return null;
+                    button = window.rootVisualElement.Q<Button>("tableToolbarButton:tests.first");
+                    Assert.IsTrue(button.enabledSelf, "GUI recreation keeps registration and selection.");
+                    ToolbarClick(button); Assert.AreSame(window, received.Window);
+                    inspect.Dispose(); inspect = null;
+                    Assert.IsNull(window.rootVisualElement.Q<Button>("tableToolbarButton:tests.first"));
+                    Assert.IsNull(other.rootVisualElement.Q<Button>("tableToolbarButton:tests.first"));
+                }
+                Assert.IsTrue(window.rootVisualElement.Q("tableToolbarExtensions").ClassListContains("acmp-hidden"));
+                Assert.IsTrue(other.rootVisualElement.Q("tableToolbarExtensions").ClassListContains("acmp-hidden"));
+            }
+            finally
+            {
+                inspect?.Dispose(); if (window != null) window.Close(); if (other != null) other.Close();
+                AssetDatabase.DeleteAsset(folder);
+            }
+        }
+
+        private static ComponentsTableWindow ToolbarWindow(WeaponAsset asset, string folder)
+        {
+            var window = ScriptableObject.CreateInstance<ComponentsTableWindow>();
+            using (var serialized = new SerializedObject(window))
+            {
+                serialized.FindProperty("_script").objectReferenceValue = MonoScript.FromScriptableObject(asset);
+                serialized.FindProperty("_containerPath").stringValue = "_components";
+                serialized.FindProperty("_query").stringValue = folder;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+            window.ShowUtility(); window.position = new Rect(80, 80, 1200, 600); window.CreateGUI();
+            return window;
+        }
+
+        private static void ToolbarClick(Button button)
+        {
+            using (var evt = MouseDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = button.worldBound.center })) button.SendEvent(evt);
+            using (var evt = MouseUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = button.worldBound.center })) button.SendEvent(evt);
+        }
+
+        private static void AssertToolbarLayout(ComponentsTableWindow window)
+        {
+            var root = window.rootVisualElement;
+            var menu = root.Q("tableMenuBar");
+            var tools = root.Q("tableTypeTools");
+            var toolbar = root.Q("tableToolbar");
+            var extensions = root.Q("tableToolbarExtensions");
+            var simple = root.Q<ToolbarToggle>("simpleView");
+            Assert.AreSame(menu, tools.parent);
+            Assert.AreSame(tools, root.Q<ObjectField>("assetType").parent);
+            Assert.AreSame(tools, root.Q<Button>("tableRefresh").parent);
+            Assert.AreSame(toolbar, extensions.parent);
+            Assert.AreSame(toolbar, simple.parent);
+            Assert.IsNull(toolbar.Q<ObjectField>("assetType"));
+            Assert.LessOrEqual(extensions.worldBound.xMax, simple.worldBound.xMin + 1, "Custom buttons precede Simple view.");
+            Assert.Greater(tools.worldBound.xMin, menu.worldBound.center.x, "Script controls stay on the right.");
+            Assert.LessOrEqual(tools.worldBound.xMax, menu.worldBound.xMax + 1, "Script controls fit the window.");
+            Assert.LessOrEqual(simple.worldBound.xMax, toolbar.worldBound.xMax + 1, "Toolbar fits the window.");
         }
 
         [Test]
@@ -84,7 +211,7 @@ namespace Anvelop.Components.Tests
             {
                 window.ShowUtility(); other.ShowUtility();
                 window.CreateGUI(); other.CreateGUI();
-                CollectionAssert.AreEqual(new[] { "File", "Edit", "Selection", "Columns", "View", "Validation", "Help" }, window.rootVisualElement.Q("tableMenuBar").Children().Cast<ToolbarMenu>().Select(menu => menu.text));
+                CollectionAssert.AreEqual(new[] { "File", "Edit", "Selection", "Columns", "View", "Validation", "Help" }, window.rootVisualElement.Q("tableMenuBar").Children().OfType<ToolbarMenu>().Select(menu => menu.text));
                 var file = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:File").menu.MenuItems();
                 CollectionAssert.AreEqual(new[] { "Refresh", "Export selected rows as TSV", "Export all visible rows as TSV" }, file.OfType<DropdownMenuAction>().Select(item => item.name));
                 Assert.IsInstanceOf<DropdownMenuSeparator>(file[1]);
@@ -103,7 +230,7 @@ namespace Anvelop.Components.Tests
                 {
                     var menu = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:Tests");
                     Assert.IsNotNull(other.rootVisualElement.Q<ToolbarMenu>("tableMenu:Tests"));
-                    Assert.AreEqual("Help", window.rootVisualElement.Q("tableMenuBar").Children().Cast<ToolbarMenu>().Last().text);
+                    Assert.AreEqual("Help", window.rootVisualElement.Q("tableMenuBar").Children().OfType<ToolbarMenu>().Last().text);
                     var action = menu.menu.MenuItems().OfType<DropdownMenuAction>().Single(item => item.name == "Nested/Inspect");
                     action.UpdateActionStatus(null);
                     Assert.AreEqual(DropdownMenuAction.Status.Disabled, action.status);

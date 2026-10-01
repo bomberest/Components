@@ -1147,6 +1147,59 @@ namespace Anvelop.Components.Tests
         public IEnumerator Themes_NativeEditors_KeepTargetsAndReadableColors() => ExerciseThemes(false);
 
         [UnityTest]
+        public IEnumerator ToolbarExtension_TracksCellSelectionAndFilters_RevalidatesClicks_AndSupportsUndo()
+        {
+            var allow = true; var calls = 0; string error = null;
+            using (ComponentsTableExtensions.RegisterToolbarButton("tests.increment", "Increment", context =>
+                {
+                    calls++; error = context.SetSelectedValues(cell => { cell.TryGetValue(out var value); return (int)value + 1; });
+                }, context => allow && context.SelectedCells.Count > 0 && context.SelectedCells.All(cell => cell.CanEdit && cell.ValueType == typeof(int))))
+            {
+                yield return Ready(assets[0], typeof(Cost), "_amount");
+                var button = window.rootVisualElement.Q<Button>("tableToolbarButton:tests.increment");
+                Assert.IsFalse(button.enabledSelf);
+                Pick(assets[0], typeof(Cost), "_amount"); Assert.IsTrue(button.enabledSelf);
+                allow = false; Click(button);
+                Assert.AreEqual(0, calls, "Execution must revalidate even before a displayed button's state refreshes.");
+                Assert.AreEqual(10, Cost(0));
+                window.Refresh(false); Assert.IsFalse(button.enabledSelf);
+                allow = true; window.Refresh(false); Assert.IsTrue(button.enabledSelf);
+                Click(button); Assert.AreEqual(1, calls); Assert.IsNull(error); Assert.AreEqual(11, Cost(0));
+                Undo.FlushUndoRecordObjects(); Undo.PerformUndo();
+                yield return WaitFor(() => Cost(0) == 10);
+                window.rootVisualElement.Q<ToolbarSearchField>("assetFilter").value = folder + " Row3";
+                Assert.IsFalse(button.enabledSelf, "Filtering away selected cells updates validation.");
+                Assert.AreSame(button, window.rootVisualElement.Q<Button>(button.name), "Selection and data updates must not rebuild toolbar buttons.");
+                Assert.IsEmpty(window.GetContext().SelectedCells);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ToolbarExtension_ContainsCallbackAndValidatorFailures()
+        {
+            yield return Ready(assets[0], typeof(Cost), "_amount");
+            using (ComponentsTableExtensions.RegisterToolbarButton("tests.failure", "Fail", _ => throw new InvalidOperationException("Toolbar probe")))
+            {
+                yield return null;
+                LogAssert.Expect(LogType.Exception, "InvalidOperationException: Toolbar probe");
+                Assert.DoesNotThrow(() => Click(window.rootVisualElement.Q<Button>("tableToolbarButton:tests.failure")));
+                StringAssert.Contains("Command failed: Fail", window.rootVisualElement.Q<HelpBox>("clipboardFeedback").text);
+                Assert.AreEqual(10, Cost(0));
+            }
+            var failValidation = false; var calls = 0;
+            using (ComponentsTableExtensions.RegisterToolbarButton("tests.validator", "Validate", _ => calls++,
+                _ => failValidation ? throw new InvalidOperationException("Toolbar validator probe") : true))
+            {
+                yield return null;
+                failValidation = true;
+                LogAssert.Expect(LogType.Exception, "InvalidOperationException: Toolbar validator probe");
+                Assert.DoesNotThrow(() => Click(window.rootVisualElement.Q<Button>("tableToolbarButton:tests.validator")));
+                Assert.AreEqual(0, calls);
+                failValidation = false;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Themes_SimpleView_KeepTargetsAndReadableColors() => ExerciseThemes(true);
 
         private IEnumerator ExerciseThemes(bool simple)

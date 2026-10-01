@@ -424,7 +424,7 @@ public static class MyTableCommands
 Place this in an `Editor` folder outside the plugin. If you use an asmdef, make
 it Editor-only and reference `Anvelop.Components.Editor`. The project includes
 an independent example at `Assets/TableExtensions/Editor/TableSelectionCommands.cs`
-that adds **Selection / LogSum**. It sums selected numeric cells (including shared
+that adds **Custom / LogSum** and a **Log sum** toolbar button. They sum selected numeric cells (including shared
 values), ignores other field types, and logs the sum and numeric cell count to
 the Console. With no numeric cells selected, the item is disabled. Selecting asset
 rows alone does not select their cells.
@@ -439,6 +439,30 @@ paths are rejected, as are paths that would make a command and submenu share a
 name. Registration and callbacks run on Unity's main thread.
 Keep validators fast and free of side effects. Callback exceptions are logged;
 validator exceptions disable the item.
+
+Use `RegisterToolbarButton(id, label, execute, validate = null, priority = 100,
+tooltip = null)` to add a button before **Simple view**. The script picker, Components
+field selector and **Refresh** sit on the right of the menu row. For example, register from
+an `InitializeOnLoadMethod` in your own Editor assembly:
+
+```csharp
+ComponentsTableExtensions.RegisterToolbarButton("MyTools.LogSum", "Log sum", context =>
+{
+    var sum = context.SelectedCells.Sum(cell => cell.TryGetNumber(out var value) ? value : 0);
+    Debug.Log($"Selected sum: {sum}");
+}, context => context.SelectedCells.Any(cell => cell.TryGetNumber(out _)),
+    tooltip: "Log the sum of selected numeric cells");
+```
+
+Button IDs are unique within the toolbar registry; labels may repeat. Smaller
+priorities appear first, with equal priorities sorted by ID. Keep the returned
+`IDisposable` to remove a button later. Registration and disposal update every open
+table immediately without rebuilding the search field or other built-in controls.
+The button's enabled state follows its own window's selection and table refreshes;
+execution validates again and receives a fresh context. If validation depends on
+state outside the table, call `context.Refresh()` after that state changes. Callbacks
+use the same refresh and exception handling as menu commands. Register again after
+a domain reload, just as with menu extensions. Buttons inherit the table's theme.
 
 Each callback gets a fresh `ComponentsTableContext` for the window used:
 

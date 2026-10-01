@@ -977,6 +977,19 @@
 
 .acmp-table-window > .acmp-window-toolbar { padding: 3px 8px; }
 .acmp-table-tools { flex-wrap: nowrap; }
+.acmp-table-menu-bar { height: auto; min-height: 22px; flex-wrap: wrap; align-items: center; }
+.acmp-table-menu-tools { flex-direction: row; align-items: center; min-width: 0; margin-left: auto; padding: 1px 6px; }
+.acmp-table-menu-tools > .acmp-table-type { flex-shrink: 1; min-width: 100px; margin-right: 4px; }
+.acmp-table-menu-tools > .acmp-button { flex-shrink: 0; }
+.acmp-toolbar-extensions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    min-width: 0;
+    margin-left: 6px;
+    padding-left: 6px;
+}
+.acmp-toolbar-extensions > .acmp-toolbar-extension-button { flex-shrink: 0; }
 .acmp-table-tools > .acmp-search { flex-grow: 1; min-width: 120px; margin-right: 6px; }
 .acmp-table-window > .acmp-filter-hint { color: var(--acmp-warn); margin: 0; padding: 3px 8px; flex-shrink: 0; }
 

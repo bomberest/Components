@@ -15,22 +15,31 @@ namespace Anvelop.Components.Editor
             internal readonly int Priority;
             internal readonly bool RefreshAfterExecute;
             internal readonly string Section;
+            internal readonly string ToolbarLabel;
+            internal readonly string Tooltip;
 
             internal Command(string path, Action<ComponentsTableContext> execute,
-                Predicate<ComponentsTableContext> validate, int priority = 100, bool refreshAfterExecute = true, string section = null)
-            { Path = path; Execute = execute; Validate = validate; Priority = priority; RefreshAfterExecute = refreshAfterExecute; Section = section; }
+                Predicate<ComponentsTableContext> validate, int priority = 100, bool refreshAfterExecute = true, string section = null,
+                string toolbarLabel = null, string tooltip = null)
+            { Path = path; Execute = execute; Validate = validate; Priority = priority; RefreshAfterExecute = refreshAfterExecute; Section = section;
+                ToolbarLabel = toolbarLabel; Tooltip = tooltip; }
 
             public void Dispose()
             {
-                if (!Commands.TryGetValue(Path, out var current) || current != this) return;
-                Commands.Remove(Path);
-                Changed?.Invoke();
+                var registry = ToolbarLabel == null ? Commands : ToolbarButtons;
+                if (!registry.TryGetValue(Path, out var current) || current != this) return;
+                registry.Remove(Path);
+                if (ToolbarLabel == null) Changed?.Invoke();
+                else ToolbarChanged?.Invoke();
             }
         }
 
         private static readonly Dictionary<string, Command> Commands = new Dictionary<string, Command>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, Command> ToolbarButtons = new Dictionary<string, Command>(StringComparer.Ordinal);
         internal static event Action Changed;
+        internal static event Action ToolbarChanged;
         internal static IEnumerable<Command> Registered => Commands.Values.ToArray();
+        internal static IEnumerable<Command> RegisteredToolbarButtons => ToolbarButtons.Values.ToArray();
 
         /// <summary>
         /// Register a path such as Selection/LogSum or Tools/Reports/Export.
@@ -51,6 +60,24 @@ namespace Anvelop.Components.Editor
             var command = new Command(path, execute, validate, priority);
             Commands.Add(path, command);
             Changed?.Invoke();
+            return command;
+        }
+
+        /// <summary>
+        /// Add a toolbar button to every Components Table window. IDs must be unique among
+        /// toolbar buttons. Register from InitializeOnLoadMethod after a domain reload.
+        /// Validation and execution receive the current window's selection. Dispose to remove.
+        /// </summary>
+        public static IDisposable RegisterToolbarButton(string id, string label, Action<ComponentsTableContext> execute,
+            Predicate<ComponentsTableContext> validate = null, int priority = 100, string tooltip = null)
+        {
+            if (string.IsNullOrWhiteSpace(id) || id != id.Trim()) throw new ArgumentException("Use a non-empty unique button ID.", nameof(id));
+            if (string.IsNullOrWhiteSpace(label) || label != label.Trim()) throw new ArgumentException("Use a non-empty button label.", nameof(label));
+            if (execute == null) throw new ArgumentNullException(nameof(execute));
+            if (ToolbarButtons.ContainsKey(id)) throw new ArgumentException("A toolbar button already uses this ID: " + id, nameof(id));
+            var command = new Command(id, execute, validate, priority, toolbarLabel: label, tooltip: tooltip);
+            ToolbarButtons.Add(id, command);
+            ToolbarChanged?.Invoke();
             return command;
         }
     }

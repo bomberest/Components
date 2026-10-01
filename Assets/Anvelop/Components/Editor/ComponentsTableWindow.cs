@@ -84,6 +84,7 @@ namespace Anvelop.Components.Editor
             Undo.undoRedoPerformed += ValuesChanged;
             ObjectChangeEvents.changesPublished += ObjectsChanged;
             ComponentsTableExtensions.Changed += RebuildMenuBar;
+            ComponentsTableExtensions.ToolbarChanged += RebuildToolbarButtons;
             ComponentsTableThemes.Changed += TableThemeChanged;
         }
 
@@ -94,8 +95,11 @@ namespace Anvelop.Components.Editor
             Undo.undoRedoPerformed -= ValuesChanged;
             ObjectChangeEvents.changesPublished -= ObjectsChanged;
             ComponentsTableExtensions.Changed -= RebuildMenuBar;
+            ComponentsTableExtensions.ToolbarChanged -= RebuildToolbarButtons;
             ComponentsTableThemes.Changed -= TableThemeChanged;
             _menuBar = null;
+            _menuTools = null;
+            _extensionToolbar = null; _toolbarButtons.Clear();
             ReleaseDetails();
             ReleaseCellDraft();
             ReleaseCells();
@@ -136,6 +140,8 @@ namespace Anvelop.Components.Editor
 
         public void CreateGUI()
         {
+            _menuTools = null;
+            _extensionToolbar = null; _toolbarButtons.Clear();
             CancelRowDrag();
             ReleaseDetails();
             ReleaseCellDraft();
@@ -151,8 +157,12 @@ namespace Anvelop.Components.Editor
             ComponentsTableThemes.Apply(root);
             root.AddToClassList("acmp-table-window");
             _menuBar = new Toolbar { name = "tableMenuBar" };
+            _menuBar.AddToClassList("acmp-table-menu-bar");
             root.Add(_menuBar);
             RebuildMenuBar();
+            _menuTools = new VisualElement { name = "tableTypeTools" };
+            _menuTools.AddToClassList("acmp-table-menu-tools");
+            _menuBar.Add(_menuTools);
             var toolbar = new VisualElement { name = "tableToolbar" };
             toolbar.AddToClassList("acmp-window-toolbar");
             toolbar.AddToClassList("acmp-table-tools");
@@ -170,12 +180,18 @@ namespace Anvelop.Components.Editor
                 tooltip = "Asset type · Choose the ScriptableObject script whose assets appear in the table."
             };
             script.AddToClassList("acmp-table-type");
-            toolbar.Add(script);
+            _menuTools.Add(script);
             _containers = new PopupField<string>(new List<string> { _containerPath ?? "" }, 0)
             { tooltip = "Components field · Choose which container to display when the asset has several." };
             _containers.AddToClassList("acmp-table-container");
-            toolbar.Add(_containers);
-            toolbar.Add(ComponentsEditorUI.Button("Refresh", () => Refresh(true)));
+            _menuTools.Add(_containers);
+            var refresh = ComponentsEditorUI.Button("Refresh", () => Refresh(true));
+            refresh.name = "tableRefresh";
+            _menuTools.Add(refresh);
+            _extensionToolbar = new VisualElement { name = "tableToolbarExtensions" };
+            _extensionToolbar.AddToClassList("acmp-toolbar-extensions");
+            toolbar.Add(_extensionToolbar);
+            RebuildToolbarButtons();
             ConfigureSimpleView(toolbar);
             root.Add(toolbar);
             script.RegisterValueChangedCallback(evt =>
@@ -781,6 +797,7 @@ namespace Anvelop.Components.Editor
 
         private void ShowDetails()
         {
+            UpdateToolbarButtons();
             ShowCellEditor();
             if (_details == null || !_showInspector) return;
             // A deleted source falls back to the selected rows instead of an empty pane.

@@ -12,6 +12,9 @@ namespace Anvelop.Components.Editor
     public sealed partial class ComponentsTableWindow
     {
         private Toolbar _menuBar;
+        private VisualElement _menuTools;
+        private VisualElement _extensionToolbar;
+        private readonly Dictionary<Button, ComponentsTableExtensions.Command> _toolbarButtons = new Dictionary<Button, ComponentsTableExtensions.Command>();
         internal static readonly HashSet<string> BuiltInMenuPaths = new HashSet<string>(new[]
         {
             "File/Refresh", "File/Export selected rows as TSV", "File/Export all visible rows as TSV", "Edit/Undo", "Edit/Redo", "Edit/Copy", "Edit/Paste",
@@ -61,6 +64,7 @@ namespace Anvelop.Components.Editor
         private void RebuildMenuBar()
         {
             if (_menuBar == null) return;
+            _menuTools?.RemoveFromHierarchy();
             _menuBar.Clear();
             var roots = new[] { "File", "Edit", "Selection", "Columns", "View" };
             foreach (var group in BuiltInCommands().Concat(ComponentsTableExtensions.Registered).GroupBy(command => command.Path.Split('/')[0])
@@ -79,6 +83,7 @@ namespace Anvelop.Components.Editor
                 }
                 _menuBar.Add(menu);
             }
+            if (_menuTools != null) _menuBar.Add(_menuTools);
         }
 
         private DropdownMenuAction.Status MenuCommandStatus(ComponentsTableExtensions.Command command)
@@ -90,9 +95,32 @@ namespace Anvelop.Components.Editor
                 : DropdownMenuAction.Status.Normal;
         }
 
-        private bool CanExecuteMenuCommand(ComponentsTableExtensions.Command command)
+        private void RebuildToolbarButtons()
         {
-            try { return command.Validate == null || command.Validate(GetContext()); }
+            if (_extensionToolbar == null) return;
+            _extensionToolbar.Clear(); _toolbarButtons.Clear();
+            foreach (var command in ComponentsTableExtensions.RegisteredToolbarButtons.OrderBy(item => item.Priority).ThenBy(item => item.Path, StringComparer.Ordinal))
+            {
+                var button = ComponentsEditorUI.Button(command.ToolbarLabel, () => ExecuteMenuCommand(command));
+                button.name = "tableToolbarButton:" + command.Path;
+                button.tooltip = command.Tooltip ?? command.ToolbarLabel;
+                button.AddToClassList("acmp-toolbar-extension-button");
+                _extensionToolbar.Add(button); _toolbarButtons.Add(button, command);
+            }
+            _extensionToolbar.EnableInClassList("acmp-hidden", _toolbarButtons.Count == 0);
+            UpdateToolbarButtons();
+        }
+
+        private void UpdateToolbarButtons()
+        {
+            if (_toolbarButtons.Count == 0) return;
+            var context = GetContext();
+            foreach (var pair in _toolbarButtons) pair.Key.SetEnabled(CanExecuteMenuCommand(pair.Value, context));
+        }
+
+        private bool CanExecuteMenuCommand(ComponentsTableExtensions.Command command, ComponentsTableContext context = null)
+        {
+            try { return command.Validate == null || command.Validate(context ?? GetContext()); }
             catch (Exception exception) { Debug.LogException(exception); return false; }
         }
 
@@ -103,7 +131,7 @@ namespace Anvelop.Components.Editor
             catch (Exception exception)
             {
                 Debug.LogException(exception);
-                ClipboardMessage("Command failed: " + command.Path + ". See Console for details.");
+                ClipboardMessage("Command failed: " + (command.ToolbarLabel ?? command.Path) + ". See Console for details.");
             }
             finally { if (command.RefreshAfterExecute) QueueRefresh(false); }
         }

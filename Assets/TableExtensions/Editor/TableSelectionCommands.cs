@@ -14,6 +14,9 @@ namespace TableExtensions
         {
             ComponentsTableExtensions.Register("Custom/LogSum", LogSum,
                 context => context.SelectedCells.Any(cell => cell.TryGetNumber(out _)));
+            ComponentsTableExtensions.RegisterToolbarButton("TableExtensions.LogSum", "Log sum", LogSum,
+                context => context.SelectedCells.Any(cell => cell.TryGetNumber(out _)),
+                tooltip: "Log the sum of selected numeric cells to the Console");
         }
 
         private static void LogSum(ComponentsTableContext context)
