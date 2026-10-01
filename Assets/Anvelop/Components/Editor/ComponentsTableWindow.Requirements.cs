@@ -32,9 +32,9 @@ namespace Anvelop.Components.Editor
         private bool IsMissingRequiredComponent(Object asset, Type type) =>
             asset != null && _missingRequiredComponents.TryGetValue(asset, out var missing) && missing.Contains(type);
 
-        private void ToggleMissingRequiredFilter()
+        private void AddMissingRequiredFilter()
         {
-            _search.value = ComponentTableFilter.ToggleMissingRequiredFilter(_query);
+            _search.value = ComponentTableFilter.AddMissingRequiredFilter(_query);
             FocusSearch();
         }
 

@@ -19,7 +19,7 @@ namespace Anvelop.Components.Editor
         {
             new Topic("Quick start",
                 ("1. Choose your assets", "Asset type chooses which assets appear in the table. Each row is one asset; each column is a component field."),
-                ("2. Find the rows you need", "Type an asset name or part of its path in the search field. The bottom bar shows how many rows match."),
+                ("2. Find the rows you need", "Type an asset name, path or GUID in the search field. Partial matches work too. The bottom bar shows how many rows match."),
                 ("3. Edit one value", "Double-click a cell or select it and press F2. Enter or Escape closes its editor. Use Edit → Undo to undo a change."),
                 ("4. Edit several values", "Select cells of the same value type. Enter a value in the bar below the table, then click Apply to N cells."),
                 ("Keep scrolling fast", "Leave Simple view enabled for large tables. It shows lightweight previews and opens a full editor only when you edit a cell. The yellow button means it is on."),
@@ -40,7 +40,7 @@ namespace Anvelop.Components.Editor
             new Topic("Filtering",
                 ("Find missing required components", "Type is:missing or use Validation → Show rows with missing required components. It keeps only rows missing a component required by a matching requirements profile, including inherited requirements. Combine it with other search terms. Required missing cells have an amber border and an Add required or Repair required button."),
                 ("Add all missing requirements", "Use Validation → Add missing required components to visible rows, or choose the selected assets command. New local components use project defaults. Existing components and valid shared links stay unchanged; broken links are replaced with local components. The whole operation can be undone at once. Rows disappear from is:missing as they are repaired."),
-                ("Search by name or path", "Type one or more words. Every word must match the asset name or path; letter case does not matter."),
+                ("Search by name, path or GUID", "Type one or more words, or paste an asset GUID. Full and partial GUIDs work. Every word must match the asset name, path or GUID; letter case does not matter. Combine a GUID with value conditions or is:missing."),
                 ("Compare a number", "cost > 20 finds costs above 20. ammo <= 3 finds ammo values of 3 or less. For components with several fields use a short name such as power.min >= 5."),
                 ("Find text", "title ~ gun finds text containing gun. title !~ gun excludes it. Use quotes for spaces, for example title ~ \"laser gun\"."),
                 ("Match a value", "Use = for an exact match and != to exclude it. The number comparisons are >, >=, < and <=."),

@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f25a9306cea24e179a3684148325a948, type: 3}
   m_Name: Weapon AssetRequirements
   m_EditorClassIdentifier: 
+  _role: 0
   _assetScript: {fileID: 11500000, guid: a1424f93892e04136a093f6c1583072e, type: 3}
   _containerPath: _components
   _requiredTypes:

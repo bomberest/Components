@@ -16,11 +16,25 @@ namespace Anvelop.Components.Editor
             ComponentsEditorUI.ApplyTheme(root);
             root.AddToClassList("acmp-profile-inspector");
             var settings = ComponentsEditorUI.Section();
+            string RoleLabel(ComponentRequirementsProfile.ProfileRole value) => value == ComponentRequirementsProfile.ProfileRole.Validation ? "Validation" : "Requirements only";
+            var role = new PopupField<ComponentRequirementsProfile.ProfileRole>("Profile role",
+                new System.Collections.Generic.List<ComponentRequirementsProfile.ProfileRole>
+                { ComponentRequirementsProfile.ProfileRole.Validation, ComponentRequirementsProfile.ProfileRole.RequirementsOnly },
+                ((ComponentRequirementsProfile)target).Role, RoleLabel, RoleLabel)
+            {
+                name = "profileRolePicker",
+                tooltip = "Validation profiles apply to objects of the selected type. Requirements only profiles provide their requirements to children and never validate objects directly."
+            };
+            role.AddToClassList("acmp-profile-field");
+            settings.Add(role);
+            var roleHint = new HelpBox("This profile provides requirements to children only. Its target type is ignored; select a child Validation profile to validate objects.", HelpBoxMessageType.Info)
+            { name = "requirementsOnlyHint" };
+            settings.Add(roleHint);
             var script = new PopupField<MonoScript>("Type")
             {
                 name = "assetScriptPicker",
                 formatSelectedValueCallback = ComponentOwnerTypes.Label, formatListItemCallback = ComponentOwnerTypes.Label,
-                tooltip = "Choose a ScriptableObject or MonoBehaviour type with a serialized Components field. None leaves this profile as shared requirements only."
+                tooltip = "Choose the type validated by this profile. To provide requirements to children without validating objects, use Profile role: Requirements only."
             };
             script.AddToClassList("acmp-profile-field");
             settings.Add(script);
@@ -66,6 +80,10 @@ namespace Anvelop.Components.Editor
                 if (target == null) return;
                 serializedObject.UpdateIfRequiredOrScript();
                 var profile = (ComponentRequirementsProfile)target;
+                role.SetValueWithoutNotify(profile.Role);
+                roleHint.EnableInClassList("acmp-hidden", profile.IsValidationProfile);
+                script.EnableInClassList("acmp-hidden", !profile.IsValidationProfile);
+                open.text = profile.IsValidationProfile ? "Open validation" : "Open requirements";
                 var choices = ComponentOwnerTypes.Scripts(true);
                 if (script.choices == null || script.choices.Count != choices.Count + 1 || !script.choices.Skip(1).SequenceEqual(choices))
                     script.choices = new[] { (MonoScript)null }.Concat(choices).ToList();
@@ -79,14 +97,14 @@ namespace Anvelop.Components.Editor
                 container.choices = paths.Count > 0 ? paths : new System.Collections.Generic.List<string> { "No Components field" };
                 container.SetValueWithoutNotify(effectivePath ?? (paths.Count > 1 ? "Choose a container…" : "No Components field"));
                 container.SetEnabled(paths.Count > 1);
-                container.EnableInClassList("acmp-hidden", paths.Count == 1);
-                hint.EnableInClassList("acmp-hidden", paths.Count == 1);
+                container.EnableInClassList("acmp-hidden", !profile.IsValidationProfile || paths.Count == 1);
+                hint.EnableInClassList("acmp-hidden", !profile.IsValidationProfile || paths.Count == 1);
                 hint.text = paths.Count == 1 ? "Container detected automatically by its Components type."
                     : paths.Count > 1 ? "This type has several containers. Choose which one this profile describes."
-                    : "Choose a type with a serialized Components field, or leave None for a shared requirements profile.";
+                    : "Choose a type with a serialized Components field, or use Requirements only for a shared requirements profile.";
                 // Persist the repaired name when inspecting a profile; scanning remains read-only.
                 var storedPath = serializedObject.FindProperty("_containerPath");
-                if (effectivePath != null && storedPath.stringValue != effectivePath)
+                if (profile.IsValidationProfile && effectivePath != null && storedPath.stringValue != effectivePath)
                 {
                     storedPath.stringValue = effectivePath;
                     serializedObject.ApplyModifiedProperties();
@@ -150,6 +168,14 @@ namespace Anvelop.Components.Editor
                 if (types.arraySize == 0)
                     rows.Add(ComponentsEditorUI.Text("No own requirements.", "acmp-muted"));
             }
+
+            role.RegisterValueChangedCallback(evt =>
+            {
+                serializedObject.Update();
+                serializedObject.FindProperty("_role").enumValueIndex = (int)evt.newValue;
+                serializedObject.ApplyModifiedProperties();
+                Refresh();
+            });
 
             script.RegisterValueChangedCallback(evt =>
             {

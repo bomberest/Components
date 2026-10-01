@@ -12,7 +12,7 @@ namespace Anvelop.Components.Editor
         {
             return AssetDatabase.FindAssets("t:ComponentRequirementsProfile")
                 .Select(guid => AssetDatabase.LoadAssetAtPath<ComponentRequirementsProfile>(AssetDatabase.GUIDToAssetPath(guid)))
-                .Where(profile => profile != null && profile.AssetType == assetType && profile.ContainerPath == containerPath)
+                .Where(profile => profile != null && profile.IsValidationProfile && profile.AssetType == assetType && profile.ContainerPath == containerPath)
                 .OrderBy(profile => AssetDatabase.GetAssetPath(profile), StringComparer.OrdinalIgnoreCase).ToList();
         }
 

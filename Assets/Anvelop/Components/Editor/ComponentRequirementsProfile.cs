@@ -8,6 +8,8 @@ namespace Anvelop.Components.Editor
     [CreateAssetMenu(fileName = "ComponentRequirements", menuName = "Anvelop/Components/Requirements Profile")]
     public sealed class ComponentRequirementsProfile : ScriptableObject
     {
+        public enum ProfileRole { Validation = 0, RequirementsOnly = 1 }
+        [SerializeField] private ProfileRole _role = ProfileRole.Validation;
         [SerializeField] private MonoScript _assetScript;
         [SerializeField] private string _containerPath = "_components";
         [SerializeField] private List<string> _requiredTypes = new List<string>();
@@ -17,6 +19,8 @@ namespace Anvelop.Components.Editor
         public string ContainerPath => ComponentContainerPaths.Resolve(AssetType, _containerPath);
         public IReadOnlyList<string> RequiredTypes => _requiredTypes;
         public ComponentRequirementsProfile Parent => _parent;
+        public ProfileRole Role => _role;
+        public bool IsValidationProfile => _role == ProfileRole.Validation;
 
         public readonly struct Requirement
         {

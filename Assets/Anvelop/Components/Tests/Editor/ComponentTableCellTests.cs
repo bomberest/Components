@@ -261,7 +261,7 @@ namespace Anvelop.Components.Tests
             var menuAction = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:Validation").menu.MenuItems()
                 .OfType<DropdownMenuAction>().Single(action => action.name == "Show rows with missing required components");
             menuAction.UpdateActionStatus(null);
-            Assert.IsTrue((menuAction.status & DropdownMenuAction.Status.Checked) != 0);
+            Assert.AreEqual(DropdownMenuAction.Status.Normal, menuAction.status);
             yield return Ready(assets[1], typeof(Cost), "_amount");
             Click(Cell(assets[1], typeof(Cost), "_amount").Q<Button>("missingComponentAction"));
             yield return WaitFor(() => window.GetContext().VisibleAssets.Count == 1);
@@ -269,6 +269,9 @@ namespace Anvelop.Components.Tests
             Undo.FlushUndoRecordObjects(); Undo.PerformUndo();
             yield return WaitFor(() => window.GetContext().VisibleAssets.Count == 2);
             ExecuteMenu("Validation", "Show rows with missing required components");
+            Assert.AreEqual(folder + " is:missing", search.value, "Repeating the command keeps the filter without adding duplicates.");
+            CollectionAssert.AreEqual(new[] { assets[1], assets[3] }, window.GetContext().VisibleAssets);
+            search.value = folder;
             Assert.AreEqual(folder, search.value);
             CollectionAssert.AreEqual(assets, window.GetContext().VisibleAssets);
             search.value = folder + " IS:MISSING cost.amount > 0";
@@ -284,7 +287,8 @@ namespace Anvelop.Components.Tests
             Assert.IsFalse(ComponentTableFilter.HasMissingRequiredFilter("text ~ \"value is:missing here\""));
             Assert.IsFalse(ComponentTableFilter.HasMissingRequiredFilter("is:missing-more"));
             Assert.IsTrue(ComponentTableFilter.HasMissingRequiredFilter("Row IS:MISSING text = is:missing"));
-            Assert.AreEqual("text = is:missing", ComponentTableFilter.ToggleMissingRequiredFilter("is:missing text = is:missing IS:MISSING"));
+            Assert.AreEqual("is:missing text = is:missing IS:MISSING", ComponentTableFilter.AddMissingRequiredFilter("is:missing text = is:missing IS:MISSING"));
+            Assert.AreEqual("text = is:missing is:missing", ComponentTableFilter.AddMissingRequiredFilter("text = is:missing"));
             var suggestion = ComponentTableFilterCompletion.Suggest("Row is:", 7, Array.Empty<ComponentTableCell>());
             CollectionAssert.Contains(suggestion.Items, "is:missing");
             Assert.AreEqual(4, suggestion.Start); Assert.AreEqual(7, suggestion.End);

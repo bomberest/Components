@@ -9,8 +9,8 @@ For the sample weapon assets:
 
 1. Select **Weapon Asset** in the **Type** dropdown. It lists only concrete
    ScriptableObject and MonoBehaviour types with a serialized Components field.
-   Types are sorted by name; duplicate names include their namespace. **None**
-   keeps a profile usable as a shared requirements list without a target type.
+   Types are sorted by name; duplicate names include their namespace. Use
+   **Profile role → Requirements only** for shared parent profiles without a target.
 2. **Container** is detected by the serialized field's `Components` type. Empty
    and outdated names recover automatically when there is one matching field,
    including inherited private fields and nested serializable data. If several
@@ -24,9 +24,10 @@ This records the type in the profile without constructing a component instance.
 
 The **Requirement** button in a ScriptableObject or MonoBehaviour's Components toolbar
 opens Component Validation directly on its **Requirements** tab. **Validation** opens
-the **Inspector** tab with the current objects selected. Both buttons show profiles
-matching the inspected type and container in the left list, keeping the current
-matching profile or selecting the first one. No profile chooser or creation dialog
+the **Inspector** tab with the current objects selected. Both buttons keep all
+project profiles visible in the left list, keeping the current matching Validation
+profile or selecting the first matching one. Other profiles remain available for
+manual selection. No profile chooser or creation dialog
 interrupts opening the window. If no profile exists, create one through **File → New
 requirements profile…**; its script and container are already configured. The IMGUI
 drawer exposes the same actions. The toolbar wraps in narrow inspectors.
@@ -139,6 +140,19 @@ are marked with a warning. The path updates after profile changes and Undo/Redo.
 
 ## Inheriting requirements
 
+**Profile role** determines whether a profile applies directly to objects:
+
+- **Validation** uses the selected Type and Container to validate matching objects.
+- **Requirements only** provides its own and inherited requirements to children.
+  Its target type and container are ignored, and it never scans or validates objects
+  independently. Existing target settings are retained when switching roles.
+
+Existing profiles retain the Validation role by default. For a `Gun → Weapon`
+chain targeting the same script, set Gun to **Requirements only** and Weapon to
+**Validation**. Only Weapon is discovered by the inspector, table and Validation
+navigation, and its effective requirements include Gun's requirements. Multiple
+Validation profiles can still target the same type deliberately.
+
 Assign another requirements profile in **Parent**. The effective contract combines
 all ancestors with **Own requirements**, with each component type required once.
 The inspector displays inherited rows separately with a button to the defining
@@ -153,7 +167,7 @@ reference, not by asset names or C# inheritance.
 
 Only the component requirements are inherited: each validated profile keeps its
 own Type and Container. A parent can also act purely as a shared requirements
-list with Type set to None; select a configured child when validating objects. This
+list with role set to Requirements only; select a configured child when validating objects. This
 allows sharing the same common contract between ScriptableObject and MonoBehaviour
 profiles. Parent edits affect children immediately; requirements are not copied.
 
@@ -361,13 +375,14 @@ selected, supporting multi-object editing. With zero or one selected row it open
 the clicked asset. Each invocation creates a separate
 window; changing the table or Project selection does not retarget it. This also
 works in the pinned Asset column.
-The filter matches name/path, ignores case, and requires every space-separated
+The filter matches name/path/GUID (full or partial), ignores case, and requires every space-separated
 word to match. The **Selection** menu contains **All assets / No assets / Invert assets** and **Select in Project**, which
 transfers selected assets to Unity. Hidden rows are removed from both kinds of selection.
 Separators distinguish asset-row selection, cell selection and navigation to Project.
 Use **is:missing** to show only rows missing at least one required component.
-**Validation → Show rows with missing required components** toggles this keyword in the
-search field while preserving the rest of the query. Combine it with names, paths
+**Validation → Show rows with missing required components** adds this keyword to the
+search field while preserving the rest of the query. Repeating the command keeps the
+existing filter; remove the keyword from the search field to show all rows again. Combine it with names, paths
 and value conditions. Requirements come from valid profiles matching the exact
 asset type and Components field, including parent profiles. Valid shared references
 satisfy requirements; broken references count as missing. Required missing cells

@@ -93,7 +93,7 @@ namespace Anvelop.Components.Editor
             var path = ComponentContainerPaths.Resolve(type, containerPath);
             var window = GetWindow<ComponentRequirementsWindow>("Component Validation");
             // Keep the user's choice when several profiles match this inspector.
-            if (window._profile == null || window._profile.AssetType != type || window._profile.ContainerPath != path)
+            if (window._profile == null || !window._profile.IsValidationProfile || window._profile.AssetType != type || window._profile.ContainerPath != path)
                 window._profile = ComponentRequirementsNavigation.FindProfiles(type, path).FirstOrDefault();
             window._contextScript = script;
             window._contextContainerPath = path;
@@ -287,9 +287,11 @@ namespace Anvelop.Components.Editor
             {
                 var profile = _profiles[index];
                 ((Label)element).text = string.IsNullOrEmpty(profile.name) ? "Unsaved requirements" : profile.name;
+                if (!profile.IsValidationProfile) ((Label)element).text += " · Requirements only";
                 var path = AssetDatabase.GetAssetPath(profile);
                 element.tooltip = (string.IsNullOrEmpty(path) ? "Unsaved requirements profile" : path)
-                    + "\nTarget: " + (profile.AssetType?.Name ?? "Not configured");
+                    + (profile.IsValidationProfile ? "\nTarget: " + (profile.AssetType?.Name ?? "Not configured")
+                        : "\nProvides inherited requirements only; does not validate objects.");
             })
             { name = "validationProfiles", selectionType = SelectionType.Single, showAlternatingRowBackgrounds = AlternatingRowBackground.ContentOnly };
             _profileList.AddToClassList("acmp-requirements-assets");
@@ -365,7 +367,7 @@ namespace Anvelop.Components.Editor
                         SetProfile(profile); Refresh();
                     });
                     button.userData = profile;
-                    button.tooltip = "Validate this parent profile\n" + path;
+                    button.tooltip = (profile.IsValidationProfile ? "Validate this parent profile\n" : "Edit inherited requirements\n") + path;
                     button.AddToClassList("acmp-validation-ancestor");
                     _inheritance.Add(button);
                 }
@@ -386,16 +388,17 @@ namespace Anvelop.Components.Editor
             _profiles.Clear();
             _profiles.AddRange(AssetDatabase.FindAssets("t:ComponentRequirementsProfile")
                 .Select(AssetDatabase.GUIDToAssetPath).Distinct()
-                .SelectMany(path => AssetDatabase.LoadAllAssetsAtPath(path).OfType<ComponentRequirementsProfile>())
-                .Where(profile => _contextScript == null || profile.AssetType == _contextScript.GetClass()
-                    && profile.ContainerPath == _contextContainerPath));
+                .SelectMany(path => AssetDatabase.LoadAllAssetsAtPath(path).OfType<ComponentRequirementsProfile>()));
             if (_profile != null && !_profiles.Contains(_profile)) _profiles.Add(_profile);
             _profiles.Sort((left, right) =>
             {
                 var order = ComponentsTableWindow.CompareNaturalText(left.name, right.name);
                 return order != 0 ? order : string.Compare(AssetDatabase.GetAssetPath(left), AssetDatabase.GetAssetPath(right), StringComparison.OrdinalIgnoreCase);
             });
-            var next = _profile != null && _profiles.Contains(_profile) ? _profile : _profiles.FirstOrDefault();
+            var next = _profile != null && _profiles.Contains(_profile) ? _profile
+                : _contextScript != null ? _profiles.FirstOrDefault(profile => profile.IsValidationProfile
+                    && profile.AssetType == _contextScript.GetClass() && profile.ContainerPath == _contextContainerPath)
+                : _profiles.FirstOrDefault(profile => profile.IsValidationProfile) ?? _profiles.FirstOrDefault();
             if (_profile != next || next == null && !ReferenceEquals(_profile, null)) SetProfile(next);
             _profileList.RefreshItems();
             var index = _profiles.IndexOf(_profile);
@@ -493,7 +496,9 @@ namespace Anvelop.Components.Editor
 
         private void ShowConfiguration()
         {
+            if (_profile != null && !_profile.IsValidationProfile) _showConfiguration = true;
             _objectsTab?.EnableInClassList("acmp-inspector-tab-active", !_showConfiguration);
+            _objectsTab?.SetEnabled(_profile == null || _profile.IsValidationProfile);
             _requirementsTab?.EnableInClassList("acmp-inspector-tab-active", _showConfiguration);
             _requirementsTab?.SetEnabled(true);
             _details?.EnableInClassList("acmp-hidden", _showConfiguration);
@@ -547,6 +552,7 @@ namespace Anvelop.Components.Editor
         {
             ShowConfiguration();
             ShowInheritance();
+            _profileList.RefreshItems();
             _results = _profile == null && _contextScript != null
                 ? _contextAssets.Where(asset => asset != null).Distinct()
                     .Select(asset => new ComponentRequirementsValidator.Result { Asset = asset }).ToList()
@@ -582,11 +588,13 @@ namespace Anvelop.Components.Editor
             var problems = _results.Count(result => !result.IsValid);
             _summary.text = $"{_visible.Count} / {_results.Count} objects" + (problems > 0 ? $" · {problems} with issues" : "");
             if (_profile == null && _contextScript != null) _summary.text += " · No requirements";
+            if (_profile != null && !_profile.IsValidationProfile) _summary.text += " · Requirements only";
             _summary.tooltip = "Shown / total objects. Scans assets, prefabs, open scenes and Prefab Mode; closed scenes are excluded.";
             _emptyResults.text = _profile == null && _contextScript == null ? "Choose a requirements profile."
                 : _profile == null ? _onlyProblems.value && words.Length == 0
                     ? "No requirements are defined for these objects." : "No objects match the current filters."
                 : errors.Count > 0 ? "Fix the requirements profile to validate objects."
+                : !_profile.IsValidationProfile ? "This profile provides requirements to children only. Select a child Validation profile to validate objects."
                 : _results.Count == 0 ? "No matching objects found for this profile."
                 : _onlyProblems.value && words.Length == 0 ? "No validation problems found."
                 : "No objects match the current filters.";

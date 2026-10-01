@@ -632,6 +632,19 @@ namespace Anvelop.Components.Tests
         public IEnumerator ValueFilter_ShortNamesCompareValuesAndKeepLegacyPathsWorking()
         {
             yield return WaitFor(() => Table.itemsSource.Count == 6);
+            var hint = window.rootVisualElement.Q<Label>("filterHint");
+            var guid = AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(assets[1]));
+            Filter.value = guid.ToUpperInvariant();
+            yield return WaitFor(() => Table.itemsSource.Count == 1);
+            CollectionAssert.AreEqual(new[] { assets[1] }, Table.itemsSource.Cast<Object>().ToArray());
+            Assert.IsTrue(hint.ClassListContains("acmp-hidden"));
+            Filter.value = folder + " " + guid.Substring(0, 16) + " cost = 1";
+            yield return WaitFor(() => Table.itemsSource.Count == 1);
+            CollectionAssert.AreEqual(new[] { assets[1] }, Table.itemsSource.Cast<Object>().ToArray());
+            Filter.value = guid + " cost > 1";
+            yield return WaitFor(() => Table.itemsSource.Count == 0);
+            Assert.IsTrue(hint.ClassListContains("acmp-hidden"));
+
             Filter.value = folder + " cost > 3";
             CollectionAssert.AreEqual(new[] { assets[4], assets[5] }, Table.itemsSource.Cast<Object>().ToArray());
             Filter.value = folder + " title ~ title_1";

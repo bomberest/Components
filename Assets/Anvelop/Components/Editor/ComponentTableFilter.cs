@@ -32,13 +32,10 @@ namespace Anvelop.Components.Editor
 
         internal static bool HasMissingRequiredFilter(string query) => MissingRequiredTokens(query ?? "").Any();
 
-        internal static string ToggleMissingRequiredFilter(string query)
+        internal static string AddMissingRequiredFilter(string query)
         {
             var text = query ?? "";
-            var tokens = MissingRequiredTokens(text).ToArray();
-            if (tokens.Length == 0) return (text.TrimEnd() + " " + MissingRequiredKeyword).TrimStart();
-            foreach (var token in tokens.Reverse()) text = text.Remove(token.Index, token.Length);
-            return text.Trim();
+            return HasMissingRequiredFilter(text) ? text : (text.TrimEnd() + " " + MissingRequiredKeyword).TrimStart();
         }
 
         // A field path is anything a column key can hold, so dots and brackets are
@@ -118,8 +115,13 @@ namespace Anvelop.Components.Editor
             if (MissingRequiredOnly && (_missingRequired == null || !_missingRequired(asset))) return false;
             if (_words.Count == 0 && _conditions.Count == 0) return true;
             var haystack = asset.name + " " + assetPath;
+            string guid = null;
             foreach (var word in _words)
-                if (haystack.IndexOf(word, StringComparison.OrdinalIgnoreCase) < 0) return false;
+            {
+                if (haystack.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                if (guid == null) guid = AssetDatabase.AssetPathToGUID(assetPath);
+                if (guid.IndexOf(word, StringComparison.OrdinalIgnoreCase) < 0) return false;
+            }
             if (_conditions.Count == 0) return true;
             using (var serialized = new SerializedObject(asset))
             {

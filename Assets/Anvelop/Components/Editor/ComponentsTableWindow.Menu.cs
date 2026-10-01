@@ -46,7 +46,7 @@ namespace Anvelop.Components.Editor
             yield return new ComponentsTableExtensions.Command("Selection/Select column", _ => SelectCellColumn(), context => context.SelectedCells.Count > 0, 11, section: "cells");
             yield return new ComponentsTableExtensions.Command("Selection/Select in Project", _ => Selection.objects = _selected.ToArray(), context => context.SelectedAssets.Count > 0, 20, section: "project");
             yield return new ComponentsTableExtensions.Command("Columns/Unpin all columns", _ => ClearColumnPins(), _ => _pinAssetNames || _pinnedColumnKeys.Count > 0, 0);
-            yield return new ComponentsTableExtensions.Command(MissingRequiredMenuPath, _ => ToggleMissingRequiredFilter(),
+            yield return new ComponentsTableExtensions.Command(MissingRequiredMenuPath, _ => AddMissingRequiredFilter(),
                 context => context.AssetType != null, 0, false, "filter");
             yield return new ComponentsTableExtensions.Command(AddMissingVisibleMenuPath, context => AddMissingRequiredComponents(context.VisibleAssets),
                 context => CanAddMissingRequiredComponents(context.VisibleAssets), 10, true, "repair");
@@ -90,7 +90,6 @@ namespace Anvelop.Components.Editor
         {
             if (!CanExecuteMenuCommand(command)) return DropdownMenuAction.Status.Disabled;
             return command.Path == ComponentsTableThemes.MenuPrefix + ComponentsTableThemes.Current.Label
-                || command.Path == MissingRequiredMenuPath && ComponentTableFilter.HasMissingRequiredFilter(_query)
                 ? DropdownMenuAction.Status.Normal | DropdownMenuAction.Status.Checked
                 : DropdownMenuAction.Status.Normal;
         }

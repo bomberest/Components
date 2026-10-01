@@ -172,7 +172,7 @@ namespace Anvelop.Components.Editor
             var search = new ToolbarSearchField
             {
                 name = "assetFilter", value = _query,
-                tooltip = "Filter assets by name or path. Space-separated words must all match.\n" +
+                tooltip = "Filter assets by name, path or GUID (full or partial). Space-separated words must all match.\n" +
                     "Compare values with short names: cost > 20, title ~ gun, power.min >= 5. Type a few letters for suggestions.\n" +
                     "Use is:missing to show rows with missing required components."
             };

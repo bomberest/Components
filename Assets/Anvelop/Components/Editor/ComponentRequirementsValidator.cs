@@ -66,9 +66,9 @@ namespace Anvelop.Components.Editor
                 return errors;
             }
             var type = profile.AssetType;
-            if (!IsSupportedOwner(type))
-                errors.Add("Target Script must define a ScriptableObject or MonoBehaviour class.");
-            if (string.IsNullOrWhiteSpace(profile.ContainerPath))
+            if (profile.IsValidationProfile && !IsSupportedOwner(type))
+                errors.Add("Choose a ScriptableObject or MonoBehaviour target type.");
+            if (profile.IsValidationProfile && string.IsNullOrWhiteSpace(profile.ContainerPath))
                 errors.Add(ComponentContainerPaths.Find(type).Count > 1
                     ? "Several Components fields found. Choose a Container in the requirements profile."
                     : "No serialized Components field found on the selected type.");
@@ -85,6 +85,8 @@ namespace Anvelop.Components.Editor
         {
             var result = new Result { Asset = asset };
             result.Errors.AddRange(ValidateProfile(profile));
+            if (profile != null && !profile.IsValidationProfile)
+                result.Errors.Add("This profile only provides inherited requirements. Select a Validation profile to validate objects.");
             if (result.Errors.Count > 0) return result;
             if (asset == null || !profile.AssetType.IsInstanceOfType(asset))
             {
@@ -124,7 +126,7 @@ namespace Anvelop.Components.Editor
         public static List<Result> Scan(ComponentRequirementsProfile profile)
         {
             var results = new List<Result>();
-            if (profile == null || !IsSupportedOwner(profile.AssetType)) return results;
+            if (profile == null || !profile.IsValidationProfile || !IsSupportedOwner(profile.AssetType)) return results;
             if (typeof(MonoBehaviour).IsAssignableFrom(profile.AssetType))
             {
                 var seen = new HashSet<int>();

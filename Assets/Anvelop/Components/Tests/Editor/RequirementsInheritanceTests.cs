@@ -45,6 +45,30 @@ namespace Anvelop.Components.Tests
             UnityEngine.Object.DestroyImmediate(_weapon);
         }
 
+        [Test]
+        public void RequirementsOnlyProfile_ProvidesInheritedRequirementsWithoutTargetButNeverValidatesObjects()
+        {
+            Assert.IsTrue(_child.IsValidationProfile, "Existing profiles keep their validation behavior by default.");
+            using (var serialized = new SerializedObject(_parent))
+            {
+                serialized.FindProperty("_role").enumValueIndex = (int)ComponentRequirementsProfile.ProfileRole.RequirementsOnly;
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+            SetTypes(_parent, typeof(Cost));
+            SetTypes(_child, typeof(View));
+            Assert.IsEmpty(ComponentRequirementsValidator.ValidateProfile(_parent));
+            Assert.IsEmpty(ComponentRequirementsValidator.Scan(_parent));
+            var direct = ComponentRequirementsValidator.Validate(_parent, _weapon);
+            Assert.IsFalse(direct.IsValid);
+            Assert.IsTrue(direct.Errors.Any(error => error.Contains("only provides inherited requirements")));
+            var inherited = ComponentRequirementsValidator.Validate(_child, _weapon);
+            CollectionAssert.AreEquivalent(new[] { typeof(Cost), typeof(View) }, inherited.Missing);
+            _weapon.Components.Add<Cost>();
+            CollectionAssert.AreEqual(new[] { typeof(View) }, ComponentRequirementsValidator.Validate(_child, _weapon).Missing);
+            SetTypes(_parent, typeof(Speed));
+            CollectionAssert.AreEquivalent(new[] { typeof(Speed), typeof(View) }, ComponentRequirementsValidator.Validate(_child, _weapon).Missing);
+        }
+
         private static void SetParent(ComponentRequirementsProfile child, ComponentRequirementsProfile parent)
         {
             using (var serialized = new SerializedObject(child))
