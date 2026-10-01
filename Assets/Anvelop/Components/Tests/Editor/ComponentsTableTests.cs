@@ -28,6 +28,22 @@ namespace Anvelop.Components.Tests
         public string label;
     }
 
+    [Serializable]
+    public sealed class SharedPreviewNested { public float threshold; }
+
+    [Serializable]
+    public sealed class SharedPreviewComponent : IComponent
+    {
+        public float weight;
+        public bool enabled;
+        public FilterProbeMode mode;
+        public string text;
+        public Color color;
+        public Object asset;
+        public int[] values;
+        public SharedPreviewNested nested;
+    }
+
     public sealed class ComponentsTableTests
     {
         private bool hadSimpleViewPreference;
@@ -851,10 +867,21 @@ namespace Anvelop.Components.Tests
                 var list = picker.rootVisualElement.Q<ListView>();
                 Assert.IsNotNull(list);
                 var candidates = list.itemsSource.Cast<ComponentPickerWindow.SourceCandidate>().ToList();
-                var byName = candidates.ToDictionary(candidate => candidate.Asset.name);
-                Assert.IsTrue(byName[source.name].HasComponent, "The current source owns the component.");
-                Assert.IsTrue(byName[other.name].HasComponent);
-                Assert.IsFalse(byName[unrelated.name].HasComponent, "An asset without the component is listed as missing.");
+                var byAsset = candidates.ToDictionary(candidate => candidate.Asset);
+                Assert.IsTrue(byAsset[source].HasComponent, "The current source owns the component.");
+                Assert.IsTrue(byAsset[other].HasComponent);
+                Assert.IsFalse(byAsset[unrelated].HasComponent, "An asset without the component is listed as missing.");
+                Assert.AreEqual("Amount: 81", byAsset[source].ValuePreview);
+                Assert.AreEqual("Amount: 12", byAsset[other].ValuePreview);
+                Assert.IsEmpty(byAsset[unrelated].ValuePreview);
+                yield return WaitFor(() => list.Query<VisualElement>(className: "acmp-picker-row").ToList()
+                    .Any(row => row.Q<Label>("componentNamespace").text == AssetDatabase.GetAssetPath(source) && row.Q<Label>("componentValue").worldBound.height > 0));
+                var sourceRow = list.Query<VisualElement>(className: "acmp-picker-row").ToList()
+                    .First(row => row.Q<Label>("componentNamespace").text == AssetDatabase.GetAssetPath(source));
+                Assert.AreEqual("Amount: 81", sourceRow.Q<Label>("componentValue").text);
+                StringAssert.Contains("Amount: 81", sourceRow.tooltip);
+                Assert.Greater(sourceRow.worldBound.height, 44, "Source rows reserve a separate line for values.");
+                Assert.IsEmpty(picker.rootVisualElement.Query<PropertyField>().ToList(), "Previews must not create editable inspectors per asset.");
                 Assert.Less(candidates.FindIndex(candidate => candidate.Asset == other),
                     candidates.FindIndex(candidate => candidate.Asset == unrelated),
                     "Assets that own the component come first.");
@@ -868,10 +895,11 @@ namespace Anvelop.Components.Tests
                 list.selectedIndex = missing;
                 yield return null;
                 yield return WaitFor(() => list.Query<VisualElement>(className: "acmp-picker-row").ToList()
-                    .Any(row => row.Q<Label>("componentName")?.text == unrelated.name));
+                    .Any(row => row.Q<Label>("componentNamespace")?.text == AssetDatabase.GetAssetPath(unrelated)));
                 var missingRow = list.Query<VisualElement>(className: "acmp-picker-row").ToList()
-                    .First(row => row.Q<Label>("componentName").text == unrelated.name);
+                    .First(row => row.Q<Label>("componentNamespace").text == AssetDatabase.GetAssetPath(unrelated));
                 StringAssert.StartsWith("Missing", missingRow.Q<Label>("addedBadge").text);
+                Assert.AreEqual("—", missingRow.Q<Label>("componentValue").text, "Recycled rows must not keep another asset's values.");
                 Assert.IsFalse(use.enabledSelf, "An asset without the component cannot be applied.");
                 var status = picker.rootVisualElement.Q<Label>("sourceStatus");
                 Assert.IsFalse(status.ClassListContains("acmp-hidden"));
@@ -891,6 +919,53 @@ namespace Anvelop.Components.Tests
             {
                 if (picker != null) picker.Close();
             }
+        }
+
+        [UnityTest]
+        public IEnumerator SharedPicker_PreviewsTypedAndNestedValues_AndRefreshPreservesSelectedSource()
+        {
+            var first = ScriptableObject.CreateInstance<ComponentsAsset>();
+            var values = first.Container.Add<SharedPreviewComponent>();
+            values.weight = 0.125f; values.enabled = true; values.mode = FilterProbeMode.Burst;
+            values.text = "Line one\nLine two"; values.color = Color.red; values.asset = assets[1];
+            values.values = new[] { 1, 2, 3 }; values.nested = new SharedPreviewNested { threshold = 0.75f };
+            AssetDatabase.CreateAsset(first, folder + "/First.asset");
+            var second = ScriptableObject.CreateInstance<ComponentsAsset>(); second.Container.Add<SharedPreviewComponent>().weight = 2.5f;
+            AssetDatabase.CreateAsset(second, folder + "/Second.asset");
+            var before = EditorJsonUtility.ToJson(first);
+            ComponentPickerWindow picker = null;
+            try
+            {
+                using (var serialized = new SerializedObject(assets[0]))
+                    ComponentPickerWindow.ShowReference(serialized, "_components", typeof(SharedPreviewComponent), first);
+                yield return null; yield return null;
+                picker = Resources.FindObjectsOfTypeAll<ComponentPickerWindow>().Single();
+                var list = picker.rootVisualElement.Q<ListView>();
+                var candidates = list.itemsSource.Cast<ComponentPickerWindow.SourceCandidate>().ToList();
+                var preview = candidates.Single(candidate => candidate.Asset == first).ValuePreview;
+                foreach (var expected in new[] { "Weight: 0.125", "Enabled: True", "Mode: Burst", "Text: \"Line one ↵ Line two\"",
+                    "Color: #FF0000FF", "Asset: " + assets[1].name, "Values: 3 items", "Nested.Threshold: 0.75" })
+                    StringAssert.Contains(expected, preview);
+                Assert.AreEqual(before, EditorJsonUtility.ToJson(first), "Reading previews must leave serialized source values unchanged.");
+                list.selectedIndex = candidates.FindIndex(candidate => candidate.Asset == second);
+                using (var serialized = new SerializedObject(second))
+                {
+                    var component = ComponentEditorOperations.Find(serialized.FindProperty("_components"), typeof(SharedPreviewComponent));
+                    component.FindPropertyRelative("weight").floatValue = 4.5f;
+                    serialized.ApplyModifiedProperties();
+                }
+                window.Focus(); yield return null;
+                picker.Focus(); yield return null;
+                yield return WaitFor(() => ((ComponentPickerWindow.SourceCandidate)list.selectedItem).ValuePreview.Contains("Weight: 4.5"));
+                Assert.AreSame(second, ((ComponentPickerWindow.SourceCandidate)list.selectedItem).Asset, "Updating previews preserves the chosen source.");
+                StringAssert.Contains("Weight: 4.5", ((ComponentPickerWindow.SourceCandidate)list.selectedItem).ValuePreview);
+                yield return WaitFor(() => list.Query<Label>("componentValue").ToList().Any(label => label.text.Contains("Weight: 4.5")));
+                Undo.FlushUndoRecordObjects(); Undo.PerformUndo();
+                yield return WaitFor(() => ((ComponentPickerWindow.SourceCandidate)list.selectedItem).ValuePreview.Contains("Weight: 2.5"));
+                Assert.AreSame(second, ((ComponentPickerWindow.SourceCandidate)list.selectedItem).Asset);
+                Assert.IsEmpty(picker.rootVisualElement.Query<PropertyField>().ToList());
+            }
+            finally { if (picker != null) picker.Close(); }
         }
 
         [UnityTest]

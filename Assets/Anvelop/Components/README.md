@@ -533,6 +533,10 @@ searchable by name or path, and marks each one **Has `Cost`** or **Missing `Cost
 so it is obvious which assets can act as the shared source. Assets that own the
 component are listed first and only they can be applied; the current source carries
 a **Current** badge, and picking a row replaces the link without leaving the table.
+Each available source previews the component's field names and values below its
+path, for example **Amount: 81** or **Min: 10 · Max: 20**. Hover over the preview
+to read all fields when the text is shortened. These previews are read-only and
+cached when the source list refreshes; scrolling only reuses labels.
 The last tab and source survive a window reload, and a deleted source falls back to
 the selected rows.
 

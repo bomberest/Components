@@ -56,7 +56,7 @@ namespace Anvelop.Components.Editor
             new Topic("Shared values",
                 ("Recognize a shared value", "A shared cell reads its value from another Components Asset. It is read-only in this table. Hover the cell to see its source."),
                 ("Open the source", "Double-click a shared cell to open its source in the Shared Inspector. Changes to that source affect every asset that uses it."),
-                ("Choose another source", "Click ⇄ in the cell. The picker shows which Components Assets contain the required component."),
+                ("Choose another source", "Click ⇄ in the cell. The picker shows which Components Assets contain the required component and previews their field values. Hover over a preview to read all fields."),
                 ("Make the value independent", "Right-click the cell and choose Sharing → Make local copy. The asset then owns its own editable value."),
                 ("Repair a broken link", "Broken reference… means the source or its component is missing. Open it to inspect the asset, then choose a valid source or replace the link.")),
             new Topic("Layout",

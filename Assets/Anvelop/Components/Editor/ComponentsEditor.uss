@@ -420,6 +420,16 @@
     margin-top: 2px;
 }
 
+.acmp-picker-source-row { height: 62px; }
+.acmp-picker-value {
+    font-size: 11px;
+    margin-top: 3px;
+    color: var(--acmp-list-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .acmp-picker-empty {
     padding: 8px;
     color: var(--acmp-muted);

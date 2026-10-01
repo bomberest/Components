@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.UIElements;
@@ -32,8 +33,9 @@ namespace Anvelop.Components.Editor
         {
             internal readonly ComponentsAsset Asset;
             internal readonly bool HasComponent;
-            internal SourceCandidate(ComponentsAsset asset, bool hasComponent)
-            { Asset = asset; HasComponent = hasComponent; }
+            internal readonly string ValuePreview;
+            internal SourceCandidate(ComponentsAsset asset, bool hasComponent, string valuePreview)
+            { Asset = asset; HasComponent = hasComponent; ValuePreview = valuePreview; }
         }
         private ToolbarSearchField search;
         private ListView list;
@@ -164,7 +166,7 @@ namespace Anvelop.Components.Editor
             header.Add(search);
             root.Add(header);
 
-            list = new ListView(FixedReference ? (System.Collections.IList)filteredSources : filteredTypes, 44, MakeRow, BindRow)
+            list = new ListView(FixedReference ? (System.Collections.IList)filteredSources : filteredTypes, FixedReference ? 62 : 44, MakeRow, BindRow)
             {
                 selectionType = SelectionType.Single
             };
@@ -217,6 +219,10 @@ namespace Anvelop.Components.Editor
             var typeNamespace = ComponentsEditorUI.Text("", "acmp-picker-namespace");
             typeNamespace.name = "componentNamespace";
             details.Add(typeNamespace);
+            var value = ComponentsEditorUI.Text("", "acmp-picker-value");
+            value.name = "componentValue";
+            value.AddToClassList("acmp-hidden");
+            details.Add(value);
             row.Add(details);
             var current = ComponentsEditorUI.Text("Current", "acmp-badge");
             current.name = "currentBadge";
@@ -231,16 +237,21 @@ namespace Anvelop.Components.Editor
         {
             if (FixedReference)
             {
+                row.AddToClassList("acmp-picker-source-row");
                 var candidate = filteredSources[index];
                 var asset = candidate.Asset;
                 // The badge uses the plain type name so it stays short in the row.
                 var title = ComponentRequirementsProfile.ResolveType(replaceType)?.Name ?? "component";
                 var path = AssetDatabase.GetAssetPath(asset);
                 row.tooltip = candidate.HasComponent
-                    ? $"{path}\nOwns a local {title} component."
+                    ? $"{path}\nOwns a local {title} component.\n{candidate.ValuePreview.Replace(" · ", "\n")}"
                     : $"{path}\nNo local {title} component, so it cannot be used as a shared source.";
                 row.Q<Label>("componentName").text = asset.name;
                 row.Q<Label>("componentNamespace").text = path;
+                var value = row.Q<Label>("componentValue");
+                value.text = candidate.HasComponent ? candidate.ValuePreview : "—";
+                value.tooltip = candidate.ValuePreview.Replace(" · ", "\n");
+                value.RemoveFromClassList("acmp-hidden");
                 var current = row.Q<Label>("currentBadge");
                 current.EnableInClassList("acmp-hidden", asset != currentSource);
                 var presence = row.Q<Label>("addedBadge");
@@ -250,6 +261,8 @@ namespace Anvelop.Components.Editor
                 return;
             }
             var type = filteredTypes[index];
+            row.RemoveFromClassList("acmp-picker-source-row");
+            row.Q<Label>("componentValue").AddToClassList("acmp-hidden");
             row.tooltip = type.FullName;
             row.Q<Label>("componentName").text = ObjectNames.NicifyVariableName(type.Name);
             row.Q<Label>("componentNamespace").text = type.Namespace ?? "Global namespace";
@@ -332,9 +345,58 @@ namespace Anvelop.Components.Editor
                 var asset = AssetDatabase.LoadAssetAtPath<ComponentsAsset>(AssetDatabase.GUIDToAssetPath(guid));
                 // The objects being edited cannot reference their own asset.
                 if (asset == null || (owners != null && owners.Contains(asset)) || owner == asset) continue;
-                sourceCandidates.Add(new SourceCandidate(asset, asset.Container.FindLocal(type) != null));
+                var hasComponent = asset.Container.FindLocal(type) != null;
+                sourceCandidates.Add(new SourceCandidate(asset, hasComponent, hasComponent ? SourceValuePreview(asset, type) : ""));
             }
             sourceCandidates.Sort((left, right) => StringComparer.OrdinalIgnoreCase.Compare(left.Asset.name, right.Asset.name));
+        }
+
+        private static string SourceValuePreview(ComponentsAsset asset, Type type)
+        {
+            var values = new List<string>();
+            using (var serialized = new SerializedObject(asset))
+            {
+                var component = ComponentEditorOperations.Find(serialized.FindProperty("_components"), type);
+                if (component == null) return "No serialized fields";
+                var end = component.GetEndProperty();
+                var cursor = component.Copy();
+                var enter = true;
+                while (cursor.NextVisible(enter) && !SerializedProperty.EqualContents(cursor, end))
+                {
+                    enter = (cursor.propertyType == SerializedPropertyType.Generic || cursor.propertyType == SerializedPropertyType.ManagedReference)
+                        && !cursor.isArray && cursor.hasVisibleChildren;
+                    if (enter) continue;
+                    var path = cursor.propertyPath.Substring(component.propertyPath.Length + 1);
+                    var title = string.Join(".", path.Split('.').Select(ObjectNames.NicifyVariableName));
+                    values.Add(title + ": " + SourceFieldValue(cursor));
+                }
+            }
+            return values.Count > 0 ? string.Join(" · ", values) : "No serialized fields";
+        }
+
+        private static string SourceFieldValue(SerializedProperty property)
+        {
+            if (property.isArray && property.propertyType != SerializedPropertyType.String) return property.arraySize + " items";
+            switch (property.propertyType)
+            {
+                case SerializedPropertyType.ObjectReference: return property.objectReferenceValue != null ? property.objectReferenceValue.name : "None";
+                case SerializedPropertyType.ExposedReference: return property.exposedReferenceValue != null ? property.exposedReferenceValue.name : "None";
+                case SerializedPropertyType.LayerMask: return property.intValue.ToString(CultureInfo.InvariantCulture);
+                case SerializedPropertyType.Enum:
+                    return property.enumValueIndex >= 0 && property.enumValueIndex < property.enumDisplayNames.Length
+                        ? property.enumDisplayNames[property.enumValueIndex] : property.intValue.ToString(CultureInfo.InvariantCulture);
+                case SerializedPropertyType.String: return "\"" + property.stringValue.Replace("\r", "").Replace("\n", " ↵ ") + "\"";
+                case SerializedPropertyType.Color: return "#" + ColorUtility.ToHtmlStringRGBA(property.colorValue);
+                case SerializedPropertyType.Vector2: return property.vector2Value.ToString("G4");
+                case SerializedPropertyType.Vector3: return property.vector3Value.ToString("G4");
+                case SerializedPropertyType.Vector4: return property.vector4Value.ToString("G4");
+                case SerializedPropertyType.Quaternion: return property.quaternionValue.ToString("G4");
+                case SerializedPropertyType.ManagedReference: return property.managedReferenceValue == null ? "None" : ObjectNames.NicifyVariableName(property.managedReferenceValue.GetType().Name);
+                case SerializedPropertyType.Generic: return "—";
+                case SerializedPropertyType.AnimationCurve: return property.animationCurveValue.length + " keys";
+                case SerializedPropertyType.Gradient: return "Gradient";
+                default: return Convert.ToString(property.boxedValue, CultureInfo.InvariantCulture) ?? "—";
+            }
         }
 
         private void ApplyFilter()
@@ -377,7 +439,7 @@ namespace Anvelop.Components.Editor
         /// </summary>
         private void ApplySourceFilter()
         {
-            var previous = list.selectedItem as SourceCandidate;
+            var previous = (list.selectedItem as SourceCandidate)?.Asset;
             var query = (search.value ?? "").Trim();
             filteredSources.Clear();
             foreach (var candidate in sourceCandidates)
@@ -390,7 +452,7 @@ namespace Anvelop.Components.Editor
                 ? (left.HasComponent ? -1 : 1)
                 : StringComparer.OrdinalIgnoreCase.Compare(left.Asset.name, right.Asset.name));
             list.RefreshItems();
-            var selected = previous == null ? -1 : filteredSources.IndexOf(previous);
+            var selected = previous == null ? -1 : filteredSources.FindIndex(candidate => candidate.Asset == previous);
             if (selected < 0 && currentSource != null) selected = filteredSources.FindIndex(candidate => candidate.Asset == currentSource);
             if (selected < 0) selected = filteredSources.FindIndex(candidate => candidate.HasComponent);
             list.selectedIndex = selected;
