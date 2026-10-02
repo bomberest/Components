@@ -550,7 +550,7 @@ namespace Anvelop.Components.Tests
         }
 
         [UnityTest]
-        public IEnumerator AssetName_DoubleClickAndF2_RenameInline_CancelAndPreserveRowOrder()
+        public IEnumerator AssetName_DoubleClickOpensInspector_F2RenamesInline_CancelAndPreserveRowOrder()
         {
             var pin = Table.Q<Button>("pin:asset");
             if (pin.ClassListContains("acmp-column-pinned")) Click(pin);
@@ -562,6 +562,9 @@ namespace Anvelop.Components.Tests
             DoubleClick(AssetName(assets[3]));
             CollectionAssert.AreEqual(new[] { assets[3] }, Table.selectedItems,
                 "Double-clicking an asset name must leave only that asset selected.");
+            yield return WaitFor(() => Details.worldBound.width > 0 && Details.Query<Label>().ToList().Any(label => label.text == "Edit selection · 1 assets"));
+            Assert.IsNull(window.rootVisualElement.Q<TextField>("assetNameEditor"));
+            Table.Focus(); SendKey(Table, KeyCode.F2, '\0');
             yield return WaitFor(() => window.rootVisualElement.Q<TextField>("assetNameEditor")?.worldBound.width > 0);
             var input = window.rootVisualElement.Q<TextField>("assetNameEditor");
             Assert.AreSame(AssetName(assets[3]), input.parent);
@@ -607,6 +610,9 @@ namespace Anvelop.Components.Tests
             DoubleClick(pinnedName);
             CollectionAssert.AreEqual(new[] { assets[1] }, Table.selectedItems,
                 "Pinned asset names must forward the double-click to the table row.");
+            Assert.IsNull(window.rootVisualElement.Q<TextField>("assetNameEditor"));
+            Assert.IsTrue(Details.Query<Label>().ToList().Any(label => label.text == "Edit selection · 1 assets"));
+            Table.Focus(); SendKey(Table, KeyCode.F2, '\0');
             input = window.rootVisualElement.Q<TextField>("assetNameEditor");
             Assert.IsNotNull(input);
             var pinnedFocused = false;

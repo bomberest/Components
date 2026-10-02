@@ -669,7 +669,10 @@ namespace Anvelop.Components.Editor
             if (evt.button != 0 || !(label.userData is Object asset)) return;
             SelectInspectorTab(InspectorTab.Rows);
             if (evt.clickCount != 2) { BeginRowDrag(evt, asset); return; }
-            BeginAssetNameEdit(asset, label);
+            EndAssetNameEdit(true, false);
+            CancelRowDrag();
+            SetSelection(new[] { asset });
+            EditDetails(asset, null);
             _cellPointerCaptured = true;
             evt.StopImmediatePropagation(); evt.PreventDefault();
         }
