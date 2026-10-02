@@ -1318,3 +1318,20 @@
 .acmp-table-zoom-slider > .unity-slider-int { width: 100%; height: 18px; min-height: 0; margin: 0; }
 .acmp-table-window .acmp-table-zoom .unity-button.acmp-table-zoom-reset { width: 34px; height: 18px; min-height: 18px; margin: 0 0 0 4px; padding: 0 3px; border-width: 0; background-color: transparent; color: var(--acmp-muted); font-size: 10px; -unity-text-align: middle-center; }
 .acmp-table-window .acmp-table-zoom .unity-button.acmp-table-zoom-reset:hover { color: var(--acmp-accent); background-color: var(--acmp-hover); }
+
+.acmp-component-order-window > .unity-toolbar { flex-shrink: 0; }
+.acmp-component-order-window .unity-toolbar-search-field { flex-grow: 1; }
+.acmp-component-order-window > .unity-list-view { flex-grow: 1; min-height: 0; }
+.acmp-component-order-heading, .acmp-component-order-row { flex-direction: row; align-items: center; }
+.acmp-component-order-heading { height: 24px; padding: 0 6px 0 26px; flex-shrink: 0; border-bottom-width: 1px; border-bottom-color: var(--acmp-border); color: var(--acmp-muted); font-size: 11px; }
+.acmp-component-order-row { flex-grow: 1; min-width: 0; padding: 0 6px; font-size: 12px; }
+.acmp-component-order-row > .unity-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acmp-component-order-heading > .unity-label, .acmp-component-order-row > .unity-label { margin: 0; padding: 0 4px; }
+.acmp-component-order-name { flex-grow: 1; min-width: 0; }
+.acmp-component-order-group { width: 110px; flex-shrink: 0; color: var(--acmp-muted); font-size: 11px; }
+.acmp-component-order-value { width: 68px; flex-shrink: 0; margin: 0 4px 0 0; }
+.acmp-component-order-heading > .acmp-component-order-value { margin-right: 4px; }
+.acmp-component-order-default { width: 60px; flex-shrink: 0; color: var(--acmp-muted); -unity-text-align: middle-center; font-size: 11px; }
+.acmp-component-order-reset { width: 54px; flex-shrink: 0; margin: 0; padding: 0 4px; }
+.acmp-component-order-window .acmp-component-order-row > .unity-button { min-height: 22px; height: 22px; }
+.acmp-component-order-hint { flex-shrink: 0; margin: 0; padding: 6px 8px; font-size: 11px; }

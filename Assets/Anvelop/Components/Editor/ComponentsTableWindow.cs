@@ -97,6 +97,7 @@ namespace Anvelop.Components.Editor
             ComponentsTableExtensions.ToolbarChanged += RebuildToolbarButtons;
             ComponentsTableThemes.Changed += TableThemeChanged;
             ComponentTableSavedFilters.Changed += RefreshSavedFilters;
+            ComponentOrderSettings.Changed += ComponentOrderChanged;
         }
 
         private void OnDisable()
@@ -112,6 +113,7 @@ namespace Anvelop.Components.Editor
             ComponentsTableExtensions.ToolbarChanged -= RebuildToolbarButtons;
             ComponentsTableThemes.Changed -= TableThemeChanged;
             ComponentTableSavedFilters.Changed -= RefreshSavedFilters;
+            ComponentOrderSettings.Changed -= ComponentOrderChanged;
             _savedFiltersInteraction?.Cancel();
             CaptureCollapsedSavedFilterGroups();
             _savedFiltersList = null; _savedFiltersSplit = null;
@@ -135,6 +137,10 @@ namespace Anvelop.Components.Editor
         }
 
         private void ProjectChanged() { _assetTypesDirty = true; QueueRefresh(true); }
+        private void ComponentOrderChanged()
+        {
+            FinishViewEditing(false); _viewSave?.Pause(); ResetStructureCache(); QueueRefresh(false);
+        }
         private void ValuesChanged() => QueueRefresh(false);
         private void ObjectsChanged(ref ObjectChangeEventStream stream)
         {
@@ -518,8 +524,19 @@ namespace Anvelop.Components.Editor
             buffer.hideFlags = ComponentEditBuffer.BufferFlags;
             try
             {
-                foreach (var pair in samples.OrderBy(pair => pair.Key.Name, StringComparer.OrdinalIgnoreCase))
+                var ordered = samples.Select(pair =>
+                    {
+                        var sample = pair.Value;
+                        if (sample == null)
+                            try { sample = (IComponent)Activator.CreateInstance(pair.Key); }
+                            catch (Exception) { /* Keep broken references visible even if the component cannot be constructed. */ }
+                        return (type: pair.Key, value: pair.Value, orderSample: sample);
+                    })
+                    .OrderBy(pair => pair.orderSample, Comparer<IComponent>.Create(ComponentOrderSettings.instance.Compare))
+                    .ThenBy(pair => pair.type.FullName, StringComparer.Ordinal);
+                foreach (var item in ordered)
                 {
+                    var pair = new KeyValuePair<Type, IComponent>(item.type, item.value);
                     if (pair.Value == null) { specs.Add(new ColumnSpec(pair.Key, "", "Status", true)); continue; }
                     buffer.value = pair.Value;
                     using (var serialized = new SerializedObject(buffer))

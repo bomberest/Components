@@ -21,6 +21,7 @@ namespace Anvelop.Components.Editor
             public string Id, Name, ScriptGuid, ContainerPath, Query;
             public List<ViewColumn> Columns = new List<ViewColumn>();
             public List<string> Order = new List<string>();
+            public string ComponentOrder = "";
             public List<string> Pins = new List<string>();
             public bool PinAsset = true, Descending;
             public string Sort = "asset";
@@ -187,6 +188,7 @@ namespace Anvelop.Components.Editor
                 state.Width = column.width.value / TableScale; state.Visible = column.visible;
             }
             view.Order = new List<string>(_displayColumnKeys);
+            view.ComponentOrder = ComponentOrderSettings.instance.Fingerprint;
             view.Scroll = _table.Q<ScrollView>().scrollOffset / TableScale;
         }
 
@@ -258,7 +260,8 @@ namespace Anvelop.Components.Editor
                 if (state.Width > 0) column.width = Mathf.Clamp(state.Width * TableScale, column.minWidth.value, column.maxWidth.value);
                 column.visible = state.Visible;
             }
-            var desired = (view.Order ?? new List<string>()).Where(_displayColumnKeys.Contains)
+            var order = view.ComponentOrder == ComponentOrderSettings.instance.Fingerprint ? view.Order : null;
+            var desired = (order ?? new List<string>()).Where(_displayColumnKeys.Contains)
                 .Concat(_displayColumnKeys).Distinct().ToList();
             for (var index = 0; index < desired.Count; index++)
             {

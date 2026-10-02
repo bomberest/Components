@@ -240,7 +240,7 @@ namespace Anvelop.Components.Tests
                 var selection = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:Selection").menu.MenuItems();
                 Assert.IsInstanceOf<DropdownMenuSeparator>(selection[3]);
                 Assert.IsInstanceOf<DropdownMenuSeparator>(selection[6]);
-                CollectionAssert.AreEqual(new[] { "Visible columns…", "Unpin all columns" }, window.rootVisualElement.Q<ToolbarMenu>("tableMenu:Columns").menu.MenuItems().OfType<DropdownMenuAction>().Select(item => item.name));
+                CollectionAssert.AreEqual(new[] { "Visible columns…", "Unpin all columns", "Component order…" }, window.rootVisualElement.Q<ToolbarMenu>("tableMenu:Columns").menu.MenuItems().OfType<DropdownMenuAction>().Select(item => item.name));
                 var view = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:View").menu.MenuItems();
                 Assert.IsTrue(view.OfType<DropdownMenuAction>().All(item => item.name == "Console" || item.name == "Saved filters" || item.name.StartsWith("Theme/")
                     || item.name.StartsWith("Zoom/") || item.name.StartsWith("Cell alignment/") || item.name.StartsWith("Texture size/")));

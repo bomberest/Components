@@ -72,9 +72,9 @@ namespace Anvelop.Components.Editor
                     }
                 }
                 Rows = rows.Values.ToList();
-                Rows.Sort((a, b) => Container.Compare(a.Sample, b.Sample));
+                Rows.Sort((a, b) => ComponentOrderSettings.instance.CompareWithinGroups(a.Sample, b.Sample));
                 Errors = string.Join("\n", errors);
-                Signature = signature.Append(Errors).ToString();
+                Signature = signature.Append(Errors).Append(ComponentOrderSettings.Revision).ToString();
             }
         }
 
@@ -376,6 +376,7 @@ namespace Anvelop.Components.Editor
             {
                 Undo.undoRedoPerformed += UndoRedo;
                 EditorApplication.projectChanged += QueueRefresh;
+                ComponentOrderSettings.Changed += QueueRefresh;
                 ObjectChangeEvents.changesPublished += Changed;
                 QueueRefresh();
             });
@@ -383,6 +384,7 @@ namespace Anvelop.Components.Editor
             {
                 Undo.undoRedoPerformed -= UndoRedo;
                 EditorApplication.projectChanged -= QueueRefresh;
+                ComponentOrderSettings.Changed -= QueueRefresh;
                 ObjectChangeEvents.changesPublished -= Changed;
                 Clear();
                 pending = false;

@@ -157,7 +157,7 @@ namespace Anvelop.Components.Editor
             {
                 var value = list.GetArrayElementAtIndex(i).managedReferenceValue as IComponent;
                 var target = i;
-                while (target > 0 && Container.Compare(value,
+                while (target > 0 && ComponentOrderSettings.instance.CompareWithinGroups(value,
                     list.GetArrayElementAtIndex(target - 1).managedReferenceValue as IComponent) < 0)
                     target--;
                 if (target == i) continue;

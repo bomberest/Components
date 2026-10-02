@@ -345,6 +345,7 @@ namespace Anvelop.Components.Editor
             root.RegisterCallback<AttachToPanelEvent>(_ =>
             {
                 EditorApplication.projectChanged += QueueRefresh;
+                ComponentOrderSettings.Changed += QueueRefresh;
                 Undo.undoRedoPerformed += QueueRefresh;
                 ObjectChangeEvents.changesPublished += OnProfileChanged;
                 ComponentsEditorUI.ApplyTheme(root);
@@ -353,6 +354,7 @@ namespace Anvelop.Components.Editor
             root.RegisterCallback<DetachFromPanelEvent>(_ =>
             {
                 EditorApplication.projectChanged -= QueueRefresh;
+                ComponentOrderSettings.Changed -= QueueRefresh;
                 Undo.undoRedoPerformed -= QueueRefresh;
                 ObjectChangeEvents.changesPublished -= OnProfileChanged;
             });

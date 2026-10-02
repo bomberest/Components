@@ -19,7 +19,7 @@ namespace Anvelop.Components.Editor
         {
             "File/Refresh", "File/Export selected rows as TSV", "File/Export all visible rows as TSV", "Edit/Undo", "Edit/Redo", "Edit/Copy", "Edit/Paste",
             "Selection/All assets", "Selection/No assets", "Selection/Invert assets", "Selection/Clear cells",
-            "Selection/Select in Project", "Selection/Select column", "Columns/Visible columns…", "Columns/Unpin all columns", "View/Console", "View/Saved filters", "File/Save current filter…", "Help/Table controls",
+            "Selection/Select in Project", "Selection/Select column", "Columns/Visible columns…", "Columns/Unpin all columns", "Columns/Component order…", "View/Console", "View/Saved filters", "File/Save current filter…", "Help/Table controls",
             "Tabs/Show tab bar", "Tabs/Tab width…", "Tabs/New tab", "Tabs/Rename tab…", "Tabs/Close tab"
         }.Concat(BuiltInCellCommands().Select(command => command.Path))
             .Concat(new[] { 80, 90, 100, 110, 120 }.Select(percent => "View/Zoom/" + percent + "%"))
@@ -55,6 +55,7 @@ namespace Anvelop.Components.Editor
             yield return new ComponentsTableExtensions.Command("Columns/Visible columns…", _ => ShowColumnVisibilityPopup(_menuBar.Q<ToolbarMenu>("tableMenu:Columns").worldBound),
                 _ => _table != null && _table.columns.Count > 0, 0, false, "visibility");
             yield return new ComponentsTableExtensions.Command("Columns/Unpin all columns", _ => ClearColumnPins(), _ => _pinAssetNames || _pinnedColumnKeys.Count > 0, 1, section: "pins");
+            yield return new ComponentsTableExtensions.Command("Columns/Component order…", _ => ComponentOrderWindow.OpenWindow(), null, 2, false, "order");
             yield return new ComponentsTableExtensions.Command("View/Console", _ => ShowConsole(!_showConsole), null, 0, false, "panels");
             yield return new ComponentsTableExtensions.Command("View/Saved filters", _ => SetSavedFiltersVisible(!_showSavedFilters), null, 1, false, "panels");
             foreach (var command in TablePresentationCommands()) yield return command;
