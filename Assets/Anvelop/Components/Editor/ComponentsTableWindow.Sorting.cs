@@ -13,6 +13,10 @@ namespace Anvelop.Components.Editor
     {
         [SerializeField] private string _sortColumn = "asset";
         [SerializeField] private bool _sortDescending;
+        private readonly List<Object> _rowOrder = new List<Object>();
+        private Type _rowOrderType;
+        private string _rowOrderContainer;
+        private bool _sortRowsRequested = true;
 
         private readonly struct SortValue
         {
@@ -25,8 +29,25 @@ namespace Anvelop.Components.Editor
         {
             _sortDescending = _sortColumn == key && !_sortDescending;
             _sortColumn = key;
+            _sortRowsRequested = true;
             ApplyFilter();
             _table.Focus();
+        }
+
+        private void UpdateRowOrder()
+        {
+            if (_rowOrderType != AssetType || _rowOrderContainer != _containerPath)
+            {
+                _rowOrder.Clear(); _sortRowsRequested = true;
+                _rowOrderType = AssetType; _rowOrderContainer = _containerPath;
+            }
+            var assets = new HashSet<Object>(_assets);
+            _rowOrder.RemoveAll(asset => asset == null || !assets.Contains(asset));
+            var existing = new HashSet<Object>(_rowOrder);
+            _rowOrder.AddRange(_assets.Where(asset => !existing.Contains(asset)));
+            if (_sortColumn != "asset" && !_columnFields.ContainsKey(_sortColumn)) _sortRowsRequested = true;
+            if (!_sortRowsRequested) return;
+            SortRows(_rowOrder); _sortRowsRequested = false;
         }
 
         private void SortRows(List<Object> rows)
@@ -145,7 +166,7 @@ namespace Anvelop.Components.Editor
             button.text = active ? (_sortDescending ? "↓" : "↑") : "↕";
             button.EnableInClassList("acmp-column-sorted", active);
             button.tooltip = active
-                ? $"Sorted by {title} {(_sortDescending ? "descending" : "ascending")}. Click to reverse."
+                ? $"Last sort: {title} {(_sortDescending ? "descending" : "ascending")}. Click to reverse; Refresh reapplies this sort."
                 : "Sort by " + title + " ascending";
         }
 

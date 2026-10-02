@@ -57,7 +57,7 @@ namespace Anvelop.Components.Editor
         /// Compute values for every selected cell before writing. Returns null on success or an error.
         /// The callback must only compute a value, without changing assets. Return the same boxed
         /// type as TryGetValue (Unity boxes enum values as their underlying numeric value).
-        /// Shared/read-only cells and constraint violations reject the entire edit; Undo is grouped.
+        /// Shared/read-only cells and constraint violations reject the entire edit. Component edits use grouped Undo.
         /// </summary>
         public string SetSelectedValues(Func<ComponentsTableCellContext, object> value)
         {
@@ -92,6 +92,7 @@ namespace Anvelop.Components.Editor
         public Object Owner => Target.Owner;
         public Type ComponentType => Target.ComponentType;
         public string PropertyPath => Target.Path;
+        public bool IsAssetName => Target.IsAssetName;
         public Type ValueType => ComponentTableCells.FieldType(Target);
         public bool CanEdit => ComponentTableCells.CanSelect(Target, containerPath);
 

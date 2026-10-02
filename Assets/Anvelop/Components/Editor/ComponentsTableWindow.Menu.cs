@@ -19,7 +19,7 @@ namespace Anvelop.Components.Editor
         {
             "File/Refresh", "File/Export selected rows as TSV", "File/Export all visible rows as TSV", "Edit/Undo", "Edit/Redo", "Edit/Copy", "Edit/Paste",
             "Selection/All assets", "Selection/No assets", "Selection/Invert assets", "Selection/Clear cells",
-            "Selection/Select in Project", "Selection/Select column", "Columns/Visible columns…", "Columns/Unpin all columns", "Columns/Component order…", "View/Console", "View/Saved filters", "File/Save current filter…", "Help/Table controls",
+            "Selection/Select in Project", "Selection/Duplicate assets", "Selection/Rename…", "Selection/Delete assets…", "Selection/Select column", "Columns/Visible columns…", "Columns/Unpin all columns", "Columns/Component order…", "View/Console", "View/Saved filters", "File/Save current filter…", "Help/Table controls",
             "Tabs/Show tab bar", "Tabs/Tab width…", "Tabs/New tab", "Tabs/Rename tab…", "Tabs/Close tab"
         }.Concat(BuiltInCellCommands().Select(command => command.Path))
             .Concat(new[] { 80, 90, 100, 110, 120 }.Select(percent => "View/Zoom/" + percent + "%"))
@@ -35,7 +35,7 @@ namespace Anvelop.Components.Editor
 
         private IEnumerable<ComponentsTableExtensions.Command> BuiltInCommands()
         {
-            yield return new ComponentsTableExtensions.Command("File/Refresh", _ => Refresh(true), null, 0, section: "refresh");
+            yield return new ComponentsTableExtensions.Command("File/Refresh", _ => Refresh(true, true), null, 0, section: "refresh");
             yield return new ComponentsTableExtensions.Command("File/Save current filter…", _ => EditSavedFilter(), _ => CanSaveCurrentFilter, 5, false, "filters");
             yield return new ComponentsTableExtensions.Command("File/Export selected rows as TSV", _ => ExportRows(true),
                 context => context.SelectedAssets.Any(asset => context.VisibleAssets.Contains(asset)), 10, false, "export");
@@ -52,6 +52,12 @@ namespace Anvelop.Components.Editor
             yield return new ComponentsTableExtensions.Command("Selection/Select column", _ => SelectCellColumn(), context => context.SelectedCells.Count > 0, 11, section: "cells");
             foreach (var command in BuiltInCellCommands()) yield return command;
             yield return new ComponentsTableExtensions.Command("Selection/Select in Project", _ => Selection.objects = _selected.ToArray(), context => context.SelectedAssets.Count > 0, 20, section: "project");
+            yield return new ComponentsTableExtensions.Command("Selection/Duplicate assets", context => DuplicateAssets(context.SelectedAssets),
+                context => CanDuplicateAssets(context.SelectedAssets), 21, false, "project");
+            yield return new ComponentsTableExtensions.Command("Selection/Rename…", context => OpenAssetAction(context.SelectedAssets, ComponentTableAssetAction.Rename),
+                context => context.SelectedAssets.Count == 1 && ComponentTableAssetActions.CanModify(context.SelectedAssets), 22, false, "project");
+            yield return new ComponentsTableExtensions.Command("Selection/Delete assets…", context => OpenAssetAction(context.SelectedAssets, ComponentTableAssetAction.Delete),
+                context => ComponentTableAssetActions.CanModify(context.SelectedAssets), 30, false, "delete");
             yield return new ComponentsTableExtensions.Command("Columns/Visible columns…", _ => ShowColumnVisibilityPopup(_menuBar.Q<ToolbarMenu>("tableMenu:Columns").worldBound),
                 _ => _table != null && _table.columns.Count > 0, 0, false, "visibility");
             yield return new ComponentsTableExtensions.Command("Columns/Unpin all columns", _ => ClearColumnPins(), _ => _pinAssetNames || _pinnedColumnKeys.Count > 0, 1, section: "pins");
@@ -110,6 +116,7 @@ namespace Anvelop.Components.Editor
 
         private DropdownMenuAction.Status MenuCommandStatus(ComponentsTableExtensions.Command command)
         {
+            if (IsMathCommand(command) && AssetNameSelection(CommandContext(command, null))) return DropdownMenuAction.Status.Hidden;
             if (!CanExecuteMenuCommand(command)) return DropdownMenuAction.Status.Disabled;
             return command.Path == ComponentsTableThemes.MenuPrefix + ComponentsTableThemes.Current.Label
                 || TablePresentationCommandChecked(command.Path)
@@ -148,7 +155,8 @@ namespace Anvelop.Components.Editor
         {
             try
             {
-                context = context ?? GetContext();
+                context = CommandContext(command, context);
+                if (IsMathCommand(command) && AssetNameSelection(context)) return false;
                 return (!command.CellCommand || context.SelectedCells.Count > 0)
                     && (command.Validate == null || command.Validate(context));
             }
@@ -157,7 +165,7 @@ namespace Anvelop.Components.Editor
 
         private void ExecuteMenuCommand(ComponentsTableExtensions.Command command, ComponentsTableContext context = null)
         {
-            context = context ?? GetContext();
+            context = CommandContext(command, context);
             if (!CanExecuteMenuCommand(command, context)) return;
             try { command.Execute(context); }
             catch (Exception exception)
@@ -168,6 +176,16 @@ namespace Anvelop.Components.Editor
             finally { if (command.RefreshAfterExecute) QueueRefresh(false); }
         }
 
+        private ComponentsTableContext CommandContext(ComponentsTableExtensions.Command command, ComponentsTableContext context)
+        {
+            context = context ?? GetContext();
+            return command.CellCommand && context.SelectedCells.Count == 0 ? AssetNamesContext(context.SelectedAssets) : context;
+        }
+
+        private static bool IsMathCommand(ComponentsTableExtensions.Command command) => command.Path.StartsWith("Selection/Math/", StringComparison.Ordinal);
+        private static bool AssetNameSelection(ComponentsTableContext context) => context.SelectedCells.Count > 0
+            ? context.SelectedCells.All(cell => cell.IsAssetName) : context.SelectedAssets.Count > 0;
+
         private ComponentsTableContext CellMenuContext(ComponentTableCell cell) =>
             _selectedCells.Any(selected => selected.Key == cell.Key) ? GetContext()
                 : new ComponentsTableContext(this, AssetType, _containerPath, _assets, _visible, _selected, new[] { cell });
@@ -177,6 +195,7 @@ namespace Anvelop.Components.Editor
         private void BuildCellCommandsMenu(DropdownMenu menu, ComponentTableCell cell)
         {
             foreach (var command in BuiltInCellCommands().Concat(ComponentsTableExtensions.RegisteredCellCommands)
+                .Where(command => !cell.IsAssetName || !IsMathCommand(command))
                 .OrderBy(item => item.Priority).ThenBy(item => item.Path, StringComparer.Ordinal))
                 menu.AppendAction(command.Path.Substring("Selection/".Length),
                     _ =>

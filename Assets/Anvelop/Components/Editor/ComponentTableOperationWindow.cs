@@ -57,12 +57,15 @@ namespace Anvelop.Components.Editor
             root.UnregisterCallback<KeyDownEvent>(CloseOnEscape); root.RegisterCallback<KeyDownEvent>(CloseOnEscape);
             var header = new VisualElement(); header.AddToClassList("acmp-operation-header"); root.Add(header);
             header.Add(ComponentsEditorUI.Text(Title(parameters.Operation), "acmp-operation-title"));
-            var selection = ComponentsEditorUI.Text($"{context.SelectedCells.Count} selected {(ComponentTableOperations.IsText(parameters.Operation) ? "text" : "numeric")} cells", "acmp-muted");
+            var assetNames = context.SelectedCells.All(cell => cell.IsAssetName);
+            var selection = ComponentsEditorUI.Text(assetNames ? $"{context.SelectedCells.Count} selected asset names"
+                : $"{context.SelectedCells.Count} selected {(ComponentTableOperations.IsText(parameters.Operation) ? "text" : "numeric")} cells", "acmp-muted");
             selection.tooltip = "Changes apply to the selection captured when this window opened."; header.Add(selection);
             var body = new ScrollView { name = "operationBody" }; body.AddToClassList("acmp-operation-body"); root.Add(body);
             body.contentContainer.AddToClassList("acmp-operation-content");
             var form = new VisualElement { name = "operationParameters" }; form.AddToClassList("acmp-operation-form"); body.Add(form);
             ConfigureInputs(form);
+            if (assetNames) form.Add(ComponentsEditorUI.Text("File extensions stay unchanged. Conflicts receive (2), (3)…", "acmp-muted"));
             if (!ComponentTableOperations.IsText(parameters.Operation) && context.SelectedCells.Any(cell => cell.TryGetValue(out var value) && !ComponentTableOperations.Floating(value)))
             {
                 var hint = ComponentsEditorUI.Text("Integer cells round to whole numbers.", "acmp-muted");
@@ -166,7 +169,8 @@ namespace Anvelop.Components.Editor
                 var cell = context.SelectedCells[index];
                 var owner = new VisualElement(); owner.AddToClassList("acmp-operation-owner"); row.Add(owner);
                 var name = ComponentsEditorUI.Text(cell.Owner.name); name.tooltip = cell.Owner.name; owner.Add(name);
-                var field = ComponentsEditorUI.Text(ObjectNames.NicifyVariableName(cell.ComponentType.Name) + " · " + ObjectNames.NicifyVariableName(cell.PropertyPath), "acmp-muted");
+                var field = ComponentsEditorUI.Text(cell.IsAssetName ? AssetDatabase.GetAssetPath(cell.Owner)
+                    : ObjectNames.NicifyVariableName(cell.ComponentType.Name) + " · " + ObjectNames.NicifyVariableName(cell.PropertyPath), "acmp-muted");
                 field.tooltip = field.text; owner.Add(field);
                 row.Add(PreviewValue(plan.Before[index], false)); row.Add(PreviewValue(plan.After[index], !Equals(plan.Before[index], plan.After[index])));
             }

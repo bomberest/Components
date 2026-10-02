@@ -102,6 +102,7 @@ namespace Anvelop.Components.Editor
 
         private void OnDisable()
         {
+            EndAssetNameEdit(false, false);
             SaveActiveView(); _viewSave?.Pause(); _viewSave = null;
             _viewTabsInteraction?.Cancel(); _viewTabsScroll = null;
             ReleaseConsoleViews();
@@ -164,6 +165,7 @@ namespace Anvelop.Components.Editor
 
         public void CreateGUI()
         {
+            EndAssetNameEdit(false, false);
             SaveActiveView(); _viewSave?.Pause(); _viewSave = null;
             _viewTabsInteraction?.Cancel(); _restoreViewColumns = true;
             _savedFiltersInteraction?.Cancel();
@@ -217,7 +219,7 @@ namespace Anvelop.Components.Editor
             { tooltip = "Components field · Choose which container to display when the asset has several." };
             _containers.AddToClassList("acmp-table-container");
             _menuTools.Add(_containers);
-            var refresh = ComponentsEditorUI.Button("Refresh", () => Refresh(true));
+            var refresh = ComponentsEditorUI.Button("Refresh", () => Refresh(true, true));
             refresh.name = "tableRefresh";
             _menuTools.Add(refresh);
             _extensionToolbar = new VisualElement { name = "tableToolbarExtensions" };
@@ -395,8 +397,9 @@ namespace Anvelop.Components.Editor
             RefreshSavedFilters();
         }
 
-        internal void Refresh(bool rescan)
+        internal void Refresh(bool rescan, bool sort = false)
         {
+            _sortRowsRequested |= sort;
             if (_table == null) return;
             // Column surgery rebinds cells repeatedly; a re-entrant refresh would run
             // against a half-built header, so it is deferred to the next tick.
@@ -482,6 +485,12 @@ namespace Anvelop.Components.Editor
                 if (!cell.Bound) continue;
                 else if (changed.Contains(cell.Target.Owner)) cell.Rebuild();
                 else cell.Sync();
+            foreach (var pair in _pinnedRows)
+                if (pair.Key.userData is Object asset && asset != null)
+                {
+                    pair.Key.text = asset.name; pair.Key.tooltip = AssetDatabase.GetAssetPath(asset);
+                    pair.Value.text = pair.Key.text; pair.Value.tooltip = pair.Key.tooltip;
+                }
             ApplyFilter(false);
         }
 
@@ -589,14 +598,17 @@ namespace Anvelop.Components.Editor
                     bindCell = (element, index) =>
                     {
                         if (_suppressCellBinding) return;
+                        if (_renamingAsset != null && _renamingAsset != _visible[index]) CancelAssetNameEdit((Label)element);
                         ((Label)element).text = _visible[index].name;
                         element.EnableInClassList("acmp-table-row-alternate", index % 2 != 0);
                         element.tooltip = AssetDatabase.GetAssetPath(_visible[index]);
                         element.userData = _visible[index];
                         QueueGroupLayout();
                     },
+                    unbindCell = (element, _) => CancelAssetNameEdit((Label)element),
                     destroyCell = element =>
                     {
+                        CancelAssetNameEdit((Label)element);
                         if (_pinnedRows.TryGetValue((Label)element, out var pinned)) pinned.RemoveFromHierarchy();
                         _pinnedRows.Remove((Label)element);
                     }
@@ -653,24 +665,13 @@ namespace Anvelop.Components.Editor
 
         private void AssetNamePointerDown(PointerDownEvent evt, Label label)
         {
+            if (evt.target is VisualElement target && _assetRenameInput != null && (target == _assetRenameInput || _assetRenameInput.Contains(target))) return;
             if (evt.button != 0 || !(label.userData is Object asset)) return;
-            // Any click on a name targets the row inspector; a double click opens it.
             SelectInspectorTab(InspectorTab.Rows);
             if (evt.clickCount != 2) { BeginRowDrag(evt, asset); return; }
-            OpenInspector(asset);
-            evt.StopPropagation();
-        }
-
-        private void OpenInspector(Object asset)
-        {
-            if (asset == null) return;
-            var key = _detailsKey;
-            SetSelection(new[] { asset });
-            SetInspectorVisible(true);
-            ShowDetails();
-            // Only a pane that changed its content should jump back to the top.
-            if (_detailsKey == key) return;
-            _details?.schedule.Execute(() => { if (_details != null) _details.scrollOffset = Vector2.zero; });
+            BeginAssetNameEdit(asset, label);
+            _cellPointerCaptured = true;
+            evt.StopImmediatePropagation(); evt.PreventDefault();
         }
 
         private void UpdatePinnedNames()
@@ -832,8 +833,8 @@ namespace Anvelop.Components.Editor
         private void ApplyFilter(bool rebuild = false)
         {
             var filter = ComponentTableFilter.Compile(_query, _containerPath, _columnFields.Values, HasMissingRequiredComponents);
-            var filtered = _assets.Where(asset => filter.Matches(asset, AssetDatabase.GetAssetPath(asset))).ToList();
-            SortRows(filtered);
+            UpdateRowOrder();
+            var filtered = _rowOrder.Where(asset => filter.Matches(asset, AssetDatabase.GetAssetPath(asset))).ToList();
             if (_filterHint != null)
             {
                 _filterHint.text = filter.MissingRequiredOnly && _requiredComponents.Count == 0
@@ -844,6 +845,7 @@ namespace Anvelop.Components.Editor
             _changingSelection = true;
             if (changed || rebuild)
             {
+                EndAssetNameEdit(false, false);
                 CancelRowDrag();
                 if (_cells.Any(cell => cell.Editing))
                 {

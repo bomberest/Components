@@ -218,6 +218,7 @@ namespace Anvelop.Components.Editor
             _containerPath = view.ContainerPath; _query = view.Query ?? "";
             _pinnedColumnKeys = new List<string>(view.Pins ?? new List<string>()); _pinAssetNames = view.PinAsset;
             _sortColumn = view.Sort ?? "asset"; _sortDescending = view.Descending;
+            _sortRowsRequested = true;
             _restoreViewColumns = true;
         }
 
@@ -244,6 +245,7 @@ namespace Anvelop.Components.Editor
 
         private void FinishViewEditing(bool focusTable = true)
         {
+            EndAssetNameEdit(true, false);
             if (focusTable) _table?.Focus();
             foreach (var cell in _cells.Where(cell => cell.Editing).ToArray()) cell.EndEdit();
         }

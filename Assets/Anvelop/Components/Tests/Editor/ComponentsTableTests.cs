@@ -49,6 +49,8 @@ namespace Anvelop.Components.Tests
         private bool hadSimpleViewPreference;
         private bool previousSimpleView;
         private string folder;
+        private bool hadViewsPreference;
+        private string previousViews;
         private WeaponAsset[] assets;
         private ComponentsTableWindow window;
         private MultiColumnListView Table => window.rootVisualElement.Q<MultiColumnListView>();
@@ -62,6 +64,9 @@ namespace Anvelop.Components.Tests
             hadSimpleViewPreference = EditorPrefs.HasKey(ComponentsTableWindow.SimpleViewPreferenceKey);
             previousSimpleView = EditorPrefs.GetBool(ComponentsTableWindow.SimpleViewPreferenceKey);
             EditorPrefs.SetBool(ComponentsTableWindow.SimpleViewPreferenceKey, false);
+            hadViewsPreference = EditorPrefs.HasKey(ComponentsTableWindow.ViewsPreferenceKey);
+            previousViews = EditorPrefs.GetString(ComponentsTableWindow.ViewsPreferenceKey);
+            EditorPrefs.DeleteKey(ComponentsTableWindow.ViewsPreferenceKey);
             var name = "TableTest_" + Guid.NewGuid().ToString("N");
             folder = "Assets/" + name;
             AssetDatabase.CreateFolder("Assets", name);
@@ -83,6 +88,8 @@ namespace Anvelop.Components.Tests
         public void TearDown()
         {
             if (window != null) window.Close();
+            if (hadViewsPreference) EditorPrefs.SetString(ComponentsTableWindow.ViewsPreferenceKey, previousViews);
+            else EditorPrefs.DeleteKey(ComponentsTableWindow.ViewsPreferenceKey);
             if (hadSimpleViewPreference) EditorPrefs.SetBool(ComponentsTableWindow.SimpleViewPreferenceKey, previousSimpleView);
             else EditorPrefs.DeleteKey(ComponentsTableWindow.SimpleViewPreferenceKey);
             if (folder != null) AssetDatabase.DeleteAsset(folder);
@@ -363,10 +370,10 @@ namespace Anvelop.Components.Tests
         }
 
         [UnityTest]
-        public IEnumerator Sorting_NativeView_PreservesTargetsAndUpdatesAfterEdit() => ExerciseSorting(false);
+        public IEnumerator Sorting_NativeView_PreservesTargetsAndRowOrderAfterEdit() => ExerciseSorting(false);
 
         [UnityTest]
-        public IEnumerator Sorting_SimpleView_PreservesTargetsAndUpdatesAfterEdit() => ExerciseSorting(true);
+        public IEnumerator Sorting_SimpleView_PreservesTargetsAndRowOrderAfterEdit() => ExerciseSorting(true);
 
         private IEnumerator ExerciseSorting(bool simple)
         {
@@ -383,7 +390,7 @@ namespace Anvelop.Components.Tests
             AssetDatabase.CreateAsset(source, folder + "/Shared.asset");
             ComponentEditorOperations.FromAsset(new Object[] { assets[3] }, "_components", typeof(Cost), source, true, true);
             window.rootVisualElement.Q<ToolbarToggle>("simpleView").value = simple;
-            window.Refresh(false);
+            window.Refresh(false, true);
             yield return WaitFor(() => Sorted(1, 2, 3, 5, 4, 0) && Table.Q<Button>("sort:asset")?.worldBound.width > 0);
             Assert.AreEqual("↑", Table.Q<Button>("sort:asset").text);
             foreach (var column in Table.columns.Where(column => column.visible))
@@ -403,11 +410,17 @@ namespace Anvelop.Components.Tests
             SendKey(Table, KeyCode.F2, '\0');
             yield return WaitFor(() => CostCell(assets[0])?.Q<IntegerField>()?.worldBound.width > 0);
             CostCell(assets[0]).Q<IntegerField>().value = 150;
-            yield return WaitFor(() => Amount(assets[0]) == 150 && Sorted(0, 4, 3, 1, 2, 5));
+            yield return WaitFor(() => Amount(assets[0]) == 150);
+            yield return new WaitForSecondsRealtime(.3f);
+            Assert.IsTrue(Sorted(4, 0, 3, 1, 2, 5), "Edited rows must stay in place.");
+            Click(window.rootVisualElement.Q<Button>("tableRefresh"));
+            yield return WaitFor(() => Sorted(0, 4, 3, 1, 2, 5));
             CollectionAssert.AreEquivalent(new[] { assets[0] }, Table.selectedItems);
             Assert.AreEqual(3, Amount(assets[1])); Assert.AreEqual(40, Amount(assets[4])); Assert.AreEqual(10, Amount(assets[3]));
             Undo.FlushUndoRecordObjects(); Undo.PerformUndo();
-            yield return WaitFor(() => Amount(assets[0]) == 20 && Sorted(4, 0, 3, 1, 2, 5));
+            yield return WaitFor(() => Amount(assets[0]) == 20);
+            yield return new WaitForSecondsRealtime(.3f);
+            Assert.IsTrue(Sorted(0, 4, 3, 1, 2, 5), "Undo must keep the current row order too.");
             Filter.value = folder + " beta";
             yield return WaitFor(() => Sorted(3, 2));
             Assert.IsEmpty(window.GetContext().SelectedCells);
@@ -438,7 +451,7 @@ namespace Anvelop.Components.Tests
         {
             var names = new[] { "w 109", "w 11", "w 111", "w 2", "w 01", "w 1" };
             for (var i = 0; i < assets.Length; i++) { assets[i].name = names[i]; EditorUtility.SetDirty(assets[i]); }
-            window.Refresh(false);
+            window.Refresh(false, true);
             yield return WaitFor(() => Sorted(5, 4, 3, 1, 0, 2) && Table.Q<Button>("sort:asset")?.worldBound.width > 0);
             Click(Table.Q<Button>("sort:asset"));
             yield return WaitFor(() => Sorted(2, 0, 1, 3, 4, 5));
@@ -537,33 +550,56 @@ namespace Anvelop.Components.Tests
         }
 
         [UnityTest]
-        public IEnumerator AssetNameDoubleClick_OpensInspectorForThatAssetAlone()
+        public IEnumerator AssetName_DoubleClickAndF2_RenameInline_CancelAndPreserveRowOrder()
         {
+            var pin = Table.Q<Button>("pin:asset");
+            if (pin.ClassListContains("acmp-column-pinned")) Click(pin);
+            yield return WaitFor(() => !Table.Q<Button>("pin:asset").ClassListContains("acmp-column-pinned"));
             SelectMenu("All assets");
             Assert.AreEqual(6, Table.selectedIndices.Count());
             yield return WaitFor(() => AssetName(assets[3])?.worldBound.width > 0);
+            var before = AssetDatabase.GetAssetPath(assets[3]); var guid = AssetDatabase.AssetPathToGUID(before);
             DoubleClick(AssetName(assets[3]));
             CollectionAssert.AreEqual(new[] { assets[3] }, Table.selectedItems,
                 "Double-clicking an asset name must leave only that asset selected.");
-            var toggle = window.rootVisualElement.Q<Button>("showInspector");
-            Assert.IsTrue(toggle.ClassListContains("acmp-inspector-open"), "The Inspector pane must open.");
-            IntegerField amount = null;
-            yield return WaitFor(() =>
-            {
-                var row = Details.Query<VisualElement>(className: "acmp-row").ToList()
-                    .FirstOrDefault(element => element.userData as Type == typeof(Cost));
-                if (row?.Q<Foldout>() is Foldout foldout) foldout.value = true;
-                return (amount = row?.Q<IntegerField>()) != null;
-            });
-            yield return WaitFor(() => amount.value == 3);
-            Assert.IsFalse(amount.showMixedValue, "The Inspector must show the double-clicked asset only, not the previous group.");
+            yield return WaitFor(() => window.rootVisualElement.Q<TextField>("assetNameEditor")?.worldBound.width > 0);
+            var input = window.rootVisualElement.Q<TextField>("assetNameEditor");
+            Assert.AreSame(AssetName(assets[3]), input.parent);
+            Assert.LessOrEqual(input.worldBound.xMax, input.parent.worldBound.xMax);
+            input.value = assets[0].name;
+            SendKey(input, KeyCode.Return, '\n');
+            Assert.IsTrue(input.ClassListContains("acmp-asset-name-error"));
+            Assert.AreEqual(before, AssetDatabase.GetAssetPath(assets[3]));
+            input.value = "Renamed config";
+            SendKey(input, KeyCode.Return, '\n');
+            yield return WaitFor(() => assets[3].name == "Renamed config" && window.rootVisualElement.Q<TextField>("assetNameEditor") == null);
+            Assert.AreEqual(guid, AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(assets[3])));
+            Assert.IsTrue(Sorted(0, 1, 2, 3, 4, 5));
+            Assert.AreEqual("Renamed config", AssetName(assets[3]).text);
+            Table.SetSelection(new[] { Table.itemsSource.IndexOf(assets[0]) });
+            SendKey(Table, KeyCode.F2, '\0');
+            yield return WaitFor(() => window.rootVisualElement.Q<TextField>("assetNameEditor") != null);
+            input = window.rootVisualElement.Q<TextField>("assetNameEditor"); input.value = "Cancelled";
+            SendKey(input, KeyCode.Escape, '\0');
+            Assert.IsNull(window.rootVisualElement.Q<TextField>("assetNameEditor"));
+            Assert.AreEqual("GroupA0", assets[0].name);
+            CollectionAssert.AreEqual(new[] { assets[0] }, Table.selectedItems);
+            SendKey(Table, KeyCode.F2, '\0');
+            var focused = false;
+            input = window.rootVisualElement.Q<TextField>("assetNameEditor");
+            Assert.IsNotNull(input);
+            input.RegisterCallback<FocusInEvent>(_ => focused = true);
+            yield return WaitFor(() => focused);
+            input = window.rootVisualElement.Q<TextField>("assetNameEditor"); input.value = "Blurred name";
+            Filter.Q("unity-text-input")?.Q<TextElement>()?.Focus();
+            yield return WaitFor(() => assets[0].name == "Blurred name" && window.rootVisualElement.Q<TextField>("assetNameEditor") == null);
             var scroll = Table.Q<ScrollView>();
-            var pin = Table.Q<Button>("pin:asset");
+            pin = Table.Q<Button>("pin:asset");
             if (!pin.ClassListContains("acmp-column-pinned")) Click(pin);
             yield return WaitFor(() => Table.Q<Button>("pin:asset").ClassListContains("acmp-column-pinned"));
             foreach (var column in Table.columns) column.width = 500;
-            yield return WaitFor(() => scroll.horizontalScroller.highValue > 450);
-            scroll.horizontalScroller.value = 450;
+            yield return WaitFor(() => scroll.horizontalScroller.highValue > 100);
+            scroll.horizontalScroller.value = 100;
             var pinned = window.rootVisualElement.Q("pinnedAssetNames");
             yield return WaitFor(() => !pinned.ClassListContains("acmp-hidden"));
             yield return null; yield return null;
@@ -571,6 +607,29 @@ namespace Anvelop.Components.Tests
             DoubleClick(pinnedName);
             CollectionAssert.AreEqual(new[] { assets[1] }, Table.selectedItems,
                 "Pinned asset names must forward the double-click to the table row.");
+            input = window.rootVisualElement.Q<TextField>("assetNameEditor");
+            Assert.IsNotNull(input);
+            var pinnedFocused = false;
+            input.RegisterCallback<FocusInEvent>(_ => pinnedFocused = true);
+            yield return WaitFor(() => pinnedFocused && input.worldBound.width > 0);
+            Assert.AreSame(pinnedName, input.parent);
+            input.value = "Renamed pinned"; SendKey(input, KeyCode.Return, '\n');
+            yield return WaitFor(() => assets[1].name == "Renamed pinned" && pinnedName.text == "Renamed pinned");
+            Assert.IsTrue(Sorted(0, 1, 2, 3, 4, 5));
+        }
+
+        [UnityTest]
+        public IEnumerator AssetName_FilterRecyclingCancelsTheDraft_AndCannotRenameAnotherRow()
+        {
+            yield return WaitFor(() => AssetName(assets[0])?.worldBound.width > 0);
+            Table.SetSelection(new[] { Table.itemsSource.IndexOf(assets[0]) });
+            Table.Focus();
+            SendKey(Table, KeyCode.F2, '\0');
+            yield return WaitFor(() => window.rootVisualElement.Q<TextField>("assetNameEditor") != null);
+            window.rootVisualElement.Q<TextField>("assetNameEditor").value = "Wrong target";
+            Filter.value = folder + " GroupA1";
+            yield return WaitFor(() => Table.itemsSource.Count == 1 && window.rootVisualElement.Q<TextField>("assetNameEditor") == null);
+            Assert.AreEqual("GroupA0", assets[0].name); Assert.AreEqual("GroupA1", assets[1].name);
         }
 
         [UnityTest]

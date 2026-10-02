@@ -115,6 +115,8 @@ namespace Anvelop.Components.Editor
         {
             if (ViewShortcut(evt)) return;
             if (evt.keyCode != KeyCode.Escape) return;
+            if (_assetRenameInput != null)
+            { EndAssetNameEdit(false); evt.StopPropagation(); evt.PreventDefault(); return; }
             if (_viewTabsInteraction?.IsActive == true)
             { _viewTabsInteraction.Cancel(); evt.StopPropagation(); evt.PreventDefault(); return; }
             var rename = rootVisualElement.Q<TextField>("renameTableView");
@@ -146,6 +148,12 @@ namespace Anvelop.Components.Editor
 
         private void CellKeyDown(KeyDownEvent evt)
         {
+            if (_assetRenameInput != null) return;
+            if (evt.keyCode == KeyCode.F2 && _selectedCells.Count == 0 && _selected.Count > 0)
+            {
+                BeginAssetNameEdit(_selected.Contains(_rowAnchor) ? _rowAnchor : _selected[0]);
+                evt.StopPropagation(); evt.PreventDefault(); return;
+            }
             var current = _activeCell ?? _selectedCells.LastOrDefault();
             if (current == null) return;
             if ((evt.ctrlKey || evt.commandKey) && evt.shiftKey && (evt.keyCode == KeyCode.C || evt.keyCode == KeyCode.V))

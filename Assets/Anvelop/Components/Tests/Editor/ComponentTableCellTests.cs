@@ -31,6 +31,8 @@ namespace Anvelop.Components.Tests
         private bool previousSimpleView;
         private string folder;
         private string previousClipboard;
+        private bool hadViewsPreference;
+        private string previousViews;
         private WeaponAsset[] assets;
         private ComponentsTableWindow window;
         private MultiColumnListView Table => window.rootVisualElement.Q<MultiColumnListView>();
@@ -44,6 +46,9 @@ namespace Anvelop.Components.Tests
             previousSimpleView = EditorPrefs.GetBool(ComponentsTableWindow.SimpleViewPreferenceKey);
             EditorPrefs.SetBool(ComponentsTableWindow.SimpleViewPreferenceKey, false);
             previousClipboard = EditorGUIUtility.systemCopyBuffer;
+            hadViewsPreference = EditorPrefs.HasKey(ComponentsTableWindow.ViewsPreferenceKey);
+            previousViews = EditorPrefs.GetString(ComponentsTableWindow.ViewsPreferenceKey);
+            EditorPrefs.DeleteKey(ComponentsTableWindow.ViewsPreferenceKey);
             folder = "Assets/CellTest_" + Guid.NewGuid().ToString("N");
             AssetDatabase.CreateFolder("Assets", folder.Substring(7));
             assets = Enumerable.Range(0, 4).Select(i =>
@@ -66,9 +71,276 @@ namespace Anvelop.Components.Tests
         {
             EditorGUIUtility.systemCopyBuffer = previousClipboard;
             if (window != null) window.Close();
+            if (hadViewsPreference) EditorPrefs.SetString(ComponentsTableWindow.ViewsPreferenceKey, previousViews);
+            else EditorPrefs.DeleteKey(ComponentsTableWindow.ViewsPreferenceKey);
             if (hadSimpleViewPreference) EditorPrefs.SetBool(ComponentsTableWindow.SimpleViewPreferenceKey, previousSimpleView);
             else EditorPrefs.DeleteKey(ComponentsTableWindow.SimpleViewPreferenceKey);
             AssetDatabase.DeleteAsset(folder);
+        }
+
+        [UnityTest]
+        public IEnumerator RenameAsset_ContextTargetsClickedRow_PreservesGuidAndReferences()
+        {
+            yield return Ready(assets[0], typeof(Cost), "_amount");
+            var path = AssetDatabase.GetAssetPath(assets[2]); var guid = AssetDatabase.AssetPathToGUID(path);
+            Values(0).asset = assets[2]; EditorUtility.SetDirty(assets[0]);
+            Table.SetSelection(new[] { 0, 1 });
+            var label = Table.Query<Label>(className: "acmp-table-asset-name").ToList().Single(item => item.userData as Object == assets[2]);
+            AssetMenu(label).MenuItems().OfType<DropdownMenuAction>().Single(item => item.name == "Rename…").Execute();
+            ComponentTableAssetActionWindow dialog = null;
+            try
+            {
+                yield return WaitFor(() => (dialog = Resources.FindObjectsOfTypeAll<ComponentTableAssetActionWindow>().SingleOrDefault())?.rootVisualElement.Q<Button>("assetActionApply") != null);
+                var input = dialog.rootVisualElement.Q<TextField>("assetRenamePattern");
+                var apply = dialog.rootVisualElement.Q<Button>("assetActionApply");
+                Assert.AreEqual(assets[2].name, input.value);
+                input.value = "Row1";
+                yield return WaitFor(() => dialog.rootVisualElement.Q<Label>("assetActionError").text.Contains("already exists"));
+                Assert.IsFalse(apply.enabledSelf); Assert.AreEqual(path, AssetDatabase.GetAssetPath(assets[2]));
+                input.value = "Renamed weapon";
+                yield return WaitFor(() => apply.enabledSelf);
+                Table.SetSelection(new[] { Table.itemsSource.IndexOf(assets[3]) });
+                Click(apply);
+                yield return WaitFor(() => AssetDatabase.GetAssetPath(assets[2]) == folder + "/Renamed weapon.asset");
+                Assert.AreEqual("Renamed weapon", assets[2].name);
+                Assert.AreEqual(guid, AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(assets[2])));
+                Assert.AreSame(assets[2], Values(0).asset); Assert.AreEqual(12, Cost(2));
+                Assert.IsNull(AssetDatabase.LoadMainAssetAtPath(path));
+                Assert.IsFalse(System.IO.File.Exists(path)); Assert.IsFalse(System.IO.File.Exists(path + ".meta"));
+                CollectionAssert.AreEqual(new[] { assets[2] }, window.GetContext().SelectedAssets);
+                CollectionAssert.AreEqual(assets, Table.itemsSource, "Renaming must keep the current row order.");
+                Assert.IsTrue(Table.Query<Label>(className: "acmp-table-asset-name").ToList().Any(item => item.text == "Renamed weapon"));
+                Assert.IsTrue(window.rootVisualElement.Q("pinnedAssetNames").Query<Label>().ToList().Any(item => item.text == "Renamed weapon"));
+            }
+            finally { if (dialog != null) dialog.Close(); }
+        }
+
+        [UnityTest]
+        public IEnumerator AssetNames_TextOperationsPreviewConflicts_AndKeepRowOrderAndReferences()
+        {
+            var occupied = ScriptableObject.CreateInstance<WeaponAsset>();
+            AssetDatabase.CreateAsset(occupied, folder + "/Weapon0.asset"); window.Refresh(true);
+            yield return Ready(assets[0], typeof(Cost), "_amount");
+            var guids = new[] { assets[0], assets[2] }.Select(asset => AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(asset))).ToArray();
+            Table.SetSelection(new[] { assets[0], assets[2] }.Select(asset => Table.itemsSource.IndexOf(asset)));
+            var singleRename = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:Selection").menu.MenuItems().OfType<DropdownMenuAction>().Single(item => item.name == "Rename…");
+            singleRename.UpdateActionStatus(null); Assert.AreEqual(DropdownMenuAction.Status.Disabled, singleRename.status);
+            var menu = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:Selection").menu.MenuItems().OfType<DropdownMenuAction>().ToArray();
+            Assert.IsFalse(menu.Any(item => item.name == "Batch rename…"));
+            ExecuteMenu("Selection", "Text/Replace…");
+            ComponentTableOperationWindow dialog = null;
+            try
+            {
+                yield return WaitFor(() => (dialog = Resources.FindObjectsOfTypeAll<ComponentTableOperationWindow>().SingleOrDefault())?.rootVisualElement.Q<TextField>("operationFind") != null);
+                dialog.rootVisualElement.Q<TextField>("operationFind").value = "Row";
+                dialog.rootVisualElement.Q<TextField>("operationReplacement").value = "Weapon";
+                yield return WaitFor(() => dialog.rootVisualElement.Q<Button>("operationApply").enabledSelf);
+                CollectionAssert.AreEqual(new[] { "Weapon0 (2)", "Weapon2" }, dialog.rootVisualElement.Q("operationPreviews").Children()
+                    .Select(row => row.Query<Label>(className: "acmp-operation-value").ToList().Last().text));
+                Table.SetSelection(new[] { Table.itemsSource.IndexOf(assets[3]) });
+                Click(dialog.rootVisualElement.Q<Button>("operationApply"));
+                yield return WaitFor(() => assets[0].name == "Weapon0 (2)" && assets[2].name == "Weapon2");
+                yield return new WaitForSecondsRealtime(.3f);
+                Assert.AreEqual("Row3", assets[3].name); Assert.AreEqual("Weapon0", occupied.name);
+                CollectionAssert.AreEqual(guids, new[] { assets[0], assets[2] }.Select(asset => AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(asset))));
+                Assert.IsFalse(System.IO.File.Exists(folder + "/Row0.asset")); Assert.IsFalse(System.IO.File.Exists(folder + "/Row2.asset"));
+                CollectionAssert.AreEqual(assets.Concat(new[] { occupied }), Table.itemsSource);
+                CollectionAssert.AreEqual(new[] { assets[3] }, window.GetContext().SelectedAssets);
+                Table.ClearSelection();
+                foreach (var item in window.rootVisualElement.Q<ToolbarMenu>("tableMenu:Selection").menu.MenuItems().OfType<DropdownMenuAction>()
+                    .Where(item => new[] { "Rename…", "Delete assets…", "Text/Replace…", "Text/Trim", "Text/Add prefix and suffix…" }.Contains(item.name)))
+                { item.UpdateActionStatus(null); Assert.AreEqual(DropdownMenuAction.Status.Disabled, item.status); }
+            }
+            finally { if (dialog != null) dialog.Close(); }
+        }
+
+        [UnityTest]
+        public IEnumerator AssetNames_ContextMenuSupportsAffixesTrimAndExtensions_WithoutEditingComponentText()
+        {
+            var child = ScriptableObject.CreateInstance<WeaponAsset>(); child.name = " Child ";
+            AssetDatabase.AddObjectToAsset(child, assets[1]); AssetDatabase.SaveAssetIfDirty(child); window.Refresh(true);
+            yield return Ready(assets[0], typeof(Cost), "_amount");
+            Table.SetSelection(new[] { assets[0], assets[2] }.Select(asset => Table.itemsSource.IndexOf(asset)));
+            var label = Table.Query<Label>(className: "acmp-table-asset-name").ToList().Single(item => item.userData as Object == assets[0]);
+            var menu = AssetMenu(label).MenuItems().OfType<DropdownMenuAction>().ToArray();
+            Assert.IsFalse(menu.Any(item => item.name == "Batch rename…"));
+            menu.Single(item => item.name == "Text/Add prefix and suffix…").Execute();
+            ComponentTableOperationWindow dialog = null;
+            try
+            {
+                yield return WaitFor(() => (dialog = Resources.FindObjectsOfTypeAll<ComponentTableOperationWindow>().SingleOrDefault())?.rootVisualElement.Q<TextField>("operationPrefix") != null);
+                dialog.rootVisualElement.Q<TextField>("operationPrefix").value = "cfg_";
+                dialog.rootVisualElement.Q<TextField>("operationSuffix").value = "_live";
+                yield return WaitFor(() => dialog.rootVisualElement.Q<Button>("operationApply").enabledSelf);
+                Click(dialog.rootVisualElement.Q<Button>("operationApply"));
+                yield return WaitFor(() => assets[0].name == "cfg_Row0_live" && assets[2].name == "cfg_Row2_live");
+                Assert.AreEqual("text_0", Values(0).text); Assert.AreEqual("text_2", Values(2).text);
+                using (ComponentsTableExtensions.RegisterCellCommand("Tests/Rename via extension", context =>
+                {
+                    Assert.IsTrue(context.SelectedCells.All(cell => cell.IsAssetName && cell.ValueType == typeof(string) && cell.PropertyPath == "m_Name"));
+                    Assert.IsNull(context.SetSelectedValues(cell => cell.TryGetValue(out var value) ? "ext_" + value : null));
+                }, context => context.SelectedCells.All(cell => cell.CanEdit && cell.ValueType == typeof(string))))
+                {
+                    ExecuteMenu("Selection", "Tests/Rename via extension");
+                    yield return WaitFor(() => assets[0].name == "ext_cfg_Row0_live" && assets[2].name == "ext_cfg_Row2_live");
+                }
+                var childLabel = Table.Query<Label>(className: "acmp-table-asset-name").ToList().Single(item => item.userData as Object == child);
+                AssetMenu(childLabel).MenuItems().OfType<DropdownMenuAction>().Single(item => item.name == "Text/Trim").Execute();
+                yield return WaitFor(() => child.name == "Child");
+                Assert.AreEqual(folder + "/Row1.asset", AssetDatabase.GetAssetPath(child));
+                Assert.AreEqual("Row1", assets[1].name);
+                Assert.AreEqual(2, AssetDatabase.LoadAllAssetsAtPath(AssetDatabase.GetAssetPath(assets[1])).Length);
+            }
+            finally { if (dialog != null) dialog.Close(); }
+        }
+
+        [UnityTest]
+        public IEnumerator AssetNames_MenusHideMathIncludingExtensions_WhileNumericCellsKeepIt()
+        {
+            yield return Ready(assets[0], typeof(Cost), "_amount");
+            var calls = 0;
+            using (ComponentsTableExtensions.RegisterCellCommand("Math/Name probe", _ => calls++))
+            {
+                Table.SetSelection(new[] { Table.itemsSource.IndexOf(assets[0]) });
+                var actions = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:Selection").menu.MenuItems().OfType<DropdownMenuAction>()
+                    .Where(item => item.name.StartsWith("Math/", StringComparison.Ordinal)).ToArray();
+                Assert.IsNotEmpty(actions);
+                foreach (var action in actions) { action.UpdateActionStatus(null); Assert.AreEqual(DropdownMenuAction.Status.Hidden, action.status); }
+                actions.Single(item => item.name == "Math/Name probe").Execute(); Assert.AreEqual(0, calls);
+                var name = Table.Query<Label>(className: "acmp-table-asset-name").ToList().Single(item => item.userData as Object == assets[0]);
+                Assert.IsFalse(AssetMenu(name).MenuItems().OfType<DropdownMenuAction>().Any(item => item.name.StartsWith("Math/", StringComparison.Ordinal)));
+                Pick(assets[0], typeof(Cost), "_amount");
+                var sum = actions.Single(item => item.name == "Math/Sum");
+                sum.UpdateActionStatus(null); Assert.AreEqual(DropdownMenuAction.Status.Normal, sum.status);
+                actions.Single(item => item.name == "Math/Name probe").Execute(); Assert.AreEqual(1, calls);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator DeleteAssets_RequiresConfirmation_IncludesSubAssets_AndCancelDoesNothing()
+        {
+            var child = ScriptableObject.CreateInstance<WeaponAsset>(); child.name = "Child";
+            AssetDatabase.AddObjectToAsset(child, assets[0]); AssetDatabase.SaveAssetIfDirty(child); window.Refresh(true);
+            yield return Ready(assets[0], typeof(Cost), "_amount");
+            var paths = new[] { assets[0], assets[1] }.Select(AssetDatabase.GetAssetPath).ToArray();
+            Table.SetSelection(new[] { assets[0], assets[1] }.Select(asset => Table.itemsSource.IndexOf(asset)));
+            ExecuteMenu("Selection", "Delete assets…");
+            ComponentTableAssetActionWindow dialog = null;
+            try
+            {
+                yield return WaitFor(() => (dialog = Resources.FindObjectsOfTypeAll<ComponentTableAssetActionWindow>().SingleOrDefault())?.rootVisualElement.Q<ListView>("assetActionPreview") != null);
+                Assert.AreEqual(3, dialog.rootVisualElement.Q<ListView>("assetActionPreview").itemsSource.Count);
+                Assert.IsTrue(paths.All(path => AssetDatabase.LoadMainAssetAtPath(path) != null));
+                Click(dialog.rootVisualElement.Q<Button>("assetActionCancel"));
+                yield return null;
+                Assert.IsTrue(paths.All(path => AssetDatabase.LoadMainAssetAtPath(path) != null));
+                ExecuteMenu("Selection", "Delete assets…");
+                yield return WaitFor(() => (dialog = Resources.FindObjectsOfTypeAll<ComponentTableAssetActionWindow>().SingleOrDefault())?.rootVisualElement.Q<Button>("assetActionApply") != null);
+                Table.SetSelection(new[] { Table.itemsSource.IndexOf(assets[2]) });
+                Click(dialog.rootVisualElement.Q<Button>("assetActionApply"));
+                yield return WaitFor(() => paths.All(path => AssetDatabase.LoadMainAssetAtPath(path) == null) && Table.itemsSource.Count == 2);
+                Assert.IsTrue(child == null || !AssetDatabase.Contains(child));
+                Assert.IsTrue(AssetDatabase.Contains(assets[2])); Assert.IsTrue(AssetDatabase.Contains(assets[3]));
+                CollectionAssert.AreEqual(new[] { assets[2] }, window.GetContext().SelectedAssets);
+            }
+            finally { if (dialog != null) dialog.Close(); }
+        }
+
+        [Test]
+        public void AssetActions_PreflightStalePreviews_AndNeverDeleteParentForSubAsset()
+        {
+            var path = AssetDatabase.GetAssetPath(assets[0]); var guid = AssetDatabase.AssetPathToGUID(path);
+            var child = ScriptableObject.CreateInstance<WeaponAsset>(); child.name = "Child {index}";
+            AssetDatabase.AddObjectToAsset(child, assets[0]); AssetDatabase.SaveAssetIfDirty(child);
+            Assert.IsNull(ComponentTableAssetActions.BuildRenamePlan(new Object[] { child }, new[] { "New_Child {index}" }, true, out var subPlan));
+            Assert.AreEqual("New_Child {index}", subPlan.Single().After, "Tokens in an asset's original name are literal.");
+            Assert.IsNull(ComponentTableAssetActions.ApplyRename(subPlan, out var renamed)); Assert.AreEqual(1, renamed);
+            Assert.AreEqual(path, AssetDatabase.GetAssetPath(child)); Assert.AreEqual("Row0", assets[0].name);
+            Assert.IsNull(ComponentTableAssetActions.BuildRenamePlan(new Object[] { assets[0], assets[1] }, new[] { "New_Row0", "New_Row1" }, true, out var renamePlan));
+            var occupied = ScriptableObject.CreateInstance<WeaponAsset>(); AssetDatabase.CreateAsset(occupied, folder + "/New_Row1.asset");
+            Assert.IsNotNull(ComponentTableAssetActions.ApplyRename(renamePlan, out renamed)); Assert.AreEqual(0, renamed);
+            Assert.AreEqual("Row0", assets[0].name); Assert.AreEqual("Row1", assets[1].name);
+            Assert.IsNotNull(ComponentTableAssetActions.BuildRenamePlan(new Object[] { assets[0] }, new[] { "../Bad" }, false, out _));
+            Assert.IsNull(ComponentTableAssetActions.BuildDeletion(new Object[] { assets[0] }, out var stale));
+            var sibling = ScriptableObject.CreateInstance<WeaponAsset>(); sibling.name = "Sibling";
+            AssetDatabase.AddObjectToAsset(sibling, assets[0]); AssetDatabase.SaveAssetIfDirty(sibling);
+            Assert.IsNotNull(ComponentTableAssetActions.Delete(stale, out var deleted)); Assert.AreEqual(0, deleted);
+            Assert.IsNull(ComponentTableAssetActions.BuildDeletion(new Object[] { child }, out var plan));
+            CollectionAssert.AreEqual(new[] { child }, plan.Affected); Assert.IsEmpty(plan.Files);
+            Assert.IsNull(ComponentTableAssetActions.Delete(plan, out deleted)); Assert.AreEqual(1, deleted);
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            Assert.AreEqual(guid, AssetDatabase.AssetPathToGUID(path));
+            Assert.AreEqual(2, AssetDatabase.LoadAllAssetsAtPath(path).Length);
+            Assert.IsTrue(AssetDatabase.Contains(assets[0])); Assert.IsTrue(AssetDatabase.Contains(sibling));
+        }
+
+        [UnityTest]
+        public IEnumerator DuplicateSelectedAssets_PreservesPendingValuesAndReferences_AndUsesUniquePaths()
+        {
+            yield return Ready(assets[0], typeof(Cost), "_amount");
+            var source = ScriptableObject.CreateInstance<ComponentsAsset>(); source.Container.Add<Cost>().Amount = 91;
+            AssetDatabase.CreateAsset(source, folder + "/Shared.asset");
+            ComponentEditorOperations.FromAsset(new Object[] { assets[2] }, "_components", typeof(Cost), source, true, true);
+            assets[0].Components.TryGet(out Cost originalCost); originalCost.Amount = 65;
+            assets[0].Components.TryGet(out TableCellValues originalValues); originalValues.asset = assets[3];
+            EditorUtility.SetDirty(assets[0]);
+            window.Refresh(true);
+            Table.SetSelection(new[] { 0, 2 });
+            ExecuteMenu("Selection", "Duplicate assets");
+            yield return WaitFor(() => Table.itemsSource.Count == 6 && window.GetContext().SelectedAssets.Count == 2);
+            var copies = window.GetContext().SelectedAssets.Cast<WeaponAsset>().ToArray();
+            Assert.IsTrue(copies.All(copy => !assets.Contains(copy)));
+            var local = copies.Single(copy => copy.Components.Components.OfType<Cost>().Single().Amount == 65);
+            local.Components.TryGet(out TableCellValues values); Assert.AreSame(assets[3], values.asset);
+            Assert.AreNotSame(originalValues, values);
+            var shared = copies.Single(copy => copy != local);
+            using (var serialized = new SerializedObject(shared))
+            {
+                var reference = ComponentEditorOperations.Find(serialized.FindProperty("_components"), typeof(Cost)).managedReferenceValue as SharedComponentReference;
+                Assert.IsNotNull(reference); Assert.AreSame(source, reference.Source);
+            }
+            foreach (var copy in copies)
+            {
+                var path = AssetDatabase.GetAssetPath(copy);
+                Assert.AreEqual(folder, System.IO.Path.GetDirectoryName(path).Replace('\\', '/'));
+                Assert.AreEqual(System.IO.Path.GetFileNameWithoutExtension(path), copy.name);
+                Assert.IsFalse(assets.Any(original => AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(original)) == AssetDatabase.AssetPathToGUID(path)));
+            }
+            var paths = copies.Select(AssetDatabase.GetAssetPath).ToArray();
+            Table.SetSelection(new[] { assets[0], assets[2] }.Select(asset => Table.itemsSource.IndexOf(asset)));
+            ExecuteMenu("Selection", "Duplicate assets");
+            yield return WaitFor(() => Table.itemsSource.Count == 8);
+            Assert.IsFalse(window.GetContext().SelectedAssets.Any(copy => paths.Contains(AssetDatabase.GetAssetPath(copy))));
+            Assert.AreEqual(65, originalCost.Amount);
+            Table.ClearSelection();
+            var action = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:Selection").menu.MenuItems()
+                .OfType<DropdownMenuAction>().Single(item => item.name == "Duplicate assets");
+            action.UpdateActionStatus(null); Assert.AreEqual(DropdownMenuAction.Status.Disabled, action.status);
+            action.Execute(); Assert.AreEqual(8, Table.itemsSource.Count);
+        }
+
+        [UnityTest]
+        public IEnumerator DuplicateAssetContextMenu_CopiesClickedSubAssetOrSelectedRows()
+        {
+            var child = ScriptableObject.CreateInstance<WeaponAsset>(); child.name = "Child"; child.Components.Add<Cost>().Amount = 77;
+            AssetDatabase.AddObjectToAsset(child, assets[1]); AssetDatabase.SaveAssetIfDirty(child);
+            window.Refresh(true);
+            yield return Ready(assets[0], typeof(Cost), "_amount");
+            Table.SetSelection(new[] { assets[0], assets[2] }.Select(asset => Table.itemsSource.IndexOf(asset)));
+            var name = Table.Query<Label>(className: "acmp-table-asset-name").ToList().Single(label => label.userData as Object == child);
+            AssetMenu(name).MenuItems().OfType<DropdownMenuAction>().Single(item => item.name == "Duplicate assets").Execute();
+            yield return WaitFor(() => Table.itemsSource.Count == 6 && window.GetContext().SelectedAssets.Count == 1);
+            var copy = (WeaponAsset)window.GetContext().SelectedAssets.Single();
+            Assert.AreNotSame(child, copy); Assert.IsTrue(AssetDatabase.IsMainAsset(copy));
+            Assert.AreEqual(folder + "/Child.asset", AssetDatabase.GetAssetPath(copy));
+            copy.Components.TryGet(out Cost cost); Assert.AreEqual(77, cost.Amount);
+            Assert.AreEqual(2, AssetDatabase.LoadAllAssetsAtPath(AssetDatabase.GetAssetPath(assets[1])).Length);
+            Table.SetSelection(new[] { assets[0], assets[2] }.Select(asset => Table.itemsSource.IndexOf(asset)));
+            yield return WaitFor(() => window.rootVisualElement.Q("pinnedAssetNames").Query<Label>().ToList().Any(label => label.text == assets[0].name));
+            var pinned = window.rootVisualElement.Q("pinnedAssetNames").Query<Label>().ToList().Single(label => label.text == assets[0].name);
+            AssetMenu(pinned).MenuItems().OfType<DropdownMenuAction>().Single(item => item.name == "Duplicate assets").Execute();
+            yield return WaitFor(() => Table.itemsSource.Count == 8 && window.GetContext().SelectedAssets.Count == 2);
+            Assert.IsTrue(window.GetContext().SelectedAssets.All(selected => !assets.Contains(selected) && selected != child && selected != copy));
         }
 
         [UnityTest]
@@ -84,7 +356,7 @@ namespace Anvelop.Components.Tests
             {
                 var name = Table.Query<Label>(className: "acmp-table-asset-name").ToList().Single(label => label.userData as Object == assets[2]);
                 var menu = AssetMenu(name);
-                var action = menu.MenuItems().OfType<DropdownMenuAction>().Single();
+                var action = menu.MenuItems().OfType<DropdownMenuAction>().Single(item => item.name == "Open in New Inspector");
                 Assert.AreEqual("Open in New Inspector", action.name);
                 action.UpdateActionStatus(null);
                 Assert.AreEqual(DropdownMenuAction.Status.Normal, action.status);
@@ -116,7 +388,7 @@ namespace Anvelop.Components.Tests
                 yield return WaitFor(() => !window.rootVisualElement.Q("pinnedAssetNames").ClassListContains("acmp-hidden"));
                 yield return null; yield return null;
                 var pinnedName = window.rootVisualElement.Q("pinnedAssetNames").Query<Label>().ToList().Single(label => label.text == assets[3].name);
-                AssetMenu(pinnedName).MenuItems().OfType<DropdownMenuAction>().Single().Execute();
+                AssetMenu(pinnedName).MenuItems().OfType<DropdownMenuAction>().Single(item => item.name == "Open in New Inspector").Execute();
                 yield return null;
                 var pinnedInspector = Resources.FindObjectsOfTypeAll(inspectorType).Cast<EditorWindow>()
                     .First(inspector => !before.Contains(inspector) && inspector != first
@@ -125,7 +397,7 @@ namespace Anvelop.Components.Tests
                         .activeEditors.Any(editor => editor.target == assets[3]));
                 Assert.IsTrue((bool)inspectorType.GetProperty("isLocked").GetValue(pinnedInspector));
                 var disabled = new DropdownMenu(); window.BuildAssetMenu(disabled, null);
-                var unavailable = disabled.MenuItems().OfType<DropdownMenuAction>().Single(); unavailable.UpdateActionStatus(null);
+                var unavailable = disabled.MenuItems().OfType<DropdownMenuAction>().Single(item => item.name == "Open in New Inspector"); unavailable.UpdateActionStatus(null);
                 Assert.AreEqual(DropdownMenuAction.Status.Disabled, unavailable.status);
             }
             finally
@@ -159,7 +431,7 @@ namespace Anvelop.Components.Tests
             var before = Resources.FindObjectsOfTypeAll(inspectorType).Cast<EditorWindow>().ToArray();
             try
             {
-                AssetMenu(name).MenuItems().OfType<DropdownMenuAction>().Single().Execute();
+                AssetMenu(name).MenuItems().OfType<DropdownMenuAction>().Single(item => item.name == "Open in New Inspector").Execute();
                 yield return null; yield return null;
                 var inspector = Resources.FindObjectsOfTypeAll(inspectorType).Cast<EditorWindow>().Single(created => !before.Contains(created));
                 var tracker = (ActiveEditorTracker)inspectorType.GetProperty("tracker", System.Reflection.BindingFlags.Instance
@@ -474,8 +746,15 @@ namespace Anvelop.Components.Tests
         {
             window.position = new Rect(40, 40, 900, 500);
             window.rootVisualElement.Q<ToolbarToggle>("simpleView").value = true;
+            assets = assets.Concat(Enumerable.Range(assets.Length, 16).Select(index =>
+            {
+                var asset = ScriptableObject.CreateInstance<WeaponAsset>();
+                asset.Components.Add<Cost>().Amount = index;
+                AssetDatabase.CreateAsset(asset, folder + "/Row" + index + ".asset");
+                return asset;
+            })).ToArray();
+            window.Refresh(true);
             yield return Ready(assets[0], typeof(Cost), "_amount");
-            Table.fixedItemHeight = 160; Table.Rebuild();
             var scroll = Table.Q<ScrollView>();
             yield return WaitFor(() => scroll.verticalScroller.highValue > 0);
             yield return null; yield return null;
@@ -483,7 +762,7 @@ namespace Anvelop.Components.Tests
             var edge = new Vector2(first.worldBound.center.x, scroll.contentViewport.worldBound.yMax - 2);
             RowPointer(first, EventType.MouseDown, first.worldBound.center);
             RowPointer(window.rootVisualElement, EventType.MouseDrag, edge);
-            yield return WaitFor(() => scroll.verticalScroller.value > 0 && Table.selectedItems.Cast<Object>().Contains(assets[3]));
+            yield return WaitFor(() => scroll.verticalScroller.value > 0 && Table.selectedItems.Cast<Object>().Contains(assets.Last()));
             RowPointer(window.rootVisualElement, EventType.MouseUp, edge);
             CollectionAssert.AreEqual(assets, Table.selectedItems);
             Assert.IsFalse(window.rootVisualElement.HasPointerCapture(PointerId.mousePointerId));

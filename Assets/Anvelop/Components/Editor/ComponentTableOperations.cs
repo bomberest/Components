@@ -117,6 +117,14 @@ namespace Anvelop.Components.Editor
                 }
             }
             catch (OverflowException) { return "A result is outside its field's numeric range. No changes were applied."; }
+            if (context.SelectedCells.All(cell => cell.IsAssetName))
+            {
+                var problem = ComponentTableAssetActions.BuildRenamePlan(context.SelectedCells.Select(cell => cell.Owner).ToArray(),
+                    plan.After.Cast<string>().ToArray(), true, out var names);
+                if (problem != null) return problem;
+                plan.After.Clear(); plan.After.AddRange(names.Select(item => (object)item.After));
+                plan.Changed = names.Count(item => item.Changed);
+            }
             return null;
         }
 

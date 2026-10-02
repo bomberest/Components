@@ -871,6 +871,9 @@
     overflow: hidden;
     text-overflow: ellipsis;
 }
+.acmp-asset-name-editor { position: absolute; left: 3px; right: 3px; top: 2px; bottom: 2px; margin: 0; min-width: 0; -unity-font-style: normal; }
+.acmp-asset-name-editor > .unity-text-field__input { min-width: 0; margin: 0; padding: 0 4px; -unity-text-align: middle-left; }
+.acmp-asset-name-editor.acmp-asset-name-error > .unity-text-field__input { border-color: var(--acmp-warn); }
 
 .acmp-table-type {
     flex-grow: 0;
@@ -1220,6 +1223,19 @@
 .acmp-operation-footer { flex-direction: row; align-items: center; flex-shrink: 0; padding: 8px 14px; border-top-width: 1px; border-top-color: var(--acmp-border); }
 .acmp-operation-footer > .acmp-muted { flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .acmp-operation-footer > .acmp-button { width: 84px; height: 26px; min-height: 26px; margin: 0 0 0 6px; flex-shrink: 0; padding: 0 8px; }
+.acmp-asset-action-window > .acmp-operation-content { flex-shrink: 0; }
+.acmp-asset-action-window .acmp-operation-form { margin-bottom: 6px; }
+.acmp-asset-action-window .acmp-asset-action-hint { white-space: normal; }
+.acmp-asset-action-window .acmp-operation-error { white-space: normal; margin-top: 8px; margin-bottom: 0; }
+.acmp-asset-action-preview { flex-grow: 1; min-height: 48px; }
+.acmp-asset-action-row { flex-direction: row; align-items: center; padding: 4px 8px; border-bottom-width: 1px; border-bottom-color: var(--acmp-border); }
+.acmp-asset-action-column { flex-grow: 1; flex-basis: 0; min-width: 0; margin-right: 8px; }
+.acmp-asset-action-name, .acmp-asset-action-path, .acmp-asset-action-after { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acmp-asset-action-window .acmp-asset-action-path { font-size: 10px; color: var(--acmp-muted); margin-top: 2px; }
+.acmp-asset-action-window .acmp-asset-action-after.acmp-operation-value-changed { color: var(--acmp-accent); -unity-font-style: bold; }
+.acmp-asset-action-window .acmp-button.acmp-asset-action-delete { background-color: #b53d3d; border-color: #b53d3d; color: white; }
+.acmp-asset-action-window .acmp-button.acmp-asset-action-delete:hover { background-color: #c74c4c; }
+.acmp-asset-action-window .acmp-button.acmp-asset-action-delete:disabled { background-color: var(--acmp-panel); border-color: var(--acmp-border); color: var(--acmp-muted); }
 
 .acmp-table-console {
     height: 180px;
