@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -12,13 +11,6 @@ namespace Anvelop.Components.Editor
 {
     public sealed partial class ComponentsTableWindow
     {
-        private static readonly Type NativeInspectorType = typeof(UnityEditor.Editor).Assembly.GetType("UnityEditor.InspectorWindow");
-        private static readonly MethodInfo LockNativeInspector = NativeInspectorType?.GetMethod("SetObjectsLocked",
-            BindingFlags.Instance | BindingFlags.NonPublic, null, new[] { typeof(List<Object>) }, null);
-        private static readonly MethodInfo SaveNativeInspectorLock = NativeInspectorType?.GetMethod("PrepareLockedObjectsForSerialization",
-            BindingFlags.Instance | BindingFlags.NonPublic);
-        private static readonly PropertyInfo NativeInspectorTracker = NativeInspectorType?.GetProperty("tracker",
-            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
         private Object _renamingAsset;
         private Label _assetRenameHost;
         private TextField _assetRenameInput;
@@ -27,7 +19,7 @@ namespace Anvelop.Components.Editor
         internal void BuildAssetMenu(DropdownMenu menu, Object asset)
         {
             menu.AppendAction("Open in New Inspector", _ => OpenAssetInNewInspector(asset),
-                _ => asset != null && LockNativeInspector != null && NativeInspectorTracker != null && SaveNativeInspectorLock != null
+                _ => asset != null
                     ? DropdownMenuAction.Status.Normal : DropdownMenuAction.Status.Disabled);
             menu.AppendSeparator();
             menu.AppendAction("Duplicate assets", _ => DuplicateAssets(AssetMenuTargets(asset)),
@@ -224,26 +216,12 @@ namespace Anvelop.Components.Editor
                 + (copies.Length > 0 ? "\n" + string.Join("\n", copies.Select(AssetDatabase.GetAssetPath)) : ""));
         }
 
-        private EditorWindow OpenAssetInNewInspector(Object asset)
+        private void OpenAssetInNewInspector(Object asset)
         {
-            if (asset == null) return null;
-            var targets = _selected.Where(selected => selected != null).Distinct().ToList();
-            if (targets.Count <= 1) targets = new List<Object> { asset };
-            var inspector = (EditorWindow)ScriptableObject.CreateInstance(NativeInspectorType);
-            try
-            {
-                inspector.Show();
-                LockNativeInspector.Invoke(inspector, new object[] { targets });
-                ((ActiveEditorTracker)NativeInspectorTracker.GetValue(inspector)).ForceRebuild();
-                SaveNativeInspectorLock.Invoke(inspector, null);
-                inspector.Repaint(); inspector.Focus();
-                return inspector;
-            }
-            catch
-            {
-                inspector.Close();
-                throw;
-            }
+            if (asset == null) return;
+            var targets = _selected.Where(selected => selected != null).Distinct().ToArray();
+            if (targets.Length <= 1) targets = new[] { asset };
+            ComponentAssetInspectorWindow.Open(targets);
         }
     }
 }

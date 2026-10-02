@@ -7,3 +7,4 @@
 - Optional component examples and public table-extension samples.
 - Included offline manual and third-party notices.
 - Preserved script and assembly GUIDs during migration from Assets.
+- Replaced private native Inspector reflection with a public-API asset Inspector window, including selection snapshots and multi-object editing.

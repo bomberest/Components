@@ -105,7 +105,7 @@ def main():
         finally:
             temporary.unlink(missing_ok=True)
         print(f"Built {output}")
-        print("Before Asset Store submission, address the blockers recorded in Docs/Publishing.md.")
+        print("See Docs/Publishing.md for validation and Asset Store submission steps.")
     except (ValueError, OSError, KeyError, json.JSONDecodeError) as error:
         parser.exit(1, f"Package validation failed: {error}\n")
 

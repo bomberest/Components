@@ -53,18 +53,17 @@ It includes only the package source, not the surrounding Unity project.
 - Validate and upload using Unity's Asset Store Publishing Tools and complete
   the listing, images and required AI-assistance disclosure in Publisher Portal.
 
-**Known submission blocker:** `Anvelop/Components/Editor/ComponentsTableWindow.AssetMenu.cs` opens
-locked native Inspectors through reflected internal Unity Editor APIs. This
-preserves the existing single/multi-selection behavior, but violates submission
-guideline 2.5.g. Replace this integration with supported public APIs before
-submission; the public `EditorUtility.OpenPropertyEditor(Object)` supports an
-individual object, so multi-selection needs an explicit supported design.
+The table's **Open in New Inspector** command uses a dedicated EditorWindow
+with public `Editor.CreateEditor` and `InspectorElement` APIs. It keeps a
+serialized selection snapshot instead of accessing the native Inspector's private
+lock API. The shipped code has no reflected access to internal Unity Editor APIs;
+reflection used to read serialized component fields belongs to user-defined data.
 
 The packaging work is not an Asset Store approval or an upload.
 
 ## Verified on 2026-10-02
 
-- Package validation passed; the archive contains 177 files under one `package/`
+- Package validation passed; the archive contains 179 files under one `package/`
   root, including four palette license files and both optional samples.
 - All 67 tracked metadata GUIDs of the moved core files were preserved.
 - Unity 2022.3.62f2 installed the final `.tgz` through the public Package Manager
@@ -76,6 +75,13 @@ The packaging work is not an Asset Store approval or an upload.
   extension assemblies were excluded from Player compilation.
 - The isolated development host passed 44 EditMode tests covering injection,
   shared values, requirements, table extensions and asset-name editing.
+- After replacing native Inspector reflection, six focused EditMode tests passed:
+  clicked and pinned asset menus, multi-selection, bound field editing with Undo,
+  selection serialization, mixed types and custom inspectors without multi-edit.
+- The updated release archive installed in the isolated consumer project. A real
+  script assembly reload restored both selected assets and the bound multi-object
+  Inspector. The 72 C# files in the archive contain no native Inspector reflection
+  or UnityEditorInternal references.
 
 References:
 

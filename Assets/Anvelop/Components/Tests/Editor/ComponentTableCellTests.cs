@@ -350,39 +350,24 @@ namespace Anvelop.Components.Tests
             Table.SetSelection(new[] { 0 });
             var previousSelection = Selection.objects;
             Selection.objects = new Object[] { assets[0], assets[1] };
-            var inspectorType = typeof(UnityEditor.Editor).Assembly.GetType("UnityEditor.InspectorWindow");
-            var before = Resources.FindObjectsOfTypeAll(inspectorType).Cast<EditorWindow>().ToArray();
+            var before = Resources.FindObjectsOfTypeAll<ComponentAssetInspectorWindow>();
             try
             {
                 var name = Table.Query<Label>(className: "acmp-table-asset-name").ToList().Single(label => label.userData as Object == assets[2]);
-                var menu = AssetMenu(name);
-                var action = menu.MenuItems().OfType<DropdownMenuAction>().Single(item => item.name == "Open in New Inspector");
-                Assert.AreEqual("Open in New Inspector", action.name);
+                var action = AssetMenu(name).MenuItems().OfType<DropdownMenuAction>().Single(item => item.name == "Open in New Inspector");
                 action.UpdateActionStatus(null);
                 Assert.AreEqual(DropdownMenuAction.Status.Normal, action.status);
                 action.Execute();
                 yield return null; yield return null;
-                var first = Resources.FindObjectsOfTypeAll(inspectorType).Cast<EditorWindow>().Single(inspector => !before.Contains(inspector));
-                var tracker = (ActiveEditorTracker)inspectorType.GetProperty("tracker", System.Reflection.BindingFlags.Instance
-                    | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic).GetValue(first);
-                Assert.IsTrue((bool)inspectorType.GetProperty("isLocked").GetValue(first));
-                var locked = new System.Collections.Generic.List<Object>();
-                inspectorType.GetMethod("GetObjectsLocked", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-                    .Invoke(first, new object[] { locked });
-                CollectionAssert.AreEqual(new[] { assets[2] }, locked);
+                var first = Resources.FindObjectsOfTypeAll<ComponentAssetInspectorWindow>().Single(inspector => !before.Contains(inspector));
+                CollectionAssert.AreEqual(new[] { assets[2] }, first.Targets);
                 CollectionAssert.AreEqual(new[] { assets[0], assets[1] }, Selection.objects);
                 CollectionAssert.AreEqual(new[] { assets[0] }, Table.selectedItems);
                 Selection.activeObject = assets[3];
-                yield return WaitFor(() => tracker.activeEditors.Any(editor => editor.target == assets[2]));
-                Assert.IsFalse(tracker.activeEditors.Any(editor => editor.target == assets[3]));
-                using (var serialized = new SerializedObject(first))
-                {
-                    var saved = serialized.FindProperty("m_ObjectsLockedBeforeSerialization");
-                    Assert.AreEqual(1, saved.arraySize);
-                    Assert.AreSame(assets[2], saved.GetArrayElementAtIndex(0).objectReferenceValue);
-                }
+                yield return WaitFor(() => first.Editors.Any(editor => editor.target == assets[2]));
+                Assert.IsFalse(first.Editors.Any(editor => editor.target == assets[3]));
                 action.Execute(); yield return null;
-                Assert.AreEqual(2, Resources.FindObjectsOfTypeAll(inspectorType).Cast<EditorWindow>().Count(inspector => !before.Contains(inspector)),
+                Assert.AreEqual(2, Resources.FindObjectsOfTypeAll<ComponentAssetInspectorWindow>().Count(inspector => !before.Contains(inspector)),
                     "Each invocation opens a fresh Inspector window.");
                 Table.Q<ScrollView>().horizontalScroller.value = 450;
                 yield return WaitFor(() => !window.rootVisualElement.Q("pinnedAssetNames").ClassListContains("acmp-hidden"));
@@ -390,19 +375,15 @@ namespace Anvelop.Components.Tests
                 var pinnedName = window.rootVisualElement.Q("pinnedAssetNames").Query<Label>().ToList().Single(label => label.text == assets[3].name);
                 AssetMenu(pinnedName).MenuItems().OfType<DropdownMenuAction>().Single(item => item.name == "Open in New Inspector").Execute();
                 yield return null;
-                var pinnedInspector = Resources.FindObjectsOfTypeAll(inspectorType).Cast<EditorWindow>()
-                    .First(inspector => !before.Contains(inspector) && inspector != first
-                        && ((ActiveEditorTracker)inspectorType.GetProperty("tracker", System.Reflection.BindingFlags.Instance
-                            | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic).GetValue(inspector))
-                        .activeEditors.Any(editor => editor.target == assets[3]));
-                Assert.IsTrue((bool)inspectorType.GetProperty("isLocked").GetValue(pinnedInspector));
+                Assert.IsTrue(Resources.FindObjectsOfTypeAll<ComponentAssetInspectorWindow>()
+                    .Any(inspector => !before.Contains(inspector) && inspector.Targets.SequenceEqual(new[] { assets[3] })));
                 var disabled = new DropdownMenu(); window.BuildAssetMenu(disabled, null);
                 var unavailable = disabled.MenuItems().OfType<DropdownMenuAction>().Single(item => item.name == "Open in New Inspector"); unavailable.UpdateActionStatus(null);
                 Assert.AreEqual(DropdownMenuAction.Status.Disabled, unavailable.status);
             }
             finally
             {
-                foreach (var inspector in Resources.FindObjectsOfTypeAll(inspectorType).Cast<EditorWindow>().Where(inspector => !before.Contains(inspector))) inspector.Close();
+                foreach (var inspector in Resources.FindObjectsOfTypeAll<ComponentAssetInspectorWindow>().Where(inspector => !before.Contains(inspector))) inspector.Close();
                 Selection.objects = previousSelection;
             }
         }
@@ -427,36 +408,26 @@ namespace Anvelop.Components.Tests
                 : Table.Query<Label>(className: "acmp-table-asset-name").ToList().Single(label => label.userData as Object == assets[1]);
             var previousSelection = Selection.objects;
             Selection.activeObject = assets[3];
-            var inspectorType = typeof(UnityEditor.Editor).Assembly.GetType("UnityEditor.InspectorWindow");
-            var before = Resources.FindObjectsOfTypeAll(inspectorType).Cast<EditorWindow>().ToArray();
+            var before = Resources.FindObjectsOfTypeAll<ComponentAssetInspectorWindow>();
             try
             {
                 AssetMenu(name).MenuItems().OfType<DropdownMenuAction>().Single(item => item.name == "Open in New Inspector").Execute();
                 yield return null; yield return null;
-                var inspector = Resources.FindObjectsOfTypeAll(inspectorType).Cast<EditorWindow>().Single(created => !before.Contains(created));
-                var tracker = (ActiveEditorTracker)inspectorType.GetProperty("tracker", System.Reflection.BindingFlags.Instance
-                    | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic).GetValue(inspector);
+                var inspector = Resources.FindObjectsOfTypeAll<ComponentAssetInspectorWindow>().Single(created => !before.Contains(created));
                 var expected = new[] { assets[0], assets[2] };
-                Assert.IsTrue((bool)inspectorType.GetProperty("isLocked").GetValue(inspector));
-                yield return WaitFor(() => tracker.activeEditors.Any(editor => editor.targets.Length == 2 && expected.All(asset => editor.targets.Contains(asset))));
+                yield return WaitFor(() => inspector.Editors.Any(editor => editor.targets.Length == 2 && expected.All(asset => editor.targets.Contains(asset))));
+                CollectionAssert.AreEqual(expected, inspector.Targets);
                 CollectionAssert.AreEqual(expected, Table.selectedItems);
-                Assert.AreSame(assets[3], Selection.activeObject, "The Inspector uses the table selection and leaves the Project selection unchanged.");
-                using (var serialized = new SerializedObject(inspector))
-                {
-                    var saved = serialized.FindProperty("m_ObjectsLockedBeforeSerialization");
-                    Assert.AreEqual(2, saved.arraySize);
-                    CollectionAssert.AreEquivalent(expected, Enumerable.Range(0, saved.arraySize)
-                        .Select(index => saved.GetArrayElementAtIndex(index).objectReferenceValue));
-                }
+                Assert.AreSame(assets[3], Selection.activeObject, "The Inspector leaves the Project selection unchanged.");
                 Table.SetSelection(new[] { 1, 3 });
                 Selection.activeObject = assets[1];
                 yield return null; yield return null;
-                Assert.IsTrue(tracker.activeEditors.Any(editor => editor.targets.Length == 2 && expected.All(asset => editor.targets.Contains(asset))),
+                Assert.IsTrue(inspector.Editors.Any(editor => editor.targets.Length == 2 && expected.All(asset => editor.targets.Contains(asset))),
                     "The new Inspector stays locked to the original multi-selection.");
             }
             finally
             {
-                foreach (var inspector in Resources.FindObjectsOfTypeAll(inspectorType).Cast<EditorWindow>().Where(created => !before.Contains(created))) inspector.Close();
+                foreach (var inspector in Resources.FindObjectsOfTypeAll<ComponentAssetInspectorWindow>().Where(created => !before.Contains(created))) inspector.Close();
                 Selection.objects = previousSelection;
             }
         }
