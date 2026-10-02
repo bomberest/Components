@@ -184,10 +184,10 @@ namespace Anvelop.Components.Editor
             {
                 var state = view.Columns.FirstOrDefault(item => item.Key == column.name);
                 if (state == null) { state = new ViewColumn { Key = column.name }; view.Columns.Add(state); }
-                state.Width = column.width.value; state.Visible = column.visible;
+                state.Width = column.width.value / TableScale; state.Visible = column.visible;
             }
             view.Order = new List<string>(_displayColumnKeys);
-            view.Scroll = _table.Q<ScrollView>().scrollOffset;
+            view.Scroll = _table.Q<ScrollView>().scrollOffset / TableScale;
         }
 
         private void SaveActiveView()
@@ -240,9 +240,9 @@ namespace Anvelop.Components.Editor
             RestoreViewScroll(view); PersistViews(); _table.Focus();
         }
 
-        private void FinishViewEditing()
+        private void FinishViewEditing(bool focusTable = true)
         {
-            _table?.Focus();
+            if (focusTable) _table?.Focus();
             foreach (var cell in _cells.Where(cell => cell.Editing).ToArray()) cell.EndEdit();
         }
 
@@ -255,7 +255,7 @@ namespace Anvelop.Components.Editor
             {
                 var state = view.Columns?.FirstOrDefault(item => item.Key == column.name);
                 if (state == null) continue;
-                if (state.Width > 0) column.width = Mathf.Clamp(state.Width, column.minWidth.value, column.maxWidth.value);
+                if (state.Width > 0) column.width = Mathf.Clamp(state.Width * TableScale, column.minWidth.value, column.maxWidth.value);
                 column.visible = state.Visible;
             }
             var desired = (view.Order ?? new List<string>()).Where(_displayColumnKeys.Contains)
@@ -272,7 +272,7 @@ namespace Anvelop.Components.Editor
 
         private void RestoreViewScroll(TableView view)
         {
-            var offset = view.Scroll;
+            var offset = view.Scroll * TableScale;
             rootVisualElement.schedule.Execute(() =>
             {
                 if (ActiveView != view || _table == null) return;

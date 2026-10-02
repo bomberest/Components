@@ -71,6 +71,7 @@ namespace Anvelop.Components.Editor
             internal readonly bool Supported;
             internal readonly bool ObjectReference;
             internal readonly bool ColorValue;
+            internal readonly bool Alignable;
 
             internal SimpleField(Type type, string path)
             {
@@ -84,6 +85,10 @@ namespace Anvelop.Components.Editor
                 }
                 ObjectReference = typeof(UnityEngine.Object).IsAssignableFrom(type);
                 ColorValue = type == typeof(Color) || type == typeof(Color32);
+                Alignable = type == typeof(string) || type == typeof(char)
+                    || type == typeof(byte) || type == typeof(sbyte) || type == typeof(short) || type == typeof(ushort)
+                    || type == typeof(int) || type == typeof(uint) || type == typeof(long) || type == typeof(ulong)
+                    || type == typeof(float) || type == typeof(double);
                 Supported = type.IsEnum || type == typeof(string) || type == typeof(bool) || type == typeof(char)
                     || type == typeof(byte) || type == typeof(sbyte) || type == typeof(short) || type == typeof(ushort)
                     || type == typeof(int) || type == typeof(uint) || type == typeof(long) || type == typeof(ulong)

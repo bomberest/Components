@@ -18,11 +18,16 @@ MonoBehaviour:
     - rid: 3785708197574083384
     - rid: 3785708204141838416
     - rid: 3785708204141838458
+    - rid: 1249803931614446516
     - rid: 3785708197574083333
     - rid: 3785708204141838679
   references:
     version: 2
     RefIds:
+    - rid: 1249803931614446516
+      type: {class: IconComponent, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
+      data:
+        _sprite: {fileID: 21300000, guid: 24a632e7b55f1416db1823207e50c553, type: 3}
     - rid: 3785708197574083333
       type: {class: TitleLocalization, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
       data:

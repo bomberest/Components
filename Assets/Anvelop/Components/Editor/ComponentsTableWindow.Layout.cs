@@ -130,6 +130,7 @@ namespace Anvelop.Components.Editor
                 painter.BeginPath(); painter.MoveTo(new Vector2(8, 10)); painter.LineTo(new Vector2(8, 15)); painter.Stroke();
             };
             pin.Add(icon); header.Add(pin);
+            StyleTableHeader(header);
             header.RegisterCallback<AttachToPanelEvent>(_ =>
             {
                 var column = header.parent;
@@ -236,6 +237,8 @@ namespace Anvelop.Components.Editor
                 });
                 view.Rows.AddToClassList("acmp-pinned-column"); view.Header.AddToClassList("acmp-pinned-column-header");
                 var group = new Label(ObjectNames.NicifyVariableName(type.Name)); group.AddToClassList("acmp-pinned-group");
+                group.style.height = 27 * TableScale;
+                group.style.fontSize = 12 * TableScale;
                 view.Header.Add(group);
                 view.Header.Add(CreateColumnHeader(key, column.title.Split(new[] { " · " }, StringSplitOptions.None).Last(), type, path, complex));
                 AddPinnedResizeHandle(view.Header, key);

@@ -20,6 +20,8 @@ namespace Anvelop.Components.Tests
         private string folder, previous;
         private bool hadPreference, hadVisibility, previousVisibility, hadWidth;
         private int previousWidth;
+        private bool hadZoom, hadAlignment;
+        private int previousZoom, previousAlignment;
         private WeaponAsset[] weapons;
         private ComponentsBasicAsset basic;
         private ToolbarSearchField Search => window.rootVisualElement.Q<ToolbarSearchField>("assetFilter");
@@ -36,6 +38,9 @@ namespace Anvelop.Components.Tests
             previousVisibility = EditorPrefs.GetBool(ComponentsTableWindow.ViewsVisibilityPreferenceKey, true);
             hadWidth = EditorPrefs.HasKey(ComponentsTableWindow.ViewTabWidthPreferenceKey);
             previousWidth = EditorPrefs.GetInt(ComponentsTableWindow.ViewTabWidthPreferenceKey);
+            hadZoom = EditorPrefs.HasKey(ComponentsTableWindow.TableZoomPreferenceKey); previousZoom = EditorPrefs.GetInt(ComponentsTableWindow.TableZoomPreferenceKey, 100);
+            hadAlignment = EditorPrefs.HasKey(ComponentsTableWindow.CellAlignmentPreferenceKey); previousAlignment = EditorPrefs.GetInt(ComponentsTableWindow.CellAlignmentPreferenceKey);
+            EditorPrefs.SetInt(ComponentsTableWindow.TableZoomPreferenceKey, 100); EditorPrefs.SetInt(ComponentsTableWindow.CellAlignmentPreferenceKey, 0);
             EditorPrefs.DeleteKey(ComponentsTableWindow.ViewsPreferenceKey);
             EditorPrefs.SetBool(ComponentsTableWindow.ViewsVisibilityPreferenceKey, true);
             var name = "TableViewsTest_" + Guid.NewGuid().ToString("N"); folder = "Assets/" + name;
@@ -60,6 +65,8 @@ namespace Anvelop.Components.Tests
             if (hadPreference) EditorPrefs.SetString(ComponentsTableWindow.ViewsPreferenceKey, previous); else EditorPrefs.DeleteKey(ComponentsTableWindow.ViewsPreferenceKey);
             if (hadVisibility) EditorPrefs.SetBool(ComponentsTableWindow.ViewsVisibilityPreferenceKey, previousVisibility); else EditorPrefs.DeleteKey(ComponentsTableWindow.ViewsVisibilityPreferenceKey);
             if (hadWidth) EditorPrefs.SetInt(ComponentsTableWindow.ViewTabWidthPreferenceKey, previousWidth); else EditorPrefs.DeleteKey(ComponentsTableWindow.ViewTabWidthPreferenceKey);
+            if (hadZoom) EditorPrefs.SetInt(ComponentsTableWindow.TableZoomPreferenceKey, previousZoom); else EditorPrefs.DeleteKey(ComponentsTableWindow.TableZoomPreferenceKey);
+            if (hadAlignment) EditorPrefs.SetInt(ComponentsTableWindow.CellAlignmentPreferenceKey, previousAlignment); else EditorPrefs.DeleteKey(ComponentsTableWindow.CellAlignmentPreferenceKey);
             if (folder != null) AssetDatabase.DeleteAsset(folder);
         }
 
@@ -119,7 +126,9 @@ namespace Anvelop.Components.Tests
             var firstId = Tabs[0].name;
             Menu(Tabs[0], "Rename…");
             yield return WaitFor(() => window.rootVisualElement.Q<TextField>("renameTableView")?.worldBound.height > 0);
-            var rename = window.rootVisualElement.Q<TextField>("renameTableView"); rename.value = "Balance";
+            var rename = window.rootVisualElement.Q<TextField>("renameTableView");
+            yield return WaitFor(() => rename.panel?.focusController.focusedElement is VisualElement focused && (focused == rename || rename.Contains(focused)));
+            rename.value = "Balance";
             using (var enter = KeyDownEvent.GetPooled(new Event { type = EventType.KeyDown, keyCode = KeyCode.Return })) rename.SendEvent(enter);
             Assert.AreEqual("Balance", Tabs[0].text);
             Menu(Tabs[0], "Duplicate");
@@ -223,6 +232,125 @@ namespace Anvelop.Components.Tests
             Assert.IsTrue(Table.columns.First(column => column.name == cost).visible);
             Assert.IsFalse(Table.columns.First(column => column.name == title).visible);
         }
+
+        [UnityTest]
+        public IEnumerator ZoomAndAlignment_AreGlobalAcrossTabs_WithoutCompoundingColumnWidths_AndSurviveReopening()
+        {
+            yield return WaitFor(() => Table.columns.Count > 2 && Tabs[0].worldBound.height > 0);
+            Search.value = folder;
+            var cost = typeof(Cost).FullName + ":_amount";
+            var key = "cell:" + weapons[0].GetInstanceID() + ":" + cost;
+            var status = window.rootVisualElement.Q("tableStatusBar");
+            Assert.Less(status.IndexOf(status.Q("tableZoom")), status.IndexOf(status.Q("tableConsoleToggle")));
+            Table.columns.First(column => column.name == cost).width = 320;
+            var firstId = Tabs[0].name; var rows = Table.itemsSource;
+            window.rootVisualElement.Q<IntegerField>("tableZoomPercent").value = 120;
+            yield return WaitFor(() => Mathf.Approximately(Table.fixedItemHeight, 33.6f));
+            Assert.AreSame(rows, Table.itemsSource); Assert.AreEqual(384, Table.columns.First(column => column.name == cost).width.value, 0.01f);
+            Assert.AreEqual(120, window.rootVisualElement.Q<SliderInt>("tableZoomSlider").value);
+            ExecuteViewMenu("Cell alignment/Center");
+            Click(window.rootVisualElement.Q<Button>("addTableView")); yield return WaitFor(() => Tabs.Length == 2);
+            Assert.AreEqual(120, window.rootVisualElement.Q<IntegerField>("tableZoomPercent").value);
+            window.rootVisualElement.Q<IntegerField>("tableZoomPercent").value = 115; ExecuteViewMenu("Cell alignment/Right");
+            Pick(window.rootVisualElement.Q<Button>(firstId));
+            yield return WaitFor(() => Mathf.Approximately(Table.fixedItemHeight, 32.2f) && Search.value == folder);
+            Assert.AreEqual(368, Table.columns.First(column => column.name == cost).width.value, 0.01f);
+            yield return WaitFor(() => Table.Q(key)?.Q<TextElement>()?.resolvedStyle.unityTextAlign == TextAnchor.MiddleRight);
+            ExecuteViewMenu("Zoom/100%");
+            Assert.AreEqual(320, Table.columns.First(column => column.name == cost).width.value, 0.01f);
+            window.rootVisualElement.Q<IntegerField>("tableZoomPercent").value = 115;
+            window.Close(); window = EditorWindow.GetWindow<ComponentsTableWindow>("Components Table"); window.position = new Rect(80, 80, 1000, 500);
+            yield return WaitFor(() => Mathf.Approximately(Table.fixedItemHeight, 32.2f) && Tabs.Length == 2);
+            Assert.AreEqual(115, window.rootVisualElement.Q<IntegerField>("tableZoomPercent").value);
+            Assert.AreEqual(368, Table.columns.First(column => column.name == cost).width.value, 0.01f);
+            yield return WaitFor(() => Table.Q(key)?.Q<TextElement>()?.resolvedStyle.unityTextAlign == TextAnchor.MiddleRight);
+        }
+
+        [UnityTest]
+        public IEnumerator ZoomAndAlignment_ApplyToPreviewsNativeEditorsAndPinnedAssets_WhileKeepingRowsVirtualized()
+        {
+            var previousSimple = EditorPrefs.GetBool(ComponentsTableWindow.SimpleViewPreferenceKey, true);
+            try
+            {
+                yield return WaitFor(() => Table.columns.Count > 2);
+                var probe = weapons[0].Components.Add<SharedPreviewComponent>();
+                probe.enabled = true; probe.mode = FilterProbeMode.Burst; probe.asset = basic; probe.color = Color.blue;
+                window.Refresh(true);
+                Search.value = folder;
+                window.rootVisualElement.Q<ToolbarToggle>("simpleView").value = true;
+                var key = "cell:" + weapons[0].GetInstanceID() + ":" + typeof(Cost).FullName + ":_amount";
+                ExecuteViewMenu("Zoom/120%"); ExecuteViewMenu("Cell alignment/Center");
+                yield return WaitFor(() => Table.Q(key)?.Q<Label>("cellPreview") is Label preview && Mathf.Approximately(preview.resolvedStyle.fontSize, 14.4f) && Mathf.Abs(Table.Q(key).worldBound.height - 33.6f) <= 0.5f);
+                Assert.AreEqual(TextAnchor.MiddleCenter, Table.Q(key).Q<Label>("cellPreview").resolvedStyle.unityTextAlign);
+                Assert.AreEqual(33.6f, Table.Q(key).worldBound.height, 0.5f);
+                yield return WaitFor(() => Mathf.Abs(Table.Q(className: "unity-multi-column-header").worldBound.height - 31.2f) <= 0.5f);
+                Assert.AreEqual(14.4f, Table.Q<Label>(className: "acmp-table-asset-name").resolvedStyle.fontSize, 0.01f);
+                Assert.AreEqual(TextAnchor.MiddleLeft, Table.Q<Label>(className: "acmp-table-asset-name").resolvedStyle.unityTextAlign);
+                var titleKey = "cell:" + weapons[0].GetInstanceID() + ":" + typeof(TitleLocalization).FullName + ":_key";
+                Assert.AreEqual(TextAnchor.MiddleCenter, Table.Q(titleKey).Q<Label>("cellPreview").resolvedStyle.unityTextAlign);
+                Func<string, VisualElement> probeCell = path => Table.Q("cell:" + weapons[0].GetInstanceID() + ":" + typeof(SharedPreviewComponent).FullName + ":" + path);
+                foreach (var path in new[] { "enabled", "mode", "asset" })
+                    Assert.AreEqual(TextAnchor.MiddleLeft, probeCell(path).Q<Label>("cellPreview").resolvedStyle.unityTextAlign);
+                Assert.Less(Table.Query(className: "unity-collection-view__item").ToList().Count, weapons.Length);
+                yield return WaitFor(() => HeaderButton("pin:asset") != null);
+                if (!HeaderButton("pin:asset").ClassListContains("acmp-column-pinned")) Click(HeaderButton("pin:asset"));
+                yield return WaitFor(() => HeaderButton("pin:asset")?.ClassListContains("acmp-column-pinned") == true);
+                var scroll = Table.Q<ScrollView>();
+                yield return WaitFor(() => scroll.horizontalScroller.highValue > 100);
+                var settledAt = EditorApplication.timeSinceStartup + 0.1;
+                yield return WaitFor(() => EditorApplication.timeSinceStartup >= settledAt);
+                scroll.horizontalScroller.value = 100;
+                yield return WaitFor(() => !window.rootVisualElement.Q("pinnedAssetNames").ClassListContains("acmp-hidden"));
+                Assert.AreEqual(TextAnchor.MiddleLeft, window.rootVisualElement.Q<Label>(className: "acmp-pinned-name").resolvedStyle.unityTextAlign);
+                window.rootVisualElement.Q<ToolbarToggle>("simpleView").value = false;
+                yield return WaitFor(() => Table.Q(key)?.Q<IntegerField>()?.Q("unity-text-input")?.Q<TextElement>() is TextElement text && Mathf.Approximately(text.resolvedStyle.fontSize, 14.4f));
+                var input = Table.Q(key).Q<IntegerField>().Q("unity-text-input").Q<TextElement>();
+                Assert.AreEqual(14.4f, input.resolvedStyle.fontSize, 0.01f);
+                Assert.AreEqual(TextAnchor.MiddleCenter, input.resolvedStyle.unityTextAlign);
+                ExecuteViewMenu("Cell alignment/Right"); yield return null;
+                Assert.AreEqual(TextAnchor.MiddleRight, input.resolvedStyle.unityTextAlign);
+                yield return WaitFor(() => probeCell("asset")?.Q<ObjectField>()?.Query<Label>().ToList().Any(label => label.worldBound.width > 0 && label.worldBound.height > 0) == true);
+                Assert.AreEqual(TextAnchor.MiddleLeft, probeCell("asset").Q<ObjectField>().Query<Label>().ToList().First(label => label.worldBound.width > 0 && label.worldBound.height > 0).resolvedStyle.unityTextAlign);
+                Assert.AreNotEqual(Justify.FlexEnd, probeCell("enabled").Q<Toggle>().Q(className: "unity-toggle__input").resolvedStyle.justifyContent);
+                ExecuteViewMenu("Cell alignment/Left"); yield return null;
+                Assert.AreEqual(TextAnchor.MiddleLeft, input.resolvedStyle.unityTextAlign);
+                using (var wheel = WheelEvent.GetPooled(new Event { type = EventType.ScrollWheel, delta = new Vector2(0, 1), modifiers = EventModifiers.Control, mousePosition = scroll.contentViewport.worldBound.center }))
+                {
+                    wheel.target = scroll.contentViewport;
+                    scroll.contentViewport.SendEvent(wheel);
+                }
+                Assert.AreEqual(110, window.rootVisualElement.Q<IntegerField>("tableZoomPercent").value);
+                var reset = window.rootVisualElement.Q<Button>("tableZoomReset");
+                yield return WaitFor(() => reset.worldBound.width > 0 && reset.worldBound.height > 0);
+                Click(reset);
+                Assert.AreEqual(100, window.rootVisualElement.Q<IntegerField>("tableZoomPercent").value);
+                var slider = window.rootVisualElement.Q<SliderInt>("tableZoomSlider");
+                Assert.AreEqual(100, slider.value);
+                slider.value = 103;
+                Assert.AreEqual(105, window.rootVisualElement.Q<IntegerField>("tableZoomPercent").value);
+                Assert.AreEqual(105, slider.value);
+                slider.value = 117;
+                Assert.AreEqual(115, window.rootVisualElement.Q<IntegerField>("tableZoomPercent").value);
+                Assert.AreEqual(115, slider.value);
+                var statusBar = window.rootVisualElement.Q("tableStatusBar"); var zoom = window.rootVisualElement.Q("tableZoom");
+                zoom.style.display = DisplayStyle.None;
+                yield return null; yield return null;
+                var compactHeight = statusBar.worldBound.height;
+                zoom.style.display = DisplayStyle.Flex;
+                yield return WaitFor(() => zoom.worldBound.height > 0);
+                yield return null;
+                Assert.AreEqual(compactHeight, statusBar.worldBound.height, 0.5f, "Zoom controls must fit the original status bar height.");
+                window.rootVisualElement.Q<IntegerField>("tableZoomPercent").value = 1;
+                Assert.AreEqual(80, window.rootVisualElement.Q<IntegerField>("tableZoomPercent").value);
+                window.rootVisualElement.Q<IntegerField>("tableZoomPercent").value = 999;
+                Assert.AreEqual(120, window.rootVisualElement.Q<IntegerField>("tableZoomPercent").value);
+                Assert.AreEqual(0, weapons[0].Components.TryGet(out Cost value) ? value.Amount : -1);
+            }
+            finally { EditorPrefs.SetBool(ComponentsTableWindow.SimpleViewPreferenceKey, previousSimple); }
+        }
+
+        private void ExecuteViewMenu(string name) => window.rootVisualElement.Q<ToolbarMenu>("tableMenu:View").menu.MenuItems()
+            .OfType<DropdownMenuAction>().Single(action => action.name == name).Execute();
 
         private static void Menu(Button tab, string name)
         {

@@ -81,6 +81,7 @@ namespace Anvelop.Components.Editor
 
         private void OnEnable()
         {
+            LoadTablePresentation();
             LoadViews();
             _simpleView = EditorPrefs.GetBool(SimpleViewPreferenceKey, true);
             _showSavedFilters = EditorPrefs.GetBool(SavedFiltersVisibilityPreferenceKey, false);
@@ -248,7 +249,7 @@ namespace Anvelop.Components.Editor
             _table = new MultiColumnListView
             {
                 name = "assetTable", itemsSource = _visible, selectionType = SelectionType.Multiple,
-                fixedItemHeight = 28, showAlternatingRowBackgrounds = AlternatingRowBackground.ContentOnly
+                fixedItemHeight = 28 * TableScale, showAlternatingRowBackgrounds = AlternatingRowBackground.ContentOnly
             };
             _table.columns.reorderable = false;
             _table.headerContextMenuPopulateEvent += ColumnVisibilityMenu;
@@ -313,6 +314,7 @@ namespace Anvelop.Components.Editor
             _summary = ComponentsEditorUI.Text("", "acmp-muted"); _summary.name = "assetSummary";
             statusBar.Add(_summary);
             ConfigureCellSelection(statusBar);
+            ConfigureTableZoom(statusBar);
             ConfigureConsole(root, statusBar);
             root.Add(statusBar);
             SetInspectorVisible(_showInspector);
@@ -322,8 +324,13 @@ namespace Anvelop.Components.Editor
             RestoreViewScroll(ActiveView); QueueViewSave();
         }
 
-        private static void ScrollTable(WheelEvent evt, ScrollView scroll)
+        private void ScrollTable(WheelEvent evt, ScrollView scroll)
         {
+            if ((evt.ctrlKey || evt.commandKey) && !Mathf.Approximately(evt.delta.y, 0))
+            {
+                SetTableZoom(_tableZoom - (evt.delta.y > 0 ? 10 : -10));
+                evt.StopPropagation(); evt.PreventDefault(); return;
+            }
             var delta = evt.delta.x;
             if (evt.shiftKey && Mathf.Approximately(delta, 0)) delta = evt.delta.y;
             var horizontal = scroll.horizontalScroller;
@@ -553,7 +560,7 @@ namespace Anvelop.Components.Editor
                 _componentGroups.Clear();
                 _table.columns.Add(new Column
                 {
-                    name = "asset", title = "Asset", width = 180, minWidth = 120,
+                    name = "asset", title = "Asset", width = 180 * TableScale, minWidth = 120 * TableScale,
                     makeHeader = () => CreateColumnHeader("asset", "Asset", null, "", false),
                     makeCell = MakeAssetName,
                     bindCell = (element, index) =>
@@ -589,6 +596,7 @@ namespace Anvelop.Components.Editor
                     { column.width = preference.width; column.visible = preference.visible; }
                 RestoreViewColumns();
                 OrderPinnedColumns();
+                ApplyTablePresentation();
                 QueueGroupLayout();
             }
             finally { _suppressCellBinding = false; }
@@ -597,7 +605,9 @@ namespace Anvelop.Components.Editor
         private VisualElement MakeAssetName()
         {
             var label = new Label(); label.AddToClassList("acmp-table-asset-name");
+            StyleAssetName(label);
             var pinned = new Label(); pinned.AddToClassList("acmp-pinned-name");
+            StyleAssetName(pinned);
             _pinnedRows.Add(label, pinned); _pinnedNames.Add(pinned);
             label.AddManipulator(new ContextualMenuManipulator(evt => BuildAssetMenu(evt.menu, label.userData as Object)));
             pinned.AddManipulator(new ContextualMenuManipulator(evt => BuildAssetMenu(evt.menu, label.userData as Object)));
@@ -714,6 +724,7 @@ namespace Anvelop.Components.Editor
                     if (segmentIndex == _groupSegments.Count)
                     {
                         var label = new Label(); label.AddToClassList("acmp-table-group");
+                        label.style.fontSize = 12 * TableScale;
                         _groupSegments.Add(label); _componentGroups.Add(label);
                     }
                     currentLabel = _groupSegments[segmentIndex++];
@@ -750,7 +761,7 @@ namespace Anvelop.Components.Editor
             {
                 makeHeader = () => CreateColumnHeader(key, title.Length > 0 ? title : "Status", type, relativePath, complex),
                 name = key, title = ObjectNames.NicifyVariableName(type.Name) + (title.Length > 0 ? " · " + title : ""),
-                width = 210, minWidth = 100,
+                width = 210 * TableScale, minWidth = 100 * TableScale,
                 makeCell = () => { var cell = new VisualElement(); cell.AddToClassList("acmp-table-cell"); return cell; },
                 bindCell = (cell, index) =>
                 {
@@ -926,6 +937,7 @@ namespace Anvelop.Components.Editor
                 cell.AddManipulator(contextMenu);
                 cell.name = "cell:" + asset.GetInstanceID() + ":" + type.FullName + ":" + path;
                 BuildContent();
+                UpdatePresentation();
             }
 
             internal void Unbind()
@@ -985,6 +997,7 @@ namespace Anvelop.Components.Editor
             {
                 ReleaseContent();
                 BuildContent();
+                UpdatePresentation();
             }
 
             private void ReleaseContent()
@@ -1078,6 +1091,13 @@ namespace Anvelop.Components.Editor
                 if (field != null) return;
                 var property = session.Property.FindPropertyRelative(Target.Path);
                 field = new PropertyField(property, ""); cell.Add(field); field.Bind(session.Serialized);
+                _inputPresentationZoom = -1;
+                field.RegisterCallback<GeometryChangedEvent>(_ =>
+                {
+                    if (field == null || _inputPresentationZoom == window._tableZoom && _inputPresentationAlignment == window._cellAlignment
+                        || field.Q(className: "unity-base-field") == null) return;
+                    UpdatePresentation(); _inputPresentationZoom = window._tableZoom; _inputPresentationAlignment = window._cellAlignment;
+                });
                 field.RegisterCallback<KeyUpEvent>(evt =>
                 {
                     if (evt.keyCode == KeyCode.Return || evt.keyCode == KeyCode.Escape)
@@ -1091,6 +1111,9 @@ namespace Anvelop.Components.Editor
                     window.QueueRefresh(false);
                 });
             }
+            private int _inputPresentationZoom = -1;
+            private CellAlignment _inputPresentationAlignment;
+            internal void UpdatePresentation() => window.StyleTableCell(cell, simpleField?.Alignable == true);
             internal void UpdateGroupStyle() { if (Bound) window.StyleComponentColumn(cell, Target.ColumnKey, Target.ComponentType); }
             internal void Sync()
             {

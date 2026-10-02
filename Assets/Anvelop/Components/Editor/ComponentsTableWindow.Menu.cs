@@ -22,6 +22,8 @@ namespace Anvelop.Components.Editor
             "Selection/Select in Project", "Selection/Select column", "Columns/Visible columns…", "Columns/Unpin all columns", "View/Console", "View/Saved filters", "File/Save current filter…", "Help/Table controls",
             "Tabs/Show tab bar", "Tabs/Tab width…", "Tabs/New tab", "Tabs/Rename tab…", "Tabs/Close tab"
         }.Concat(BuiltInCellCommands().Select(command => command.Path))
+            .Concat(new[] { 80, 90, 100, 110, 120 }.Select(percent => "View/Zoom/" + percent + "%"))
+            .Concat(new[] { "Left", "Center", "Right" }.Select(alignment => "View/Cell alignment/" + alignment))
             .Concat(new[] { MissingRequiredMenuPath, AddMissingVisibleMenuPath, AddMissingSelectedMenuPath }).Concat(ComponentsTableThemes.Choices.Select(theme => ComponentsTableThemes.MenuPrefix + theme.Label)));
 
         /// <summary>Capture this window's current rows and cell selection for an editor extension.</summary>
@@ -54,6 +56,7 @@ namespace Anvelop.Components.Editor
             yield return new ComponentsTableExtensions.Command("Columns/Unpin all columns", _ => ClearColumnPins(), _ => _pinAssetNames || _pinnedColumnKeys.Count > 0, 1, section: "pins");
             yield return new ComponentsTableExtensions.Command("View/Console", _ => ShowConsole(!_showConsole), null, 0, false, "panels");
             yield return new ComponentsTableExtensions.Command("View/Saved filters", _ => SetSavedFiltersVisible(!_showSavedFilters), null, 1, false, "panels");
+            foreach (var command in TablePresentationCommands()) yield return command;
             yield return new ComponentsTableExtensions.Command("Tabs/Show tab bar", _ => SetViewTabsVisible(!_showViewTabs), null, 0, false, "panel");
             yield return new ComponentsTableExtensions.Command("Tabs/Tab width…", _ => ShowViewTabWidth(), null, 1, false, "panel");
             yield return new ComponentsTableExtensions.Command("Tabs/New tab", _ => DuplicateView(ActiveView), _ => ActiveView != null, 10, false, "tabs");
@@ -107,6 +110,7 @@ namespace Anvelop.Components.Editor
         {
             if (!CanExecuteMenuCommand(command)) return DropdownMenuAction.Status.Disabled;
             return command.Path == ComponentsTableThemes.MenuPrefix + ComponentsTableThemes.Current.Label
+                || TablePresentationCommandChecked(command.Path)
                 || command.Path == "View/Console" && _showConsole
                 || command.Path == "View/Saved filters" && _showSavedFilters
                 || command.Path == "Tabs/Show tab bar" && _showViewTabs
