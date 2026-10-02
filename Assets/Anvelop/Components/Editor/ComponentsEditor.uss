@@ -1318,5 +1318,3 @@
 .acmp-table-zoom-slider > .unity-slider-int { width: 100%; height: 18px; min-height: 0; margin: 0; }
 .acmp-table-window .acmp-table-zoom .unity-button.acmp-table-zoom-reset { width: 34px; height: 18px; min-height: 18px; margin: 0 0 0 4px; padding: 0 3px; border-width: 0; background-color: transparent; color: var(--acmp-muted); font-size: 10px; -unity-text-align: middle-center; }
 .acmp-table-window .acmp-table-zoom .unity-button.acmp-table-zoom-reset:hover { color: var(--acmp-accent); background-color: var(--acmp-hover); }
-.acmp-table-zoom > .unity-integer-field { width: 38px; min-width: 0; margin: 0 0 0 6px; }
-.acmp-table-zoom > .unity-label { margin: 0 0 0 2px; font-size: 11px; color: var(--acmp-muted); }

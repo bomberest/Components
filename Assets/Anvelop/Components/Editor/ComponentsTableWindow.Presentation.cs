@@ -12,18 +12,23 @@ namespace Anvelop.Components.Editor
         private const int MinimumTableZoom = 80, MaximumTableZoom = 120;
         private int _tableZoom = 100;
         private CellAlignment _cellAlignment;
+        private int _textureSize = 100;
+        private static readonly int[] TextureSizes = { 0, 20, 30, 40, 60, 80, 100, 120, 200 };
+        private readonly System.Collections.Generic.HashSet<string> _textureColumns = new System.Collections.Generic.HashSet<string>();
         private SliderInt _zoomSlider;
-        private IntegerField _zoomPercent;
         private float TableScale => _tableZoom / 100f;
         private TextAnchor TableTextAlignment => _cellAlignment == CellAlignment.Center ? TextAnchor.MiddleCenter
             : _cellAlignment == CellAlignment.Right ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
         internal static string TableZoomPreferenceKey => ViewsPreferenceKey + ".Zoom";
         internal static string CellAlignmentPreferenceKey => ViewsPreferenceKey + ".Alignment";
+        internal static string TextureSizePreferenceKey => ViewsPreferenceKey + ".TextureSize";
 
         private void LoadTablePresentation()
         {
             _tableZoom = Mathf.Clamp(EditorPrefs.GetInt(TableZoomPreferenceKey, 100), MinimumTableZoom, MaximumTableZoom);
             _cellAlignment = (CellAlignment)Mathf.Clamp(EditorPrefs.GetInt(CellAlignmentPreferenceKey, 0), 0, 2);
+            var textureSize = EditorPrefs.GetInt(TextureSizePreferenceKey, 100);
+            _textureSize = TextureSizes.Contains(textureSize) ? textureSize : 100;
         }
 
         private void ConfigureTableZoom(VisualElement statusBar)
@@ -45,15 +50,13 @@ namespace Anvelop.Components.Editor
             reset.AddToClassList("acmp-table-zoom-reset");
             var plus = new Button(() => SetTableZoom(_tableZoom + 10)) { text = "+", name = "tableZoomIn", tooltip = "Zoom in" }; zoom.Add(plus);
             zoom.Add(reset);
-            _zoomPercent = new IntegerField { value = _tableZoom, isDelayed = true, name = "tableZoomPercent", tooltip = "Table zoom (80–120%) · 100% is the default size" };
-            _zoomPercent.RegisterValueChangedCallback(evt => SetTableZoom(evt.newValue)); zoom.Add(_zoomPercent); zoom.Add(new Label("%"));
             statusBar.Add(zoom);
         }
 
         private void SetTableZoom(int percent)
         {
             percent = Mathf.Clamp(percent, MinimumTableZoom, MaximumTableZoom);
-            _zoomPercent?.SetValueWithoutNotify(percent); _zoomSlider?.SetValueWithoutNotify(percent);
+            _zoomSlider?.SetValueWithoutNotify(percent);
             if (_tableZoom == percent || _table == null) return;
             FinishViewEditing(false); CancelRowDrag();
             var previous = TableScale; var scroll = _table.Q<ScrollView>(); var offset = scroll.scrollOffset / previous;
@@ -67,9 +70,6 @@ namespace Anvelop.Components.Editor
                 column.width = width;
             }
             ApplyTablePresentation();
-            // Unity 2022 keeps the previous row geometry when refreshing existing
-            // multi-column items. Recreate only the virtualized visuals on zoom.
-            _table.Rebuild();
             rootVisualElement.schedule.Execute(() =>
             {
                 if (_tableZoom != percent || scroll.panel == null) return;
@@ -84,12 +84,30 @@ namespace Anvelop.Components.Editor
             ApplyTablePresentation();
         }
 
+        private void SetTextureSize(int size)
+        {
+            if (!TextureSizes.Contains(size) || _textureSize == size) return;
+            FinishViewEditing(false); CancelRowDrag();
+            _textureSize = size; EditorPrefs.SetInt(TextureSizePreferenceKey, size);
+            ApplyTablePresentation(); QueueViewSave();
+        }
+
+        private void UpdateTableRowHeight(bool rebuild = true)
+        {
+            if (_table == null) return;
+            var images = _textureSize > 0 && _table.columns.Any(column => column.visible && _textureColumns.Contains(column.name));
+            var height = (images ? _textureSize + (_simpleView ? 5 : 25) : 28) * TableScale;
+            if (Mathf.Approximately(_table.fixedItemHeight, height)) return;
+            _table.fixedItemHeight = height;
+            if (rebuild && !_suppressCellBinding) _table.Rebuild();
+        }
+
         private void ApplyTablePresentation()
         {
             if (_table == null || _pinGrid == null) return;
             _pinGrid.style.fontSize = 12 * TableScale;
             _pinGrid.style.unityTextAlign = TextAnchor.MiddleLeft;
-            _table.fixedItemHeight = 28 * TableScale;
+            UpdateTableRowHeight();
             _componentGroups.style.height = 27 * TableScale;
             var header = _table.Q<VisualElement>(className: "unity-multi-column-header");
             if (header != null) header.style.height = 26 * TableScale;
@@ -102,7 +120,7 @@ namespace Anvelop.Components.Editor
             {
                 StyleAssetName(pair.Key); StyleAssetName(pair.Value);
             }
-            _zoomSlider?.SetValueWithoutNotify(_tableZoom); _zoomPercent?.SetValueWithoutNotify(_tableZoom);
+            _zoomSlider?.SetValueWithoutNotify(_tableZoom);
             UpdatePinnedNames(); QueueGroupLayout();
         }
 
@@ -120,15 +138,39 @@ namespace Anvelop.Components.Editor
             cell.style.paddingLeft = 6 * TableScale;
             cell.style.paddingRight = (cell.ClassListContains("acmp-table-cell-shared") ? 28 : 6) * TableScale;
             var color = cell.Q<SimpleColorPreview>(); if (color != null) color.style.height = 18 * TableScale;
+            var texturePreview = cell.Q<Image>("texturePreview");
+            StyleTextureElement(cell.Q<Image>("cellPreview"), _textureSize);
+            var texturePicker = cell.Q("texturePicker");
+            if (texturePicker != null)
+            {
+                texturePicker.style.height = (_simpleView || _textureSize == 0 ? 20 : _textureSize + 20) * TableScale;
+                texturePicker.style.alignSelf = Align.Stretch; texturePicker.style.flexShrink = 0;
+            }
+            if (texturePreview != null)
+            {
+                StyleTextureElement(texturePreview, _textureSize);
+                texturePreview.style.display = _simpleView ? DisplayStyle.None : DisplayStyle.Flex;
+            }
             var shared = cell.Q<Button>("sharedSourcePicker");
             if (shared != null)
             {
                 shared.style.width = 18 * TableScale; shared.style.fontSize = 10 * TableScale;
-                shared.style.top = shared.style.bottom = shared.style.right = 4 * TableScale;
+                shared.style.height = 18 * TableScale; shared.style.right = 4 * TableScale;
+                shared.style.top = Length.Percent(50); shared.style.bottom = StyleKeyword.Auto;
+                shared.style.translate = new Translate(0, Length.Percent(-50));
                 shared.style.unityTextAlign = TextAnchor.MiddleCenter;
             }
             foreach (var check in cell.Query<VisualElement>(className: "unity-toggle__checkmark").ToList()) check.style.width = check.style.height = 14 * TableScale;
             foreach (var picker in cell.Query<VisualElement>(className: "unity-object-field__selector").ToList()) picker.style.width = 18 * TableScale;
+        }
+
+        private void StyleTextureElement(VisualElement image, int height)
+        {
+            if (image == null) return;
+            image.style.width = _textureSize * TableScale; image.style.height = height * TableScale;
+            image.style.maxWidth = Length.Percent(100); image.style.flexShrink = 0;
+            image.style.alignSelf = _cellAlignment == CellAlignment.Center ? Align.Center
+                : _cellAlignment == CellAlignment.Right ? Align.FlexEnd : Align.FlexStart;
         }
 
         private void StyleAssetName(Label label)
@@ -156,8 +198,11 @@ namespace Anvelop.Components.Editor
                 yield return new ComponentsTableExtensions.Command("View/Zoom/" + percent + "%", _ => SetTableZoom(percent), null, 30 + percent, false, "zoom");
             foreach (CellAlignment alignment in Enum.GetValues(typeof(CellAlignment)))
                 yield return new ComponentsTableExtensions.Command("View/Cell alignment/" + alignment, _ => SetCellAlignment(alignment), null, 250 + (int)alignment, false, "alignment");
+            foreach (var size in TextureSizes)
+                yield return new ComponentsTableExtensions.Command("View/Texture size/" + size + " px", _ => SetTextureSize(size), null, 300 + size, false, "textures");
         }
 
-        private bool TablePresentationCommandChecked(string path) => path == "View/Zoom/" + _tableZoom + "%" || path == "View/Cell alignment/" + _cellAlignment;
+        private bool TablePresentationCommandChecked(string path) => path == "View/Zoom/" + _tableZoom + "%" || path == "View/Cell alignment/" + _cellAlignment
+            || path == "View/Texture size/" + _textureSize + " px";
     }
 }

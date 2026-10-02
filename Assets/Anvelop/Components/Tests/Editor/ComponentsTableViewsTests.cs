@@ -13,6 +13,9 @@ using Object = UnityEngine.Object;
 
 namespace Anvelop.Components.Tests
 {
+    [Serializable]
+    public sealed class TableImageProbe : IComponent { public Sprite sprite; public Texture texture; }
+
     public sealed class ComponentsTableViewsTests
     {
         private ComponentsTableWindow window;
@@ -20,8 +23,8 @@ namespace Anvelop.Components.Tests
         private string folder, previous;
         private bool hadPreference, hadVisibility, previousVisibility, hadWidth;
         private int previousWidth;
-        private bool hadZoom, hadAlignment;
-        private int previousZoom, previousAlignment;
+        private bool hadZoom, hadAlignment, hadTextureSize;
+        private int previousZoom, previousAlignment, previousTextureSize;
         private WeaponAsset[] weapons;
         private ComponentsBasicAsset basic;
         private ToolbarSearchField Search => window.rootVisualElement.Q<ToolbarSearchField>("assetFilter");
@@ -40,7 +43,9 @@ namespace Anvelop.Components.Tests
             previousWidth = EditorPrefs.GetInt(ComponentsTableWindow.ViewTabWidthPreferenceKey);
             hadZoom = EditorPrefs.HasKey(ComponentsTableWindow.TableZoomPreferenceKey); previousZoom = EditorPrefs.GetInt(ComponentsTableWindow.TableZoomPreferenceKey, 100);
             hadAlignment = EditorPrefs.HasKey(ComponentsTableWindow.CellAlignmentPreferenceKey); previousAlignment = EditorPrefs.GetInt(ComponentsTableWindow.CellAlignmentPreferenceKey);
+            hadTextureSize = EditorPrefs.HasKey(ComponentsTableWindow.TextureSizePreferenceKey); previousTextureSize = EditorPrefs.GetInt(ComponentsTableWindow.TextureSizePreferenceKey, 100);
             EditorPrefs.SetInt(ComponentsTableWindow.TableZoomPreferenceKey, 100); EditorPrefs.SetInt(ComponentsTableWindow.CellAlignmentPreferenceKey, 0);
+            EditorPrefs.SetInt(ComponentsTableWindow.TextureSizePreferenceKey, 100);
             EditorPrefs.DeleteKey(ComponentsTableWindow.ViewsPreferenceKey);
             EditorPrefs.SetBool(ComponentsTableWindow.ViewsVisibilityPreferenceKey, true);
             var name = "TableViewsTest_" + Guid.NewGuid().ToString("N"); folder = "Assets/" + name;
@@ -67,6 +72,7 @@ namespace Anvelop.Components.Tests
             if (hadWidth) EditorPrefs.SetInt(ComponentsTableWindow.ViewTabWidthPreferenceKey, previousWidth); else EditorPrefs.DeleteKey(ComponentsTableWindow.ViewTabWidthPreferenceKey);
             if (hadZoom) EditorPrefs.SetInt(ComponentsTableWindow.TableZoomPreferenceKey, previousZoom); else EditorPrefs.DeleteKey(ComponentsTableWindow.TableZoomPreferenceKey);
             if (hadAlignment) EditorPrefs.SetInt(ComponentsTableWindow.CellAlignmentPreferenceKey, previousAlignment); else EditorPrefs.DeleteKey(ComponentsTableWindow.CellAlignmentPreferenceKey);
+            if (hadTextureSize) EditorPrefs.SetInt(ComponentsTableWindow.TextureSizePreferenceKey, previousTextureSize); else EditorPrefs.DeleteKey(ComponentsTableWindow.TextureSizePreferenceKey);
             if (folder != null) AssetDatabase.DeleteAsset(folder);
         }
 
@@ -234,6 +240,78 @@ namespace Anvelop.Components.Tests
         }
 
         [UnityTest]
+        public IEnumerator GroupHeaders_ScrollWithTheirColumnsWithoutResizingBesidePinnedAssets()
+        {
+            Search.value = folder;
+            var cost = typeof(Cost).FullName + ":_amount";
+            yield return WaitFor(() => HeaderButton("pin:asset") != null);
+            if (!HeaderButton("pin:asset").ClassListContains("acmp-column-pinned")) Click(HeaderButton("pin:asset"));
+            yield return WaitFor(() => HeaderButton("pin:asset")?.ClassListContains("acmp-column-pinned") == true);
+            foreach (var column in Table.columns.Where(column => column.name != "asset")) column.width = 500;
+            var scroll = Table.Q<ScrollView>();
+            yield return WaitFor(() => scroll.horizontalScroller.highValue > 20);
+            scroll.horizontalScroller.value = 0;
+            yield return null; yield return null;
+            Func<Label> group = () => window.rootVisualElement.Q("componentGroups").Query<Label>().ToList()
+                .FirstOrDefault(label => label.text == "Cost" && !label.ClassListContains("acmp-hidden"));
+            Func<VisualElement> header = () => Table.Query<VisualElement>(className: "unity-multi-column-header__column").ToList()
+                .First(element => element.name == cost);
+            yield return WaitFor(() => group() != null && Mathf.Abs(group().worldBound.width - header().worldBound.width) < 0.5f
+                && Mathf.Abs(header().worldBound.width - 500) < 0.5f);
+            var before = group().worldBound;
+            var cell = Table.Q("cell:" + weapons[0].GetInstanceID() + ":" + cost);
+            var cellBefore = cell.worldBound;
+            scroll.horizontalScroller.value = 20;
+            yield return WaitFor(() => Mathf.Abs(cell.worldBound.xMin - cellBefore.xMin + 20) < 0.5f
+                && Mathf.Abs(group().worldBound.xMax - header().worldBound.xMax) < 0.5f);
+            Assert.AreEqual(before.width, group().worldBound.width, 0.5f,
+                "A group header must keep its column width when it moves behind pinned assets.");
+            Assert.AreEqual(cell.worldBound.xMin - cellBefore.xMin, group().worldBound.xMin - before.xMin, 0.5f,
+                "The group header and its cells must move by the same horizontal offset.");
+        }
+
+        [UnityTest]
+        public IEnumerator PinnedColumns_KeepTheirPositionDuringHorizontalScrollTransitions()
+        {
+            Search.value = folder;
+            var inspector = window.rootVisualElement.Q<Button>("showInspector");
+            if (!inspector.ClassListContains("acmp-inspector-open")) Click(inspector);
+            var cost = typeof(Cost).FullName + ":_amount";
+            yield return WaitFor(() => HeaderButton("pin:" + cost) != null);
+            if (!HeaderButton("pin:" + cost).ClassListContains("acmp-column-pinned")) Click(HeaderButton("pin:" + cost));
+            yield return WaitFor(() => window.rootVisualElement.Q("pinned:" + cost)?.childCount > 0);
+            foreach (var column in Table.columns.Where(column => column.name != "asset")) column.width = 500;
+            var scroll = Table.Q<ScrollView>();
+            yield return WaitFor(() => scroll.horizontalScroller.highValue > 10);
+            var pinned = window.rootVisualElement.Q("pinned:" + cost);
+            var names = window.rootVisualElement.Q("pinnedAssetNames");
+            scroll.horizontalScroller.value = 0;
+            var key = "cell:" + weapons[0].GetInstanceID() + ":" + cost;
+            yield return WaitFor(() => pinned.Q(key)?.worldBound.width == 500);
+            var header = window.rootVisualElement.Query<VisualElement>(className: "acmp-pinned-column-header").ToList()
+                .First(element => element.Q("header:" + cost) != null);
+            var headerBounds = header.worldBound;
+            var name = names.Query<Label>().ToList().First(label => label.text == weapons[0].name);
+            var nameBounds = name.worldBound;
+            foreach (var offset in new[] { 0f, 1f, 10f, 0f, 1f, 100f, 0f })
+            {
+                scroll.horizontalScroller.value = offset;
+                Assert.IsFalse(pinned.ClassListContains("acmp-hidden"));
+                Assert.AreEqual(names.style.left.value.value + names.style.width.value.value, pinned.style.left.value.value, 0.5f,
+                    "The first pinned component must start after the asset column in the same scroll update.");
+                var left = pinned.style.left.value.value;
+                yield return null; yield return null;
+                Assert.AreEqual(left, pinned.worldBound.xMin - pinned.parent.worldBound.xMin, 0.5f,
+                    "Resolving the pinned header layout must not shift the column in a later frame.");
+                Assert.AreEqual(Table.Q(key).worldBound.width, pinned.Q(key).worldBound.width, 0.5f,
+                    "Clipping a wide pinned column must preserve its cell layout.");
+                Assert.Less(pinned.worldBound.width, Table.Q(key).worldBound.width);
+                Assert.AreEqual(headerBounds, header.worldBound, "Pinned headers must not change geometry at the start of scrolling.");
+                Assert.AreEqual(nameBounds, name.worldBound, "Pinned asset names must not move when the underlying columns scroll.");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ZoomAndAlignment_AreGlobalAcrossTabs_WithoutCompoundingColumnWidths_AndSurviveReopening()
         {
             yield return WaitFor(() => Table.columns.Count > 2 && Tabs[0].worldBound.height > 0);
@@ -244,24 +322,24 @@ namespace Anvelop.Components.Tests
             Assert.Less(status.IndexOf(status.Q("tableZoom")), status.IndexOf(status.Q("tableConsoleToggle")));
             Table.columns.First(column => column.name == cost).width = 320;
             var firstId = Tabs[0].name; var rows = Table.itemsSource;
-            window.rootVisualElement.Q<IntegerField>("tableZoomPercent").value = 120;
+            window.rootVisualElement.Q<SliderInt>("tableZoomSlider").value = 120;
             yield return WaitFor(() => Mathf.Approximately(Table.fixedItemHeight, 33.6f));
             Assert.AreSame(rows, Table.itemsSource); Assert.AreEqual(384, Table.columns.First(column => column.name == cost).width.value, 0.01f);
             Assert.AreEqual(120, window.rootVisualElement.Q<SliderInt>("tableZoomSlider").value);
             ExecuteViewMenu("Cell alignment/Center");
             Click(window.rootVisualElement.Q<Button>("addTableView")); yield return WaitFor(() => Tabs.Length == 2);
-            Assert.AreEqual(120, window.rootVisualElement.Q<IntegerField>("tableZoomPercent").value);
-            window.rootVisualElement.Q<IntegerField>("tableZoomPercent").value = 115; ExecuteViewMenu("Cell alignment/Right");
+            Assert.AreEqual(120, window.rootVisualElement.Q<SliderInt>("tableZoomSlider").value);
+            window.rootVisualElement.Q<SliderInt>("tableZoomSlider").value = 115; ExecuteViewMenu("Cell alignment/Right");
             Pick(window.rootVisualElement.Q<Button>(firstId));
             yield return WaitFor(() => Mathf.Approximately(Table.fixedItemHeight, 32.2f) && Search.value == folder);
             Assert.AreEqual(368, Table.columns.First(column => column.name == cost).width.value, 0.01f);
             yield return WaitFor(() => Table.Q(key)?.Q<TextElement>()?.resolvedStyle.unityTextAlign == TextAnchor.MiddleRight);
             ExecuteViewMenu("Zoom/100%");
             Assert.AreEqual(320, Table.columns.First(column => column.name == cost).width.value, 0.01f);
-            window.rootVisualElement.Q<IntegerField>("tableZoomPercent").value = 115;
+            window.rootVisualElement.Q<SliderInt>("tableZoomSlider").value = 115;
             window.Close(); window = EditorWindow.GetWindow<ComponentsTableWindow>("Components Table"); window.position = new Rect(80, 80, 1000, 500);
             yield return WaitFor(() => Mathf.Approximately(Table.fixedItemHeight, 32.2f) && Tabs.Length == 2);
-            Assert.AreEqual(115, window.rootVisualElement.Q<IntegerField>("tableZoomPercent").value);
+            Assert.AreEqual(115, window.rootVisualElement.Q<SliderInt>("tableZoomSlider").value);
             Assert.AreEqual(368, Table.columns.First(column => column.name == cost).width.value, 0.01f);
             yield return WaitFor(() => Table.Q(key)?.Q<TextElement>()?.resolvedStyle.unityTextAlign == TextAnchor.MiddleRight);
         }
@@ -319,18 +397,18 @@ namespace Anvelop.Components.Tests
                     wheel.target = scroll.contentViewport;
                     scroll.contentViewport.SendEvent(wheel);
                 }
-                Assert.AreEqual(110, window.rootVisualElement.Q<IntegerField>("tableZoomPercent").value);
+                Assert.AreEqual(110, window.rootVisualElement.Q<SliderInt>("tableZoomSlider").value);
                 var reset = window.rootVisualElement.Q<Button>("tableZoomReset");
                 yield return WaitFor(() => reset.worldBound.width > 0 && reset.worldBound.height > 0);
                 Click(reset);
-                Assert.AreEqual(100, window.rootVisualElement.Q<IntegerField>("tableZoomPercent").value);
+                Assert.AreEqual(100, window.rootVisualElement.Q<SliderInt>("tableZoomSlider").value);
                 var slider = window.rootVisualElement.Q<SliderInt>("tableZoomSlider");
                 Assert.AreEqual(100, slider.value);
                 slider.value = 103;
-                Assert.AreEqual(105, window.rootVisualElement.Q<IntegerField>("tableZoomPercent").value);
+                Assert.AreEqual(105, window.rootVisualElement.Q<SliderInt>("tableZoomSlider").value);
                 Assert.AreEqual(105, slider.value);
                 slider.value = 117;
-                Assert.AreEqual(115, window.rootVisualElement.Q<IntegerField>("tableZoomPercent").value);
+                Assert.AreEqual(115, window.rootVisualElement.Q<SliderInt>("tableZoomSlider").value);
                 Assert.AreEqual(115, slider.value);
                 var statusBar = window.rootVisualElement.Q("tableStatusBar"); var zoom = window.rootVisualElement.Q("tableZoom");
                 zoom.style.display = DisplayStyle.None;
@@ -340,11 +418,123 @@ namespace Anvelop.Components.Tests
                 yield return WaitFor(() => zoom.worldBound.height > 0);
                 yield return null;
                 Assert.AreEqual(compactHeight, statusBar.worldBound.height, 0.5f, "Zoom controls must fit the original status bar height.");
-                window.rootVisualElement.Q<IntegerField>("tableZoomPercent").value = 1;
-                Assert.AreEqual(80, window.rootVisualElement.Q<IntegerField>("tableZoomPercent").value);
-                window.rootVisualElement.Q<IntegerField>("tableZoomPercent").value = 999;
-                Assert.AreEqual(120, window.rootVisualElement.Q<IntegerField>("tableZoomPercent").value);
+                window.rootVisualElement.Q<SliderInt>("tableZoomSlider").value = 1;
+                Assert.AreEqual(80, window.rootVisualElement.Q<SliderInt>("tableZoomSlider").value);
+                window.rootVisualElement.Q<SliderInt>("tableZoomSlider").value = 999;
+                Assert.AreEqual(120, window.rootVisualElement.Q<SliderInt>("tableZoomSlider").value);
                 Assert.AreEqual(0, weapons[0].Components.TryGet(out Cost value) ? value.Amount : -1);
+            }
+            finally { EditorPrefs.SetBool(ComponentsTableWindow.SimpleViewPreferenceKey, previousSimple); }
+        }
+
+        [UnityTest]
+        public IEnumerator TexturePreviews_RespectSizeAlignmentAndRecycling_AndUseNativePickersWithUndo()
+        {
+            var previousSimple = EditorPrefs.GetBool(ComponentsTableWindow.SimpleViewPreferenceKey, true);
+            try
+            {
+                var texture = new Texture2D(16, 8) { name = "Wide texture" };
+                texture.SetPixels(Enumerable.Repeat(Color.blue, 128).ToArray()); texture.Apply();
+                AssetDatabase.CreateAsset(texture, folder + "/Texture.asset");
+                var alternateTexture = new Texture2D(8, 8) { name = "Alternate texture" }; alternateTexture.Apply();
+                AssetDatabase.CreateAsset(alternateTexture, folder + "/AlternateTexture.asset");
+                var sprite = Sprite.Create(texture, new Rect(8, 0, 8, 8), Vector2.one * 0.5f, 100, 0, SpriteMeshType.FullRect);
+                sprite.name = "Cropped sprite"; AssetDatabase.AddObjectToAsset(sprite, texture);
+                for (var index = 0; index < weapons.Length; index++)
+                {
+                    var images = weapons[index].Components.Add<TableImageProbe>();
+                    images.sprite = index % 2 == 0 ? sprite : null; images.texture = texture;
+                }
+                window.Refresh(true); Search.value = folder;
+                window.rootVisualElement.Q<ToolbarToggle>("simpleView").value = true;
+                var spriteColumn = typeof(TableImageProbe).FullName + ":sprite"; var textureColumn = typeof(TableImageProbe).FullName + ":texture";
+                foreach (var column in Table.columns) column.visible = column.name == "asset" || column.name == spriteColumn || column.name == textureColumn;
+                Func<int, string, VisualElement> cell = (index, column) => Table.Q("cell:" + weapons[index].GetInstanceID() + ":" + column);
+                Func<int, string, Image> image = (index, column) => cell(index, column)?.Q<Image>("cellPreview");
+                ExecuteViewMenu("Texture size/60 px");
+                yield return WaitFor(() => image(0, spriteColumn)?.sprite == sprite && image(0, spriteColumn).worldBound.height == 60 && Table.fixedItemHeight == 65);
+                Assert.AreSame(texture, image(0, textureColumn).image);
+                Assert.IsNull(image(1, spriteColumn).sprite);
+                Assert.IsEmpty(Table.Query<PropertyField>().ToList());
+                foreach (var size in new[] { 20, 30, 40, 80, 100, 120, 200 })
+                {
+                    ExecuteViewMenu("Texture size/" + size + " px");
+                    yield return WaitFor(() => image(0, spriteColumn)?.worldBound.height == size && Table.fixedItemHeight == size + 5);
+                }
+                ExecuteViewMenu("Texture size/80 px");
+                foreach (var alignment in new[] { "Left", "Center", "Right" })
+                {
+                    ExecuteViewMenu("Cell alignment/" + alignment); yield return null; yield return null;
+                    var bounds = cell(0, spriteColumn).worldBound; var preview = image(0, spriteColumn).worldBound;
+                    Assert.AreEqual(alignment == "Left" ? bounds.xMin + 6 : alignment == "Right" ? bounds.xMax - 7 : bounds.center.x - 0.5f,
+                        alignment == "Left" ? preview.xMin : alignment == "Right" ? preview.xMax : preview.center.x, 1);
+                }
+                foreach (var column in new[] { spriteColumn, textureColumn })
+                {
+                    var target = cell(0, column);
+                    using (var down = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = target.worldBound.center })) target.SendEvent(down);
+                    using (var up = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = target.worldBound.center })) target.SendEvent(up);
+                    using (var edit = KeyDownEvent.GetPooled(new Event { type = EventType.KeyDown, keyCode = KeyCode.F2 })) Table.SendEvent(edit);
+                    yield return WaitFor(() => cell(0, column)?.Q<ObjectField>("textureObjectField")?.worldBound.width > 0);
+                    Assert.AreEqual(cell(0, column).contentRect.width, cell(0, column).Q<ObjectField>("textureObjectField").worldBound.width, 1,
+                        "The picker must fill the cell while its preview follows the alignment.");
+                    var editor = cell(0, column).Q<ObjectField>("textureObjectField");
+                    editor.Q<VisualElement>(className: "unity-object-field__object").Focus();
+                    yield return null;
+                    using (var finish = KeyUpEvent.GetPooled(new Event { type = EventType.KeyUp, keyCode = KeyCode.Escape }))
+                        editor.SendEvent(finish);
+                    yield return WaitFor(() => cell(0, column)?.Q("texturePicker") == null && !image(0, column).ClassListContains("acmp-hidden"));
+                    yield return null;
+                    Assert.AreEqual(80, image(0, column).worldBound.width);
+                    Assert.AreEqual(80, image(0, column).worldBound.height, "Finishing a Simple view edit must restore the chosen preview size.");
+                }
+                var scroll = Table.Q<ScrollView>(); scroll.verticalScroller.value = 40 * Table.fixedItemHeight;
+                yield return WaitFor(() => image(40, spriteColumn)?.sprite == sprite);
+                Assert.IsNull(image(41, spriteColumn).sprite, "An empty recycled Sprite cell must clear the previous image.");
+                Assert.AreSame(texture, image(40, textureColumn).image);
+                Assert.Less(Table.Query(className: "unity-collection-view__item").ToList().Count, weapons.Length);
+                scroll.verticalScroller.value = 0;
+                window.rootVisualElement.Q<ToolbarToggle>("simpleView").value = false;
+                yield return WaitFor(() => cell(0, spriteColumn)?.Q<Image>("texturePreview")?.worldBound.height == 80 && Table.fixedItemHeight == 105);
+                var picker = cell(0, textureColumn).Q<ObjectField>("textureObjectField");
+                Assert.AreEqual(cell(0, textureColumn).contentRect.width, picker.worldBound.width, 1);
+                foreach (var alignment in new[] { "Left", "Center", "Right" })
+                {
+                    ExecuteViewMenu("Cell alignment/" + alignment); yield return null; yield return null;
+                    var bounds = cell(0, textureColumn).worldBound; var preview = cell(0, textureColumn).Q<Image>("texturePreview").worldBound;
+                    Assert.AreEqual(alignment == "Left" ? bounds.xMin + 6 : alignment == "Right" ? bounds.xMax - 7 : bounds.center.x - 0.5f,
+                        alignment == "Left" ? preview.xMin : alignment == "Right" ? preview.xMax : preview.center.x, 1);
+                    Assert.AreEqual(cell(0, textureColumn).contentRect.width, picker.worldBound.width, 1);
+                }
+                Assert.AreEqual(typeof(Texture), picker.objectType); Assert.IsFalse(picker.allowSceneObjects);
+                var previousTexture = weapons[0].Components.TryGet(out TableImageProbe original) ? original.texture : null;
+                picker.value = alternateTexture;
+                yield return WaitFor(() => weapons[0].Components.TryGet(out TableImageProbe changed) && changed.texture != previousTexture);
+                Undo.PerformUndo();
+                yield return WaitFor(() => weapons[0].Components.TryGet(out TableImageProbe restored) && restored.texture == previousTexture);
+                ExecuteViewMenu("Texture size/0 px");
+                yield return WaitFor(() => Table.fixedItemHeight == 28 && cell(0, textureColumn)?.Q<ObjectField>("textureObjectField")?.worldBound.width > 0);
+                foreach (var column in new[] { spriteColumn, textureColumn })
+                {
+                    Assert.IsNull(cell(0, column).Q<Image>("texturePreview"));
+                    Assert.AreEqual(cell(0, column).contentRect.width, cell(0, column).Q<ObjectField>("textureObjectField").worldBound.width, 1);
+                }
+                window.rootVisualElement.Q<ToolbarToggle>("simpleView").value = true;
+                yield return WaitFor(() => cell(0, spriteColumn)?.Q<Label>("cellPreview")?.text == sprite.name
+                    && cell(0, textureColumn)?.Q<Label>("cellPreview")?.text == texture.name);
+                Assert.IsNull(image(0, spriteColumn)); Assert.IsNull(image(0, textureColumn));
+                Assert.AreEqual("None", cell(1, spriteColumn).Q<Label>("cellPreview").text);
+                ExecuteViewMenu("Texture size/80 px");
+                yield return WaitFor(() => image(0, spriteColumn)?.sprite == sprite && Table.fixedItemHeight == 85);
+                Table.columns.First(column => column.name == spriteColumn).visible = false;
+                Table.columns.First(column => column.name == textureColumn).visible = false;
+                yield return WaitFor(() => Table.fixedItemHeight == 28);
+                ExecuteViewMenu("Texture size/0 px");
+                window.Close(); window = EditorWindow.GetWindow<ComponentsTableWindow>(); window.position = new Rect(80, 80, 1000, 500);
+                Assert.AreEqual(0, EditorPrefs.GetInt(ComponentsTableWindow.TextureSizePreferenceKey));
+                Table.columns.First(column => column.name == spriteColumn).visible = true;
+                yield return WaitFor(() => cell(0, spriteColumn)?.Q<Label>("cellPreview")?.text == sprite.name);
+                Assert.AreEqual(28, Table.fixedItemHeight);
             }
             finally { EditorPrefs.SetBool(ComponentsTableWindow.SimpleViewPreferenceKey, previousSimple); }
         }

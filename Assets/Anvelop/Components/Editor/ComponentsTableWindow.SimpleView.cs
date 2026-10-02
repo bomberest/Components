@@ -39,6 +39,7 @@ namespace Anvelop.Components.Editor
             // Changing presentation releases native editors, including pooled ones,
             // while selection addresses and column/pin preferences stay in the window.
             ReleaseCells();
+            UpdateTableRowHeight(false);
             _table.Rebuild();
             UpdateCellSelection();
             QueueGroupLayout();
@@ -72,6 +73,8 @@ namespace Anvelop.Components.Editor
             internal readonly bool ObjectReference;
             internal readonly bool ColorValue;
             internal readonly bool Alignable;
+            internal readonly bool ImageValue;
+            internal readonly Type ValueType;
 
             internal SimpleField(Type type, string path)
             {
@@ -84,6 +87,8 @@ namespace Anvelop.Components.Editor
                     fields.Add(field); type = field.FieldType;
                 }
                 ObjectReference = typeof(UnityEngine.Object).IsAssignableFrom(type);
+                ValueType = type;
+                ImageValue = typeof(Sprite).IsAssignableFrom(type) || typeof(Texture).IsAssignableFrom(type);
                 ColorValue = type == typeof(Color) || type == typeof(Color32);
                 Alignable = type == typeof(string) || type == typeof(char)
                     || type == typeof(byte) || type == typeof(sbyte) || type == typeof(short) || type == typeof(ushort)

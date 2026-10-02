@@ -558,6 +558,11 @@ namespace Anvelop.Components.Tests
             yield return WaitFor(() => amount.value == 3);
             Assert.IsFalse(amount.showMixedValue, "The Inspector must show the double-clicked asset only, not the previous group.");
             var scroll = Table.Q<ScrollView>();
+            var pin = Table.Q<Button>("pin:asset");
+            if (!pin.ClassListContains("acmp-column-pinned")) Click(pin);
+            yield return WaitFor(() => Table.Q<Button>("pin:asset").ClassListContains("acmp-column-pinned"));
+            foreach (var column in Table.columns) column.width = 500;
+            yield return WaitFor(() => scroll.horizontalScroller.highValue > 450);
             scroll.horizontalScroller.value = 450;
             var pinned = window.rootVisualElement.Q("pinnedAssetNames");
             yield return WaitFor(() => !pinned.ClassListContains("acmp-hidden"));

@@ -493,8 +493,13 @@ namespace Anvelop.Components.Editor
             internal readonly string Path;
             internal readonly string Title;
             internal readonly bool Complex;
+            internal readonly bool ImageValue;
             internal ColumnSpec(Type componentType, string path, string title, bool complex)
-            { ComponentType = componentType; Path = path; Title = title; Complex = complex; }
+            {
+                ComponentType = componentType; Path = path; Title = title;
+                ImageValue = path.Length > 0 && new SimpleField(componentType, path).ImageValue;
+                Complex = complex && !ImageValue;
+            }
             internal string Key => ComponentType.FullName + ":" + Path;
         }
 
@@ -555,6 +560,7 @@ namespace Anvelop.Components.Editor
                 ClearPinnedColumnViews();
                 _table.columns.Clear();
                 _columnFields.Clear();
+                _textureColumns.Clear();
                 _groupLabels.Clear();
                 _groupSegments.Clear();
                 _componentGroups.Clear();
@@ -655,7 +661,7 @@ namespace Anvelop.Components.Editor
             if (_pinnedNames == null || _table == null) return;
             var scroll = _table.Q<ScrollView>();
             var column = _table.columns.FirstOrDefault(item => item.name == "asset");
-            var show = _pinAssetNames && column != null && column.visible && scroll.scrollOffset.x > 0;
+            var show = _pinAssetNames && column != null && column.visible;
             _pinnedNames.EnableInClassList("acmp-hidden", !show);
             _pinnedHeader.EnableInClassList("acmp-hidden", !show);
             if (!show) { UpdatePinnedColumns(); return; }
@@ -663,7 +669,7 @@ namespace Anvelop.Components.Editor
             var origin = _pinnedNames.parent.WorldToLocal(viewport.position);
             var nativeHeader = _table.Query<VisualElement>(className: "unity-multi-column-header__column").ToList()
                 .FirstOrDefault(header => header.name == "asset");
-            var width = Mathf.Min(nativeHeader?.layout.width ?? 200, viewport.width);
+            var width = Mathf.Min(nativeHeader?.layout.width ?? column.width.value, viewport.width);
             _pinnedNames.style.left = origin.x; _pinnedNames.style.top = origin.y;
             _pinnedNames.style.width = width; _pinnedNames.style.height = viewport.height;
             _pinnedHeader.style.left = origin.x; _pinnedHeader.style.top = 0;
@@ -677,10 +683,11 @@ namespace Anvelop.Components.Editor
                 pair.Value.EnableInClassList("acmp-hidden", !visible);
                 if (!visible) continue;
                 pair.Value.text = pair.Key.text; pair.Value.tooltip = pair.Key.tooltip;
+                pair.Value.style.left = pair.Key.layout.x;
+                pair.Value.style.width = pair.Key.worldBound.width; pair.Value.style.right = StyleKeyword.Auto;
                 pair.Value.style.top = pair.Key.worldBound.yMin - viewport.yMin;
                 pair.Value.style.height = pair.Key.worldBound.height;
-                pair.Value.style.paddingLeft = pair.Key.worldBound.xMin - (nativeHeader?.worldBound.xMin ?? pair.Key.worldBound.xMin)
-                    + pair.Key.resolvedStyle.paddingLeft;
+                pair.Value.style.paddingLeft = pair.Key.resolvedStyle.paddingLeft;
                 pair.Value.EnableInClassList("acmp-pinned-name-selected", _selected.Contains(asset));
                 pair.Value.EnableInClassList("acmp-table-row-alternate", _visible.IndexOf(asset) % 2 != 0);
             }
@@ -700,6 +707,7 @@ namespace Anvelop.Components.Editor
 
         private void LayoutComponentGroups()
         {
+            UpdateTableRowHeight();
             UpdatePinnedNames();
             var headers = _table.Query<VisualElement>(className: "unity-multi-column-header__column").ToList();
             var viewport = _table.Q<ScrollView>().contentViewport;
@@ -732,7 +740,7 @@ namespace Anvelop.Components.Editor
                     currentLabel.tooltip = currentType.FullName;
                     currentLabel.RemoveFromClassList("acmp-hidden");
                     currentLabel.EnableInClassList("acmp-table-group-alternate", _groupLabels[currentType].ClassListContains("acmp-table-group-alternate"));
-                    currentLabel.style.left = Mathf.Max(clipLeft, left);
+                    currentLabel.style.left = left;
                 }
                 currentLabel.style.width = Mathf.Max(0, right - currentLabel.style.left.value.value);
             }
@@ -756,6 +764,7 @@ namespace Anvelop.Components.Editor
             var relativePath = spec.Path;
             var title = spec.Title;
             var complex = spec.Complex;
+            if (spec.ImageValue) _textureColumns.Add(key);
             _columnFields[key] = new ComponentTableCell(null, type, relativePath);
             _table.columns.Add(new Column
             {
@@ -910,7 +919,7 @@ namespace Anvelop.Components.Editor
             private readonly VisualElement cell;
             private readonly bool complex;
             private ComponentMultiEditSession session;
-            private PropertyField field;
+            private VisualElement field;
             private Button sharedSourceButton;
             private VisualElement preview;
             private readonly SimpleField simpleField;
@@ -962,6 +971,7 @@ namespace Anvelop.Components.Editor
                 if (window._simpleView) UpdatePreview();
                 else if (previous != asset) session?.Rebind(asset);
                 else session?.Sync();
+                UpdateTextureInput();
                 UpdateSelection();
             }
 
@@ -1039,9 +1049,10 @@ namespace Anvelop.Components.Editor
                 }
                 if (window._simpleView)
                 {
-                    preview = simpleField.ColorValue ? (VisualElement)new SimpleColorPreview() : new Label();
+                    preview = simpleField.ImageValue && window._textureSize > 0 ? (VisualElement)new Image { scaleMode = ScaleMode.ScaleToFit }
+                        : simpleField.ColorValue ? (VisualElement)new SimpleColorPreview() : new Label();
                     preview.name = "cellPreview"; preview.pickingMode = PickingMode.Ignore;
-                    if (!simpleField.ColorValue) preview.AddToClassList("acmp-table-preview");
+                    if (preview is Label) preview.AddToClassList("acmp-table-preview");
                     cell.Add(preview);
                     UpdatePreview();
                     AddSharedSourceButton();
@@ -1076,7 +1087,9 @@ namespace Anvelop.Components.Editor
                 object value = null;
                 var raw = RawComponent();
                 Selectable = simpleField.Supported && simpleField.Read(Components.Resolve(raw), out value);
-                if (preview is SimpleColorPreview swatch)
+                if (preview is Image image)
+                    SetTexturePreview(image, value as Object);
+                else if (preview is SimpleColorPreview swatch)
                 {
                     var color = value is Color rgba ? rgba : value is Color32 bytes ? (Color)bytes : Color.clear;
                     swatch.SetColor(color);
@@ -1090,6 +1103,27 @@ namespace Anvelop.Components.Editor
             {
                 if (field != null) return;
                 var property = session.Property.FindPropertyRelative(Target.Path);
+                if (simpleField.ImageValue)
+                {
+                    field = new VisualElement { name = "texturePicker" };
+                    if (window._textureSize > 0)
+                        field.Add(new Image { name = "texturePreview", scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore });
+                    var picker = new ObjectField { name = "textureObjectField", objectType = simpleField.ValueType, allowSceneObjects = false };
+                    field.Add(picker); cell.Add(field);
+                    picker.RegisterValueChangedCallback(evt =>
+                    {
+                        if (!Bound || session == null || session.IsReadOnly || !ComponentRequirementsValidator.CanEdit(Target.Owner)) return;
+                        var target = session.Property.FindPropertyRelative(Target.Path);
+                        target.objectReferenceValue = evt.newValue; session.Commit(target.propertyPath);
+                        UpdateTextureInput(); window._simpleRows.Remove(Target.Owner); window.QueueRefresh(false);
+                    });
+                    field.RegisterCallback<KeyUpEvent>(evt =>
+                    {
+                        if (evt.keyCode == KeyCode.Return || evt.keyCode == KeyCode.Escape)
+                            field.schedule.Execute(() => { EndEdit(); window._table.Focus(); });
+                    }, TrickleDown.TrickleDown);
+                    UpdateTextureInput(); UpdatePresentation(); return;
+                }
                 field = new PropertyField(property, ""); cell.Add(field); field.Bind(session.Serialized);
                 _inputPresentationZoom = -1;
                 field.RegisterCallback<GeometryChangedEvent>(_ =>
@@ -1111,6 +1145,25 @@ namespace Anvelop.Components.Editor
                     window.QueueRefresh(false);
                 });
             }
+            private static void SetTexturePreview(Image image, Object value)
+            {
+                if (value is Sprite sprite && sprite != null) image.sprite = sprite;
+                else
+                {
+                    image.sprite = null;
+                    image.image = value is Texture2D || value is RenderTexture ? value as Texture
+                        : value != null ? AssetPreview.GetMiniThumbnail(value) : null;
+                }
+                image.tooltip = SimpleValue(value, true);
+            }
+            private void UpdateTextureInput()
+            {
+                if (field == null || session == null || !simpleField.ImageValue) return;
+                var value = session.Property.FindPropertyRelative(Target.Path)?.objectReferenceValue;
+                field.Q<ObjectField>("textureObjectField")?.SetValueWithoutNotify(value);
+                var image = field.Q<Image>("texturePreview");
+                if (image != null) SetTexturePreview(image, value);
+            }
             private int _inputPresentationZoom = -1;
             private CellAlignment _inputPresentationAlignment;
             internal void UpdatePresentation() => window.StyleTableCell(cell, simpleField?.Alignable == true);
@@ -1120,6 +1173,7 @@ namespace Anvelop.Components.Editor
                 UpdateRequirementStyle();
                 if (window._simpleView && !Editing) UpdatePreview();
                 else session?.Sync();
+                UpdateTextureInput();
             }
             internal void EndEdit()
             {
@@ -1144,7 +1198,8 @@ namespace Anvelop.Components.Editor
                 field.schedule.Execute(() =>
                 {
                     var text = field.Q("unity-text-input")?.Q<TextElement>();
-                    var input = (VisualElement)text ?? field.Q<VisualElement>(className: "unity-base-field");
+                    var input = (VisualElement)text ?? field.Q<VisualElement>(className: "unity-object-field__object")
+                        ?? field.Q<VisualElement>(className: "unity-base-field") ?? field;
                     if (input == null || input.worldBound.width <= 0) return;
                     input.Focus();
                     field.Q<IntegerField>()?.SelectAll(); field.Q<FloatField>()?.SelectAll(); field.Q<TextField>()?.SelectAll();

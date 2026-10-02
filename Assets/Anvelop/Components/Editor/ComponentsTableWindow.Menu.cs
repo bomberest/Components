@@ -24,6 +24,7 @@ namespace Anvelop.Components.Editor
         }.Concat(BuiltInCellCommands().Select(command => command.Path))
             .Concat(new[] { 80, 90, 100, 110, 120 }.Select(percent => "View/Zoom/" + percent + "%"))
             .Concat(new[] { "Left", "Center", "Right" }.Select(alignment => "View/Cell alignment/" + alignment))
+            .Concat(new[] { 0, 20, 30, 40, 60, 80, 100, 120, 200 }.Select(size => "View/Texture size/" + size + " px"))
             .Concat(new[] { MissingRequiredMenuPath, AddMissingVisibleMenuPath, AddMissingSelectedMenuPath }).Concat(ComponentsTableThemes.Choices.Select(theme => ComponentsTableThemes.MenuPrefix + theme.Label)));
 
         /// <summary>Capture this window's current rows and cell selection for an editor extension.</summary>

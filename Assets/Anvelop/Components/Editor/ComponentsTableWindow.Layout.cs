@@ -60,6 +60,7 @@ namespace Anvelop.Components.Editor
                     {
                         if (_owner == null || _owner._table != _table || !_table.columns.Contains(column)) { editorWindow.Close(); return; }
                         column.visible = evt.newValue;
+                        _owner.UpdateTableRowHeight();
                         _owner.PruneCellSelection(); _owner.UpdateSummary(); _owner.ShowDetails();
                         _owner.UpdatePinnedNames(); _owner.QueueGroupLayout(); _owner.QueueViewSave();
                     });
@@ -218,8 +219,7 @@ namespace Anvelop.Components.Editor
             }
         }
 
-        private float PinnedWidth() => _table.Q<ScrollView>().scrollOffset.x <= 0 ? 0 :
-            OrderedColumns().Where(column => column.visible && IsColumnPinned(column.name)).Sum(column => column.width.value);
+        private float PinnedWidth() => OrderedColumns().Where(column => column.visible && IsColumnPinned(column.name)).Sum(column => column.width.value);
 
         private void AddPinnedCell(VisualElement original, Type type, string path, bool complex, Object owner)
         {
@@ -312,11 +312,11 @@ namespace Anvelop.Components.Editor
             if (_pinGrid == null || _table == null) return;
             var scroll = _table.Q<ScrollView>(); var viewport = scroll.contentViewport.worldBound;
             var origin = _pinGrid.WorldToLocal(viewport.position);
-            float left = _pinAssetNames && _table.columns.Any(column => column.name == "asset" && column.visible) ? _pinnedHeader.resolvedStyle.width : 0;
+            float left = _pinAssetNames && _table.columns.Any(column => column.name == "asset" && column.visible) ? _pinnedHeader.style.width.value.value : 0;
             foreach (var column in OrderedColumns().Where(column => column.name != "asset" && IsColumnPinned(column.name)))
             {
                 if (!_pinnedColumns.TryGetValue(column.name, out var view)) continue;
-                var show = column.visible && scroll.scrollOffset.x > 0 && left < viewport.width;
+                var show = column.visible && left < viewport.width;
                 view.Rows.EnableInClassList("acmp-hidden", !show); view.Header.EnableInClassList("acmp-hidden", !show);
                 if (!show) continue;
                 var width = Mathf.Min(column.width.value, viewport.width - left);
@@ -334,6 +334,7 @@ namespace Anvelop.Components.Editor
                     pair.Value.EnableInClassList("acmp-hidden", !visible);
                     if (!visible) continue;
                     pair.Value.EnableInClassList("acmp-table-row-selected", pair.Key.userData is CellBinding binding && _selected.Contains(binding.Target.Owner));
+                    pair.Value.style.width = bounds.width; pair.Value.style.right = StyleKeyword.Auto;
                     pair.Value.style.top = bounds.yMin - viewport.yMin; pair.Value.style.height = bounds.height;
                 }
                 left += column.width.value;
