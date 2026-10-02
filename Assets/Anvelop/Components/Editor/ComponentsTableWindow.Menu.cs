@@ -19,7 +19,7 @@ namespace Anvelop.Components.Editor
         {
             "File/Refresh", "File/Export selected rows as TSV", "File/Export all visible rows as TSV", "Edit/Undo", "Edit/Redo", "Edit/Copy", "Edit/Paste",
             "Selection/All assets", "Selection/No assets", "Selection/Invert assets", "Selection/Clear cells",
-            "Selection/Select in Project", "Selection/Select column", "Columns/Unpin all columns", "View/Console", "Help/Table controls"
+            "Selection/Select in Project", "Selection/Select column", "Columns/Unpin all columns", "View/Console", "View/Saved filters", "File/Save current filter…", "Help/Table controls"
         }.Concat(BuiltInCellCommands().Select(command => command.Path))
             .Concat(new[] { MissingRequiredMenuPath, AddMissingVisibleMenuPath, AddMissingSelectedMenuPath }).Concat(ComponentsTableThemes.Choices.Select(theme => ComponentsTableThemes.MenuPrefix + theme.Label)));
 
@@ -32,6 +32,7 @@ namespace Anvelop.Components.Editor
         private IEnumerable<ComponentsTableExtensions.Command> BuiltInCommands()
         {
             yield return new ComponentsTableExtensions.Command("File/Refresh", _ => Refresh(true), null, 0, section: "refresh");
+            yield return new ComponentsTableExtensions.Command("File/Save current filter…", _ => EditSavedFilter(), _ => CanSaveCurrentFilter, 5, false, "filters");
             yield return new ComponentsTableExtensions.Command("File/Export selected rows as TSV", _ => ExportRows(true),
                 context => context.SelectedAssets.Any(asset => context.VisibleAssets.Contains(asset)), 10, false, "export");
             yield return new ComponentsTableExtensions.Command("File/Export all visible rows as TSV", _ => ExportRows(false),
@@ -48,7 +49,8 @@ namespace Anvelop.Components.Editor
             foreach (var command in BuiltInCellCommands()) yield return command;
             yield return new ComponentsTableExtensions.Command("Selection/Select in Project", _ => Selection.objects = _selected.ToArray(), context => context.SelectedAssets.Count > 0, 20, section: "project");
             yield return new ComponentsTableExtensions.Command("Columns/Unpin all columns", _ => ClearColumnPins(), _ => _pinAssetNames || _pinnedColumnKeys.Count > 0, 0);
-            yield return new ComponentsTableExtensions.Command("View/Console", _ => ShowConsole(!_showConsole), null, 0, false, "console");
+            yield return new ComponentsTableExtensions.Command("View/Console", _ => ShowConsole(!_showConsole), null, 0, false, "panels");
+            yield return new ComponentsTableExtensions.Command("View/Saved filters", _ => SetSavedFiltersVisible(!_showSavedFilters), null, 1, false, "panels");
             yield return new ComponentsTableExtensions.Command(MissingRequiredMenuPath, _ => AddMissingRequiredFilter(),
                 context => context.AssetType != null, 0, false, "filter");
             yield return new ComponentsTableExtensions.Command(AddMissingVisibleMenuPath, context => AddMissingRequiredComponents(context.VisibleAssets),
@@ -95,6 +97,7 @@ namespace Anvelop.Components.Editor
             if (!CanExecuteMenuCommand(command)) return DropdownMenuAction.Status.Disabled;
             return command.Path == ComponentsTableThemes.MenuPrefix + ComponentsTableThemes.Current.Label
                 || command.Path == "View/Console" && _showConsole
+                || command.Path == "View/Saved filters" && _showSavedFilters
                 ? DropdownMenuAction.Status.Normal | DropdownMenuAction.Status.Checked
                 : DropdownMenuAction.Status.Normal;
         }

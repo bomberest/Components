@@ -380,6 +380,40 @@ word to match. The **Selection** menu contains **All assets / No assets / Invert
 transfers selected assets to Unity. Hidden rows are removed from both kinds of selection.
 Separators distinguish asset-row selection, cell selection and navigation to Project.
 
+Use the **Filters** rail on the left or **View → Saved filters** to open a list of
+named searches. Enter a query in the usual search field, click **Add** in the
+panel and give it a name and an optional group. Choose an existing group from
+the arrow beside the Group field or type a new name. Filters without a group appear
+as **Ungrouped**, which is always visible, even when empty. Use **Add Group**
+to create an empty named group without entering a search query.
+**File → Save current filter…** opens the same inline
+form when the panel is hidden. Click a saved filter to apply it immediately;
+**All assets** clears the search. Saved filters use the existing syntax, including
+value comparisons, names, paths, GUIDs and `is:missing`.
+
+Right-click an entry to **Rename…**, **Duplicate filter**, **Move to group**,
+**Update from current filter**, **Copy filter** or **Delete**. Updating preserves the entry's name; deleting keeps the current
+query. Conflicting names receive **(2)**, **(3)** and so on when saving,
+renaming or moving; another filter is never overwritten. Group renaming uses
+the same suffixes. Groups and entries use natural name sorting. Groups can be
+collapsed by clicking their name or arrow; right-click a group to add the current
+filter there, rename it, duplicate it with all its filters, or delete it.
+Deleting a populated group also deletes its filters in one Undo step.
+Ungrouped can be duplicated into a named group but cannot be renamed or deleted.
+Drag a filter onto a group or one of its entries
+to move it there. Hover over a collapsed group to expand it; drag near the list
+edges to scroll. Dropping on **All assets** removes its group. Moving a filter
+keeps the current table query. Press **Escape** to cancel a drag before dropping;
+use **Edit → Undo / Redo** or Unity's usual shortcuts to undo a completed move.
+Adding, renaming, duplicating, updating and deleting filters and groups also support Undo/Redo.
+Named groups remain available when their last filter is moved or deleted,
+including after reopening the Editor, and accept new filters and drops.
+Drag the divider to resize the panel freely or hide it with the left rail.
+Panel visibility and saved filters survive window closes and Editor restarts.
+Filters are personal settings stored locally per project and available for all
+asset types and Components fields. Switching types keeps the same saved filters.
+A query is evaluated against the current table; it does not switch the asset type.
+
 **Selection → Math** and the cell context menu offer **Sum**, **Average**,
 **Minimum**, **Maximum**, **Median** and **Count** for selected numeric cells.
 Each operation opens this table's console with the result and the number of

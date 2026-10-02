@@ -82,6 +82,7 @@ namespace Anvelop.Components.Editor
         private void OnEnable()
         {
             _simpleView = EditorPrefs.GetBool(SimpleViewPreferenceKey, true);
+            _showSavedFilters = EditorPrefs.GetBool(SavedFiltersVisibilityPreferenceKey, false);
             _showConsole = EditorPrefs.GetBool(ConsolePreferenceKey, false);
             _consoleTimestamps = EditorPrefs.GetBool(ConsoleTimestampsPreferenceKey, true);
             _consoleShowOnLog = EditorPrefs.GetBool(ConsoleShowOnLogPreferenceKey, false);
@@ -93,6 +94,7 @@ namespace Anvelop.Components.Editor
             ComponentsTableExtensions.Changed += RebuildMenuBar;
             ComponentsTableExtensions.ToolbarChanged += RebuildToolbarButtons;
             ComponentsTableThemes.Changed += TableThemeChanged;
+            ComponentTableSavedFilters.Changed += RefreshSavedFilters;
         }
 
         private void OnDisable()
@@ -105,6 +107,10 @@ namespace Anvelop.Components.Editor
             ComponentsTableExtensions.Changed -= RebuildMenuBar;
             ComponentsTableExtensions.ToolbarChanged -= RebuildToolbarButtons;
             ComponentsTableThemes.Changed -= TableThemeChanged;
+            ComponentTableSavedFilters.Changed -= RefreshSavedFilters;
+            _savedFiltersInteraction?.Cancel();
+            CaptureCollapsedSavedFilterGroups();
+            _savedFiltersList = null; _savedFiltersSplit = null;
             _menuBar = null;
             _menuTools = null;
             _extensionToolbar = null; _toolbarButtons.Clear();
@@ -148,6 +154,9 @@ namespace Anvelop.Components.Editor
 
         public void CreateGUI()
         {
+            _savedFiltersInteraction?.Cancel();
+            CaptureCollapsedSavedFilterGroups();
+            CancelSavedFilterEditor();
             ReleaseConsoleViews();
             _menuTools = null;
             _extensionToolbar = null; _toolbarButtons.Clear();
@@ -216,6 +225,7 @@ namespace Anvelop.Components.Editor
                 _selectedCells.Clear(); _cellAnchor = null;
                 ResetStructureCache();
                 ReleaseDetails();
+                RefreshSavedFilters();
                 Refresh(false);
             });
             ConfigureFilterCompletion(search);
@@ -283,7 +293,7 @@ namespace Anvelop.Components.Editor
             inspector.Add(_details);
             split.Add(inspector);
             var body = new VisualElement(); body.AddToClassList("acmp-table-workspace");
-            body.Add(split);
+            ConfigureSavedFilters(body, split);
             _inspectorToggle = ComponentsEditorUI.Button("", () => SetInspectorVisible(!_showInspector));
             _inspectorToggle.name = "showInspector";
             _inspectorToggle.AddToClassList("acmp-inspector-rail");
@@ -361,6 +371,7 @@ namespace Anvelop.Components.Editor
             _containers.SetValueWithoutNotify(_containerPath ?? "");
             _containers.SetEnabled(paths.Count > 1);
             _containers.EnableInClassList("acmp-hidden", paths.Count <= 1);
+            RefreshSavedFilters();
         }
 
         internal void Refresh(bool rescan)
@@ -804,7 +815,7 @@ namespace Anvelop.Components.Editor
                 _table.SetSelectionWithoutNotify(indices);
             _changingSelection = false;
             PruneCellSelection();
-            UpdateSummary(); ShowDetails(); UpdateSortButtons();
+            UpdateSummary(); ShowDetails(); UpdateSortButtons(); UpdateSavedFilterSelection();
         }
 
         private void SetSelection(IEnumerable<Object> assets, bool preserveCells = false)

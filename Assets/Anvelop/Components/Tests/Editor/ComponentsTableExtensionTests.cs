@@ -23,7 +23,7 @@ namespace Anvelop.Components.Tests
             Assert.Throws<ArgumentNullException>(() => ComponentsTableExtensions.Register("Tests/Null", null));
             Assert.Throws<ArgumentException>(() => ComponentsTableExtensions.Register("File/Refresh", _ => { }));
             Assert.Throws<ArgumentException>(() => ComponentsTableExtensions.Register("File/Refresh/Nested", _ => { }));
-            foreach (var path in new[] { "File/Export selected rows as TSV", "File/Export all visible rows as TSV", "Columns/Unpin all columns", "View/Theme", "Selection/Math", "Selection/Math/Sum" })
+            foreach (var path in new[] { "File/Save current filter…", "View/Saved filters", "File/Export selected rows as TSV", "File/Export all visible rows as TSV", "Columns/Unpin all columns", "View/Theme", "Selection/Math", "Selection/Math/Sum" })
                 Assert.Throws<ArgumentException>(() => ComponentsTableExtensions.Register(path, _ => { }));
             using (ComponentsTableExtensions.Register("Tests/Parent/Child", _ => { }))
                 Assert.Throws<ArgumentException>(() => ComponentsTableExtensions.Register("Tests/Parent", _ => { }));
@@ -233,15 +233,16 @@ namespace Anvelop.Components.Tests
                 window.CreateGUI(); other.CreateGUI();
                 CollectionAssert.AreEqual(new[] { "File", "Edit", "Selection", "Columns", "View", "Validation", "Help" }, window.rootVisualElement.Q("tableMenuBar").Children().OfType<ToolbarMenu>().Select(menu => menu.text));
                 var file = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:File").menu.MenuItems();
-                CollectionAssert.AreEqual(new[] { "Refresh", "Export selected rows as TSV", "Export all visible rows as TSV" }, file.OfType<DropdownMenuAction>().Select(item => item.name));
+                CollectionAssert.AreEqual(new[] { "Refresh", "Save current filter…", "Export selected rows as TSV", "Export all visible rows as TSV" }, file.OfType<DropdownMenuAction>().Select(item => item.name));
                 Assert.IsInstanceOf<DropdownMenuSeparator>(file[1]);
+                Assert.IsInstanceOf<DropdownMenuSeparator>(file[3]);
                 Assert.IsInstanceOf<DropdownMenuSeparator>(window.rootVisualElement.Q<ToolbarMenu>("tableMenu:Edit").menu.MenuItems()[2]);
                 var selection = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:Selection").menu.MenuItems();
                 Assert.IsInstanceOf<DropdownMenuSeparator>(selection[3]);
                 Assert.IsInstanceOf<DropdownMenuSeparator>(selection[6]);
                 CollectionAssert.AreEqual(new[] { "Unpin all columns" }, window.rootVisualElement.Q<ToolbarMenu>("tableMenu:Columns").menu.MenuItems().OfType<DropdownMenuAction>().Select(item => item.name));
                 var view = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:View").menu.MenuItems();
-                Assert.IsTrue(view.OfType<DropdownMenuAction>().All(item => item.name == "Console" || item.name.StartsWith("Theme/")));
+                Assert.IsTrue(view.OfType<DropdownMenuAction>().All(item => item.name == "Console" || item.name == "Saved filters" || item.name.StartsWith("Theme/")));
                 var validation = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:Validation").menu.MenuItems();
                 CollectionAssert.AreEqual(new[] { "Show rows with missing required components", "Add missing required components to visible rows",
                     "Add missing required components to selected assets" }, validation.OfType<DropdownMenuAction>().Select(item => item.name));

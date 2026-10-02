@@ -24,11 +24,13 @@ namespace Anvelop.Components.Editor
         private string _completionClosed;
         // True while a click on a suggestion still has to give focus back to the field.
         private bool _completionRefocus;
+        private IVisualElementScheduledItem _completionFocusRestore;
 
         private bool CompletionOpen => _completion != null && !_completion.ClassListContains("acmp-hidden");
 
         private void ConfigureFilterCompletion(ToolbarSearchField search)
         {
+            _completionFocusRestore?.Pause();
             _search = search;
             _completionFocused = false;
             _completion = new VisualElement
@@ -45,16 +47,34 @@ namespace Anvelop.Components.Editor
             // never survive into a later, unrelated click.
             rootVisualElement.UnregisterCallback<PointerDownEvent>(CompletionPointerDown, TrickleDown.TrickleDown);
             rootVisualElement.RegisterCallback<PointerDownEvent>(CompletionPointerDown, TrickleDown.TrickleDown);
+            var cancel = search.Q<Button>(className: "unity-search-field-base__cancel-button");
+            cancel?.RegisterCallback<PointerDownEvent>(evt =>
+            {
+                if (evt.button != 0) return;
+                _completionRefocus = false; _completionFocusRestore?.Pause();
+                search.value = ""; DismissCompletion();
+                var focused = search.panel?.focusController?.focusedElement as VisualElement;
+                if (focused != null && (focused == search || search.Contains(focused))) focused.Blur();
+                evt.StopImmediatePropagation(); evt.PreventDefault();
+            }, TrickleDown.TrickleDown);
+            cancel?.RegisterCallback<PointerUpEvent>(evt =>
+            {
+                if (evt.button != 0) return;
+                evt.StopImmediatePropagation(); evt.PreventDefault();
+            }, TrickleDown.TrickleDown);
             search.RegisterCallback<KeyDownEvent>(CompletionKeyDown, TrickleDown.TrickleDown);
             search.RegisterCallback<KeyUpEvent>(CompletionKeyUp, TrickleDown.TrickleDown);
-            search.RegisterCallback<PointerDownEvent>(_ => _completionClosed = null);
-            search.RegisterCallback<PointerUpEvent>(_ => RefreshCompletion());
+            search.RegisterCallback<PointerDownEvent>(_ => _completionClosed = null, TrickleDown.TrickleDown);
+            search.RegisterCallback<PointerUpEvent>(_ => RefreshCompletion(), TrickleDown.TrickleDown);
             search.RegisterCallback<FocusInEvent>(_ => { _completionFocused = true; RefreshCompletion(); });
             search.RegisterCallback<FocusOutEvent>(_ => { _completionFocused = false; HideCompletion(); });
             search.RegisterCallback<GeometryChangedEvent>(_ => PositionCompletion());
         }
 
-        private void CompletionPointerDown(PointerDownEvent evt) => _completionRefocus = false;
+        private void CompletionPointerDown(PointerDownEvent evt)
+        {
+            _completionRefocus = false; _completionFocusRestore?.Pause();
+        }
 
         private void CompletionPointerUp(PointerUpEvent evt)
         {
@@ -231,7 +251,8 @@ namespace Anvelop.Components.Editor
             SetCaret(_completionCaret);
             // Focus and caret are restored once the field has processed the new text and
             // the panel has applied any pending focus change caused by the click.
-            _completion.schedule.Execute(() => { FocusSearch(); SetCaret(_completionCaret); });
+            _completionFocusRestore?.Pause();
+            _completionFocusRestore = _completion.schedule.Execute(() => { FocusSearch(); SetCaret(_completionCaret); });
         }
 
         private int CaretIndex()

@@ -115,6 +115,14 @@ namespace Anvelop.Components.Editor
         {
             if (evt.keyCode != KeyCode.Escape) return;
             CancelRowDrag();
+            if (_savedFiltersInteraction?.IsActive == true)
+            {
+                _savedFiltersInteraction.Cancel(); evt.StopPropagation(); evt.PreventDefault(); return;
+            }
+            if (SavedFilterEditorOpen && evt.target is VisualElement target && _savedFilterEditor.Contains(target))
+            {
+                CancelSavedFilterEditor(); evt.StopPropagation(); evt.PreventDefault(); return;
+            }
             // Escape closes the filter suggestions before it clears a table selection,
             // and keeps them closed while the query stays the same.
             if (CompletionOpen)
