@@ -225,7 +225,7 @@ namespace Anvelop.Components.Editor
             _consoleToggle = ComponentsEditorUI.Button("Console", () => ShowConsole(!_showConsole));
             _consoleToggle.name = "tableConsoleToggle";
             _consoleToggle.AddToClassList("acmp-console-toggle");
-            statusBar.Add(_consoleToggle);
+            statusBar.Insert(0, _consoleToggle);
             UpdateConsoleControls();
             if (_showConsole) QueueConsoleRefresh();
         }

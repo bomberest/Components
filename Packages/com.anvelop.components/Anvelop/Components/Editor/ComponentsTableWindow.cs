@@ -322,8 +322,9 @@ namespace Anvelop.Components.Editor
             _summary = ComponentsEditorUI.Text("", "acmp-muted"); _summary.name = "assetSummary";
             statusBar.Add(_summary);
             ConfigureCellSelection(statusBar);
-            ConfigureTableZoom(statusBar);
             ConfigureConsole(root, statusBar);
+            ConfigureTextureSizeSlider(statusBar);
+            ConfigureTableZoom(statusBar);
             root.Add(statusBar);
             SetInspectorVisible(_showInspector);
             ConfigureAssetTypes();

@@ -25,6 +25,7 @@ namespace Anvelop.Components.Tests
         private int previousWidth;
         private bool hadZoom, hadAlignment, hadTextureSize;
         private int previousZoom, previousAlignment, previousTextureSize;
+        private bool hadTextureSlider, previousTextureSlider, hadZoomSlider, previousZoomSlider;
         private WeaponAsset[] weapons;
         private ComponentsBasicAsset basic;
         private ToolbarSearchField Search => window.rootVisualElement.Q<ToolbarSearchField>("assetFilter");
@@ -44,6 +45,12 @@ namespace Anvelop.Components.Tests
             hadZoom = EditorPrefs.HasKey(ComponentsTableWindow.TableZoomPreferenceKey); previousZoom = EditorPrefs.GetInt(ComponentsTableWindow.TableZoomPreferenceKey, 100);
             hadAlignment = EditorPrefs.HasKey(ComponentsTableWindow.CellAlignmentPreferenceKey); previousAlignment = EditorPrefs.GetInt(ComponentsTableWindow.CellAlignmentPreferenceKey);
             hadTextureSize = EditorPrefs.HasKey(ComponentsTableWindow.TextureSizePreferenceKey); previousTextureSize = EditorPrefs.GetInt(ComponentsTableWindow.TextureSizePreferenceKey, 100);
+            hadTextureSlider = EditorPrefs.HasKey(ComponentsTableWindow.TextureSizeSliderPreferenceKey);
+            previousTextureSlider = EditorPrefs.GetBool(ComponentsTableWindow.TextureSizeSliderPreferenceKey, true);
+            EditorPrefs.DeleteKey(ComponentsTableWindow.TextureSizeSliderPreferenceKey);
+            hadZoomSlider = EditorPrefs.HasKey(ComponentsTableWindow.TableZoomSliderPreferenceKey);
+            previousZoomSlider = EditorPrefs.GetBool(ComponentsTableWindow.TableZoomSliderPreferenceKey, true);
+            EditorPrefs.DeleteKey(ComponentsTableWindow.TableZoomSliderPreferenceKey);
             EditorPrefs.SetInt(ComponentsTableWindow.TableZoomPreferenceKey, 100); EditorPrefs.SetInt(ComponentsTableWindow.CellAlignmentPreferenceKey, 0);
             EditorPrefs.SetInt(ComponentsTableWindow.TextureSizePreferenceKey, 100);
             EditorPrefs.DeleteKey(ComponentsTableWindow.ViewsPreferenceKey);
@@ -73,6 +80,8 @@ namespace Anvelop.Components.Tests
             if (hadZoom) EditorPrefs.SetInt(ComponentsTableWindow.TableZoomPreferenceKey, previousZoom); else EditorPrefs.DeleteKey(ComponentsTableWindow.TableZoomPreferenceKey);
             if (hadAlignment) EditorPrefs.SetInt(ComponentsTableWindow.CellAlignmentPreferenceKey, previousAlignment); else EditorPrefs.DeleteKey(ComponentsTableWindow.CellAlignmentPreferenceKey);
             if (hadTextureSize) EditorPrefs.SetInt(ComponentsTableWindow.TextureSizePreferenceKey, previousTextureSize); else EditorPrefs.DeleteKey(ComponentsTableWindow.TextureSizePreferenceKey);
+            if (hadTextureSlider) EditorPrefs.SetBool(ComponentsTableWindow.TextureSizeSliderPreferenceKey, previousTextureSlider); else EditorPrefs.DeleteKey(ComponentsTableWindow.TextureSizeSliderPreferenceKey);
+            if (hadZoomSlider) EditorPrefs.SetBool(ComponentsTableWindow.TableZoomSliderPreferenceKey, previousZoomSlider); else EditorPrefs.DeleteKey(ComponentsTableWindow.TableZoomSliderPreferenceKey);
             if (folder != null) AssetDatabase.DeleteAsset(folder);
         }
 
@@ -319,7 +328,7 @@ namespace Anvelop.Components.Tests
             var cost = typeof(Cost).FullName + ":_amount";
             var key = "cell:" + weapons[0].GetInstanceID() + ":" + cost;
             var status = window.rootVisualElement.Q("tableStatusBar");
-            Assert.Less(status.IndexOf(status.Q("tableZoom")), status.IndexOf(status.Q("tableConsoleToggle")));
+            Assert.Greater(status.IndexOf(status.Q("tableZoom")), status.IndexOf(status.Q("tableConsoleToggle")));
             Table.columns.First(column => column.name == cost).width = 320;
             var firstId = Tabs[0].name; var rows = Table.itemsSource;
             window.rootVisualElement.Q<SliderInt>("tableZoomSlider").value = 120;
@@ -451,15 +460,17 @@ namespace Anvelop.Components.Tests
                 foreach (var column in Table.columns) column.visible = column.name == "asset" || column.name == spriteColumn || column.name == textureColumn;
                 Func<int, string, VisualElement> cell = (index, column) => Table.Q("cell:" + weapons[index].GetInstanceID() + ":" + column);
                 Func<int, string, Image> image = (index, column) => cell(index, column)?.Q<Image>("cellPreview");
-                ExecuteViewMenu("Texture size/60 px");
+                window.rootVisualElement.Q<SliderInt>("tableTextureSizeSlider").value = 4;
                 yield return WaitFor(() => image(0, spriteColumn)?.sprite == sprite && image(0, spriteColumn).worldBound.height == 60 && Table.fixedItemHeight == 65);
                 Assert.AreSame(texture, image(0, textureColumn).image);
                 Assert.IsNull(image(1, spriteColumn).sprite);
                 Assert.IsEmpty(Table.Query<PropertyField>().ToList());
-                foreach (var size in new[] { 20, 30, 40, 80, 100, 120, 200 })
+                ExecuteViewMenu("Texture size/0 px");
+                yield return WaitFor(() => Table.fixedItemHeight == 28);
+                foreach (var size in new[] { 20, 30, 40, 80, 100, 120, 160, 200 })
                 {
                     ExecuteViewMenu("Texture size/" + size + " px");
-                    yield return WaitFor(() => image(0, spriteColumn)?.worldBound.height == size && Table.fixedItemHeight == size + 5);
+                    yield return WaitFor(() => image(0, spriteColumn)?.worldBound.height == size && Table.fixedItemHeight == Mathf.Max(28, size + 5));
                 }
                 ExecuteViewMenu("Texture size/80 px");
                 foreach (var alignment in new[] { "Left", "Center", "Right" })
@@ -537,6 +548,71 @@ namespace Anvelop.Components.Tests
                 Assert.AreEqual(28, Table.fixedItemHeight);
             }
             finally { EditorPrefs.SetBool(ComponentsTableWindow.SimpleViewPreferenceKey, previousSimple); }
+        }
+
+        [UnityTest]
+        public IEnumerator PresentationSliders_MatchStyles_AndPersistIndependentVisibility()
+        {
+            var control = window.rootVisualElement.Q("tableTextureSize");
+            var slider = control.Q<SliderInt>("tableTextureSizeSlider");
+            var status = window.rootVisualElement.Q("tableStatusBar");
+            yield return WaitFor(() => control.worldBound.width > 0 && status.worldBound.height > 0);
+            Assert.Greater(status.IndexOf(status.Q("tableZoom")), status.IndexOf(control));
+            Assert.Greater(status.IndexOf(control), status.IndexOf(status.Q("tableConsoleToggle")));
+            Assert.AreSame(status.Q("tableZoom"), status.Children().Last(), "Table zoom stays at the right edge.");
+            Assert.AreEqual(DisplayStyle.Flex, control.resolvedStyle.display);
+            var height = status.worldBound.height;
+            var zoomControl = window.rootVisualElement.Q("tableZoom");
+            Assert.AreEqual(DisplayStyle.Flex, zoomControl.resolvedStyle.display);
+            Assert.AreEqual(zoomControl.worldBound.height, control.worldBound.height, 0.5f);
+            Assert.AreEqual(zoomControl.Q<Button>("tableZoomReset").worldBound.width, control.Q<Button>("tableTextureSizeReset").worldBound.width, 0.5f);
+            Assert.AreEqual(zoomControl.Q<SliderInt>().worldBound.width, slider.worldBound.width, 0.5f);
+            var menu = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:View").menu;
+            var action = menu.MenuItems().OfType<DropdownMenuAction>().Single(item => item.name == "Texture size slider");
+            action.UpdateActionStatus(null); Assert.IsTrue((action.status & DropdownMenuAction.Status.Checked) != 0);
+            var zoomAction = menu.MenuItems().OfType<DropdownMenuAction>().Single(item => item.name == "Zoom slider");
+            zoomAction.UpdateActionStatus(null); Assert.IsTrue((zoomAction.status & DropdownMenuAction.Status.Checked) != 0);
+            zoomAction.Execute();
+            yield return WaitFor(() => zoomControl.resolvedStyle.display == DisplayStyle.None);
+            Assert.AreEqual(DisplayStyle.Flex, control.resolvedStyle.display, "Visibility controls are independent.");
+            ExecuteViewMenu("Zoom/110%");
+            Assert.AreEqual(110, zoomControl.Q<SliderInt>().value);
+            slider.value = 0;
+            Assert.AreEqual(0, EditorPrefs.GetInt(ComponentsTableWindow.TextureSizePreferenceKey));
+            Assert.AreEqual("0 px", control.Q<Button>("tableTextureSizeReset").text);
+            ExecuteViewMenu("Texture size/60 px");
+            Assert.AreEqual(4, slider.value);
+            Assert.AreEqual("0 px", control.Q<Button>("tableTextureSizeReset").text);
+            StringAssert.Contains("60 px", slider.tooltip);
+            slider.value = slider.highValue;
+            Assert.AreEqual(200, EditorPrefs.GetInt(ComponentsTableWindow.TextureSizePreferenceKey));
+            Click(control.Q<Button>("tableTextureSizeOut"));
+            Assert.AreEqual(160, EditorPrefs.GetInt(ComponentsTableWindow.TextureSizePreferenceKey));
+            Click(control.Q<Button>("tableTextureSizeIn"));
+            StringAssert.Contains("200 px", control.Q<SliderInt>("tableTextureSizeSlider").tooltip);
+            Click(control.Q<Button>("tableTextureSizeReset"));
+            Assert.AreEqual(0, slider.value);
+            Assert.AreEqual(0, EditorPrefs.GetInt(ComponentsTableWindow.TextureSizePreferenceKey));
+            slider.value = slider.highValue;
+            action.Execute();
+            yield return WaitFor(() => control.resolvedStyle.display == DisplayStyle.None);
+            action.UpdateActionStatus(null); Assert.AreEqual(DropdownMenuAction.Status.Normal, action.status);
+            Assert.AreEqual(height, status.worldBound.height, 0.5f, "Hiding the slider must not change the status bar height.");
+            window.Close();
+            ComponentsTableWindow.OpenFor(new Object[] { weapons[0] }, "_components");
+            window = EditorWindow.GetWindow<ComponentsTableWindow>();
+            yield return null;
+            control = window.rootVisualElement.Q("tableTextureSize");
+            Assert.AreEqual(DisplayStyle.None, control.resolvedStyle.display);
+            StringAssert.Contains("200 px", control.Q<SliderInt>("tableTextureSizeSlider").tooltip);
+            zoomControl = window.rootVisualElement.Q("tableZoom");
+            Assert.AreEqual(DisplayStyle.None, zoomControl.resolvedStyle.display);
+            ExecuteViewMenu("Zoom slider");
+            yield return WaitFor(() => zoomControl.resolvedStyle.display == DisplayStyle.Flex);
+            Assert.IsTrue(EditorPrefs.GetBool(ComponentsTableWindow.TableZoomSliderPreferenceKey));
+            ExecuteViewMenu("Texture size slider");
+            yield return WaitFor(() => control.resolvedStyle.display == DisplayStyle.Flex);
+            Assert.IsTrue(EditorPrefs.GetBool(ComponentsTableWindow.TextureSizeSliderPreferenceKey));
         }
 
         private void ExecuteViewMenu(string name) => window.rootVisualElement.Q<ToolbarMenu>("tableMenu:View").menu.MenuItems()

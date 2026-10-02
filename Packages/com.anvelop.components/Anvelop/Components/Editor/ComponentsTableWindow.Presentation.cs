@@ -13,15 +13,22 @@ namespace Anvelop.Components.Editor
         private int _tableZoom = 100;
         private CellAlignment _cellAlignment;
         private int _textureSize = 100;
-        private static readonly int[] TextureSizes = { 0, 20, 30, 40, 60, 80, 100, 120, 200 };
+        private static readonly int[] TextureSizes = { 0, 20, 30, 40, 60, 80, 100, 120, 160, 200 };
         private readonly System.Collections.Generic.HashSet<string> _textureColumns = new System.Collections.Generic.HashSet<string>();
         private SliderInt _zoomSlider;
+        private SliderInt _textureSizeSlider;
+        private VisualElement _textureSizeControl;
+        private VisualElement _tableZoomControl;
+        private bool _showTableZoomSlider = true;
+        private bool _showTextureSizeSlider = true;
         private float TableScale => _tableZoom / 100f;
         private TextAnchor TableTextAlignment => _cellAlignment == CellAlignment.Center ? TextAnchor.MiddleCenter
             : _cellAlignment == CellAlignment.Right ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
         internal static string TableZoomPreferenceKey => ViewsPreferenceKey + ".Zoom";
         internal static string CellAlignmentPreferenceKey => ViewsPreferenceKey + ".Alignment";
         internal static string TextureSizePreferenceKey => ViewsPreferenceKey + ".TextureSize";
+        internal static string TextureSizeSliderPreferenceKey => ViewsPreferenceKey + ".TextureSizeSlider";
+        internal static string TableZoomSliderPreferenceKey => ViewsPreferenceKey + ".ZoomSlider";
 
         private void LoadTablePresentation()
         {
@@ -29,14 +36,26 @@ namespace Anvelop.Components.Editor
             _cellAlignment = (CellAlignment)Mathf.Clamp(EditorPrefs.GetInt(CellAlignmentPreferenceKey, 0), 0, 2);
             var textureSize = EditorPrefs.GetInt(TextureSizePreferenceKey, 100);
             _textureSize = TextureSizes.Contains(textureSize) ? textureSize : 100;
+            _showTextureSizeSlider = EditorPrefs.GetBool(TextureSizeSliderPreferenceKey, true);
+            _showTableZoomSlider = EditorPrefs.GetBool(TableZoomSliderPreferenceKey, true);
+        }
+
+        private VisualElement CreatePresentationSlider(string name, string title, SliderInt slider,
+            Action<int> step, string resetName, string resetText, Action reset, out Button valueButton)
+        {
+            var control = new VisualElement { name = name }; control.AddToClassList("acmp-table-zoom");
+            var caption = new Label(title); caption.AddToClassList("acmp-table-scale-title"); control.Add(caption);
+            control.Add(new Button(() => step(-1)) { text = "−", name = name + "Out", tooltip = "Decrease " + title.ToLowerInvariant() });
+            var track = new VisualElement(); track.AddToClassList("acmp-table-zoom-slider");
+            track.Add(slider); control.Add(track);
+            control.Add(new Button(() => step(1)) { text = "+", name = name + "In", tooltip = "Increase " + title.ToLowerInvariant() });
+            valueButton = new Button(reset) { name = resetName, text = resetText };
+            valueButton.AddToClassList("acmp-table-zoom-reset"); control.Add(valueButton);
+            return control;
         }
 
         private void ConfigureTableZoom(VisualElement statusBar)
         {
-            var zoom = new VisualElement { name = "tableZoom" }; zoom.AddToClassList("acmp-table-zoom");
-            var minus = new Button(() => SetTableZoom(_tableZoom - 10)) { text = "−", name = "tableZoomOut", tooltip = "Zoom out" };
-            zoom.Add(minus);
-            var sliderControl = new VisualElement(); sliderControl.AddToClassList("acmp-table-zoom-slider");
             _zoomSlider = new SliderInt(MinimumTableZoom, MaximumTableZoom) { value = _tableZoom, name = "tableZoomSlider", tooltip = "Table zoom (80–120%) · Ctrl/Cmd + mouse wheel" };
             _zoomSlider.RegisterValueChangedCallback(evt => SetTableZoom(Mathf.RoundToInt(evt.newValue / 5f) * 5));
             _zoomSlider.RegisterCallback<KeyDownEvent>(evt =>
@@ -45,12 +64,42 @@ namespace Anvelop.Components.Editor
                 SetTableZoom(_tableZoom + (evt.keyCode == KeyCode.RightArrow ? 5 : -5));
                 evt.StopPropagation(); evt.PreventDefault();
             }, TrickleDown.TrickleDown);
-            sliderControl.Add(_zoomSlider); zoom.Add(sliderControl);
-            var reset = new Button(() => SetTableZoom(100)) { text = "100%", name = "tableZoomReset", tooltip = "Reset table zoom to 100%" };
-            reset.AddToClassList("acmp-table-zoom-reset");
-            var plus = new Button(() => SetTableZoom(_tableZoom + 10)) { text = "+", name = "tableZoomIn", tooltip = "Zoom in" }; zoom.Add(plus);
-            zoom.Add(reset);
-            statusBar.Add(zoom);
+            _tableZoomControl = CreatePresentationSlider("tableZoom", "Zoom", _zoomSlider,
+                step => SetTableZoom(_tableZoom + step * 10), "tableZoomReset", "100%", () => SetTableZoom(100), out var reset);
+            reset.tooltip = "Reset table zoom to 100%";
+            _tableZoomControl.style.display = _showTableZoomSlider ? DisplayStyle.Flex : DisplayStyle.None;
+            statusBar.Add(_tableZoomControl);
+        }
+
+        private void ConfigureTextureSizeSlider(VisualElement statusBar)
+        {
+            // Each step uses one of the same sizes offered in View, including text-only at 0.
+            _textureSizeSlider = new SliderInt(0, TextureSizes.Length - 1)
+            {
+                name = "tableTextureSizeSlider", value = Array.IndexOf(TextureSizes, _textureSize),
+                tooltip = $"Texture size: {_textureSize} px · 0 px displays names instead of previews"
+            };
+            _textureSizeSlider.RegisterValueChangedCallback(evt => SetTextureSize(TextureSizes[evt.newValue]));
+            _textureSizeControl = CreatePresentationSlider("tableTextureSize", "Textures", _textureSizeSlider,
+                step => SetTextureSize(TextureSizes[Mathf.Clamp(Array.IndexOf(TextureSizes, _textureSize) + step, 0, TextureSizes.Length - 1)]),
+                "tableTextureSizeReset", "0 px", () => SetTextureSize(0), out var reset);
+            reset.tooltip = "Reset texture size to 0 px · display names instead of previews";
+            _textureSizeControl.style.display = _showTextureSizeSlider ? DisplayStyle.Flex : DisplayStyle.None;
+            statusBar.Add(_textureSizeControl);
+        }
+
+        private void SetTableZoomSliderVisible(bool visible)
+        {
+            _showTableZoomSlider = visible;
+            EditorPrefs.SetBool(TableZoomSliderPreferenceKey, visible);
+            if (_tableZoomControl != null) _tableZoomControl.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
+        private void SetTextureSizeSliderVisible(bool visible)
+        {
+            _showTextureSizeSlider = visible;
+            EditorPrefs.SetBool(TextureSizeSliderPreferenceKey, visible);
+            if (_textureSizeControl != null) _textureSizeControl.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         private void SetTableZoom(int percent)
@@ -86,17 +135,28 @@ namespace Anvelop.Components.Editor
 
         private void SetTextureSize(int size)
         {
-            if (!TextureSizes.Contains(size) || _textureSize == size) return;
+            if (!TextureSizes.Contains(size)) return;
+            _textureSizeSlider?.SetValueWithoutNotify(Array.IndexOf(TextureSizes, size));
+            if (_textureSizeSlider != null) _textureSizeSlider.tooltip = $"Texture size: {size} px · 0 px displays names instead of previews";
+            if (_textureSize == size) return;
             FinishViewEditing(false); CancelRowDrag();
+            var contentModeChanged = (_textureSize == 0) != (size == 0);
+            var previousHeight = _table.fixedItemHeight;
             _textureSize = size; EditorPrefs.SetInt(TextureSizePreferenceKey, size);
-            ApplyTablePresentation(); QueueViewSave();
+            ApplyTablePresentation();
+            // Text-only and image cells use different controls, even when row height stays equal.
+            if (contentModeChanged && Mathf.Approximately(previousHeight, _table.fixedItemHeight))
+            {
+                _table.Rebuild(); UpdatePinnedNames();
+            }
+            QueueViewSave();
         }
 
         private void UpdateTableRowHeight(bool rebuild = true)
         {
             if (_table == null) return;
             var images = _textureSize > 0 && _table.columns.Any(column => column.visible && _textureColumns.Contains(column.name));
-            var height = (images ? _textureSize + (_simpleView ? 5 : 25) : 28) * TableScale;
+            var height = Mathf.Max(28, images ? _textureSize + (_simpleView ? 5 : 25) : 28) * TableScale;
             if (Mathf.Approximately(_table.fixedItemHeight, height)) return;
             _table.fixedItemHeight = height;
             if (rebuild && !_suppressCellBinding) _table.Rebuild();
@@ -194,15 +254,19 @@ namespace Anvelop.Components.Editor
 
         private System.Collections.Generic.IEnumerable<ComponentsTableExtensions.Command> TablePresentationCommands()
         {
+            yield return new ComponentsTableExtensions.Command("View/Zoom slider", _ => SetTableZoomSliderVisible(!_showTableZoomSlider), null, 100, false, "zoom");
             foreach (var percent in new[] { 80, 90, 100, 110, 120 })
                 yield return new ComponentsTableExtensions.Command("View/Zoom/" + percent + "%", _ => SetTableZoom(percent), null, 30 + percent, false, "zoom");
             foreach (CellAlignment alignment in Enum.GetValues(typeof(CellAlignment)))
                 yield return new ComponentsTableExtensions.Command("View/Cell alignment/" + alignment, _ => SetCellAlignment(alignment), null, 250 + (int)alignment, false, "alignment");
+            yield return new ComponentsTableExtensions.Command("View/Texture size slider", _ => SetTextureSizeSliderVisible(!_showTextureSizeSlider), null, 290, false, "textures");
             foreach (var size in TextureSizes)
                 yield return new ComponentsTableExtensions.Command("View/Texture size/" + size + " px", _ => SetTextureSize(size), null, 300 + size, false, "textures");
         }
 
         private bool TablePresentationCommandChecked(string path) => path == "View/Zoom/" + _tableZoom + "%" || path == "View/Cell alignment/" + _cellAlignment
-            || path == "View/Texture size/" + _textureSize + " px";
+            || path == "View/Texture size/" + _textureSize + " px"
+            || path == "View/Texture size slider" && _showTextureSizeSlider
+            || path == "View/Zoom slider" && _showTableZoomSlider;
     }
 }

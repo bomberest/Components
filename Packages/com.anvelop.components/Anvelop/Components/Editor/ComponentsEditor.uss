@@ -1279,8 +1279,9 @@
 .acmp-console-message { flex-grow: 1; min-width: 0; align-self: center; margin: 0; padding: 0; -unity-text-align: middle-left; white-space: normal; color: var(--acmp-list-text); font-size: 12px; }
 .acmp-console-no-timestamps .acmp-console-time { display: none; }
 .acmp-console-empty { position: absolute; left: 8px; right: 8px; top: 0; bottom: 0; margin: 0; -unity-text-align: middle-center; color: var(--acmp-muted); font-size: 12px; }
-.acmp-table-window .acmp-console-toggle { min-height: 20px; margin: 0 0 0 8px; padding: 0 8px; font-size: 11px; }
-.acmp-table-window .acmp-console-toggle-active { color: var(--acmp-accent); border-color: var(--acmp-accent); }
+.acmp-table-window .acmp-console-toggle { height: 18px; min-height: 18px; flex-shrink: 0; margin: 0 8px 0 0; padding: 0 4px; border-width: 0; background-color: transparent; color: var(--acmp-muted); font-size: 11px; }
+.acmp-table-window .acmp-console-toggle:hover { color: var(--acmp-list-text); background-color: var(--acmp-hover); }
+.acmp-table-window .acmp-console-toggle-active { color: var(--acmp-accent); background-color: var(--acmp-hover); }
 
 
 .acmp-column-sort {
@@ -1332,7 +1333,8 @@
 .acmp-table-window .acmp-table-zoom > .unity-button:hover { color: var(--acmp-list-text); background-color: var(--acmp-hover); }
 .acmp-table-zoom-slider { width: 96px; height: 18px; margin: 0 4px; flex-shrink: 0; }
 .acmp-table-zoom-slider > .unity-slider-int { width: 100%; height: 18px; min-height: 0; margin: 0; }
-.acmp-table-window .acmp-table-zoom .unity-button.acmp-table-zoom-reset { width: 34px; height: 18px; min-height: 18px; margin: 0 0 0 4px; padding: 0 3px; border-width: 0; background-color: transparent; color: var(--acmp-muted); font-size: 10px; -unity-text-align: middle-center; }
+.acmp-table-scale-title { width: 42px; height: 18px; margin: 0; font-size: 10px; color: var(--acmp-muted); -unity-text-align: middle-left; white-space: nowrap; }
+.acmp-table-window .acmp-table-zoom .unity-button.acmp-table-zoom-reset { width: 46px; height: 18px; min-height: 18px; margin: 0 0 0 4px; padding: 0 3px; border-width: 0; background-color: transparent; color: var(--acmp-muted); font-size: 10px; -unity-text-align: middle-center; }
 .acmp-table-window .acmp-table-zoom .unity-button.acmp-table-zoom-reset:hover { color: var(--acmp-accent); background-color: var(--acmp-hover); }
 
 .acmp-component-order-window > .unity-toolbar { flex-shrink: 0; }

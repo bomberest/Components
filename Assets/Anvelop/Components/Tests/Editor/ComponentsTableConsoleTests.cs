@@ -114,7 +114,11 @@ namespace Anvelop.Components.Tests
             Action(window.rootVisualElement.Q<ToolbarMenu>("tableMenu:View"), "Console").Execute();
             yield return WaitFor(() => Message("First")?.worldBound.width > 0);
             Assert.AreSame(window.rootVisualElement, window.rootVisualElement.Q("tableConsole").parent);
-            Assert.AreSame(window.rootVisualElement.Q("tableStatusBar"), window.rootVisualElement.Q("tableConsoleToggle").parent);
+            var toggle = window.rootVisualElement.Q<Button>("tableConsoleToggle");
+            Assert.AreSame(window.rootVisualElement.Q("tableStatusBar"), toggle.parent);
+            Assert.AreSame(toggle, toggle.parent.Children().First(), "Console is the leftmost status bar control.");
+            Assert.AreEqual(0, toggle.resolvedStyle.borderLeftWidth);
+            Assert.LessOrEqual(toggle.worldBound.height, 20);
             var settings = window.rootVisualElement.Q<ToolbarMenu>("tableConsoleSettings");
             Action(settings, "Show timestamps").Execute();
             yield return WaitFor(() => Message("First").parent.Q<Label>("consoleTimestamp").resolvedStyle.display == DisplayStyle.None);
