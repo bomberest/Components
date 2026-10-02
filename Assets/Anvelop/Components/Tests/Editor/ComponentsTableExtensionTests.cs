@@ -23,7 +23,7 @@ namespace Anvelop.Components.Tests
             Assert.Throws<ArgumentNullException>(() => ComponentsTableExtensions.Register("Tests/Null", null));
             Assert.Throws<ArgumentException>(() => ComponentsTableExtensions.Register("File/Refresh", _ => { }));
             Assert.Throws<ArgumentException>(() => ComponentsTableExtensions.Register("File/Refresh/Nested", _ => { }));
-            foreach (var path in new[] { "File/Save current filter…", "View/Saved filters", "File/Export selected rows as TSV", "File/Export all visible rows as TSV", "Columns/Unpin all columns", "View/Theme", "Selection/Duplicate assets", "Selection/Rename…", "Selection/Delete assets…", "Selection/Math", "Selection/Math/Sum" })
+            foreach (var path in new[] { "File/Save current filter…", "View/Saved filters", "File/Copy selected rows as TSV", "File/Copy all visible rows as TSV", "Columns/Unpin all columns", "View/Theme", "Selection/Duplicate assets", "Selection/Rename…", "Selection/Delete assets…", "Selection/Math", "Selection/Math/Sum" })
                 Assert.Throws<ArgumentException>(() => ComponentsTableExtensions.Register(path, _ => { }));
             using (ComponentsTableExtensions.Register("Tests/Parent/Child", _ => { }))
                 Assert.Throws<ArgumentException>(() => ComponentsTableExtensions.Register("Tests/Parent", _ => { }));
@@ -233,7 +233,7 @@ namespace Anvelop.Components.Tests
                 window.CreateGUI(); other.CreateGUI();
                 CollectionAssert.AreEqual(new[] { "File", "Edit", "Selection", "Columns", "View", "Tabs", "Validation", "Help" }, window.rootVisualElement.Q("tableMenuBar").Children().OfType<ToolbarMenu>().Select(menu => menu.text));
                 var file = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:File").menu.MenuItems();
-                CollectionAssert.AreEqual(new[] { "Refresh", "Save current filter…", "Export selected rows as TSV", "Export all visible rows as TSV" }, file.OfType<DropdownMenuAction>().Select(item => item.name));
+                CollectionAssert.AreEqual(new[] { "Refresh", "Save current filter…", "Export selected rows to TSV file…", "Export all visible rows to TSV file…", "Copy selected rows as TSV", "Copy all visible rows as TSV", "Import TSV from clipboard", "Import TSV file…" }, file.OfType<DropdownMenuAction>().Select(item => item.name));
                 Assert.IsInstanceOf<DropdownMenuSeparator>(file[1]);
                 Assert.IsInstanceOf<DropdownMenuSeparator>(file[3]);
                 Assert.IsInstanceOf<DropdownMenuSeparator>(window.rootVisualElement.Q<ToolbarMenu>("tableMenu:Edit").menu.MenuItems()[2]);

@@ -25,6 +25,23 @@ namespace Anvelop.Components.Tests
         [UnityEngine.Range(1, 5)] public int limited = 2;
     }
 
+    [Serializable]
+    public sealed class TableTsvNested { public int number = 7; }
+
+    public enum TableTsvMode { Default, Mode2 }
+
+    [Serializable]
+    public sealed class TableTsvProbe : IComponent
+    {
+        [SerializeReference] public TableTsvNested instance = new TableTsvNested();
+        public GameObject prefab;
+        public Texture2D texture;
+        public Sprite sprite;
+        public TableTsvMode mode = TableTsvMode.Mode2;
+        public LayerMask mask = 5;
+        public char letter = 'я';
+    }
+
     public sealed class ComponentTableCellTests
     {
         private bool hadSimpleViewPreference;
@@ -442,6 +459,171 @@ namespace Anvelop.Components.Tests
                 label.SendEvent(populate);
             }
             return menu;
+        }
+
+        [UnityTest]
+        public IEnumerator TsvImport_ClipboardUsesGuidAcrossReorderedHiddenRowsAndColumns_WithUndo()
+        {
+            yield return Ready(assets[0], typeof(Cost), "_amount");
+            var textTitle = Table.columns.First(column => column.name == typeof(TableCellValues).FullName + ":text").title;
+            var costTitle = Table.columns.First(column => column.name == typeof(Cost).FullName + ":_amount").title;
+            var enabledTitle = Table.columns.First(column => column.name == typeof(TableCellValues).FullName + ":enabled").title;
+            var weightTitle = Table.columns.First(column => column.name == typeof(TableCellValues).FullName + ":weight").title;
+            var guids = assets.Select(asset => AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(asset))).ToArray();
+            var originalRows = Table.itemsSource.Cast<Object>().ToArray();
+            window.rootVisualElement.Q<ToolbarSearchField>("assetFilter").value = folder + " Row1";
+            yield return WaitFor(() => Table.itemsSource.Count == 1);
+            Table.columns.First(column => column.name == typeof(Cost).FullName + ":_amount").visible = false;
+            Table.SetSelection(new[] { 0 });
+            var message = "  Русский\ttext\n\"quoted\"  ";
+            EditorGUIUtility.systemCopyBuffer = string.Join("\r\n", new[]
+            {
+                "GUID\t" + textTitle + "\t" + costTitle + "\t" + enabledTitle + "\t" + weightTitle,
+                guids[2] + "\tsecond\t88\tFALSE\t2.5",
+                guids[0] + "\t\"" + message.Replace("\"", "\"\"") + "\"\t77.00\tTRUE\t1,25",
+                new string('0', 32) + "\toutside\t5\tFALSE\t0"
+            }) + "\r\n";
+            ExecuteMenu("File", "Import TSV from clipboard");
+            yield return WaitFor(() => Cost(0) == 77 && Cost(2) == 88);
+            Assert.AreEqual(message, Values(0).text); Assert.IsTrue(Values(0).enabled);
+            Assert.AreEqual(1.25f, Values(0).weight); Assert.AreEqual(2.5f, Values(2).weight);
+            Assert.AreEqual(11, Cost(1)); Assert.AreEqual(13, Cost(3));
+            CollectionAssert.AreEqual(new[] { assets[1] }, window.GetContext().SelectedAssets);
+            StringAssert.Contains("1 rows outside", window.rootVisualElement.Q<HelpBox>("clipboardFeedback").text);
+            Undo.FlushUndoRecordObjects(); Undo.PerformUndo();
+            yield return WaitFor(() => Cost(0) == 10 && Cost(2) == 12);
+            Assert.AreEqual("text_0", Values(0).text); Assert.IsFalse(Values(0).enabled);
+            window.rootVisualElement.Q<ToolbarSearchField>("assetFilter").value = folder;
+            yield return WaitFor(() => Table.itemsSource.Count == 4);
+            CollectionAssert.AreEqual(originalRows, Table.itemsSource);
+        }
+
+        [UnityTest]
+        public IEnumerator TsvImport_ValidatesTheWholeDocumentBeforeChangingAnyAsset()
+        {
+            yield return Ready(assets[0], typeof(Cost), "_amount");
+            var guids = assets.Select(asset => AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(asset))).ToArray();
+            var costTitle = Table.columns.First(column => column.name == typeof(Cost).FullName + ":_amount").title;
+            window.ImportTsv("GUID\t" + costTitle + "\n" + guids[0] + "\t50\n" + guids[1] + "\tinvalid");
+            Assert.AreEqual(10, Cost(0)); Assert.AreEqual(11, Cost(1));
+            StringAssert.Contains("No changes were applied", window.rootVisualElement.Q<HelpBox>("clipboardFeedback").text);
+            var limited = Table.columns.First(column => column.name == typeof(TableCellValues).FullName + ":limited").title;
+            window.ImportTsv("GUID\t" + limited + "\n" + guids[0] + "\t3\n" + guids[1] + "\t99");
+            Assert.AreEqual(2, Values(0).limited); Assert.AreEqual(2, Values(1).limited);
+            var source = ScriptableObject.CreateInstance<ComponentsAsset>(); source.Container.Add<Cost>().Amount = 29;
+            AssetDatabase.CreateAsset(source, folder + "/Shared import.asset");
+            ComponentEditorOperations.FromAsset(new Object[] { assets[1] }, "_components", typeof(Cost), source, true, true);
+            window.ImportTsv("GUID\t" + costTitle + "\n" + guids[0] + "\t50\n" + guids[1] + "\tignore shared");
+            Assert.AreEqual(50, Cost(0)); Assert.AreEqual(29, Cost(1));
+            Assert.AreEqual(29, source.Container.Items.OfType<Cost>().Single().Amount);
+            StringAssert.Contains("1 shared, missing or unsupported cells ignored", window.rootVisualElement.Q<HelpBox>("clipboardFeedback").text);
+            window.ImportTsv("GUID\t" + costTitle + "\n" + guids[0] + "\t50\n" + guids[0] + "\t51");
+            Assert.AreEqual(50, Cost(0));
+            StringAssert.Contains("more than once", window.rootVisualElement.Q<HelpBox>("clipboardFeedback").text);
+            window.ImportTsv("Asset\t" + costTitle + "\nRow0\t50");
+            Assert.AreEqual(50, Cost(0));
+            StringAssert.Contains("requires a GUID", window.rootVisualElement.Q<HelpBox>("clipboardFeedback").text);
+        }
+
+        [UnityTest]
+        public IEnumerator TsvFiles_RoundTripUnicodeQuotesAndReferenceGuids_IgnoresComplexValues()
+        {
+            yield return Ready(assets[0], typeof(Cost), "_amount");
+            var columns = new[] { "text", "tint", "asset", "weight" }.Select(path => typeof(TableCellValues).FullName + ":" + path).ToArray();
+            foreach (var column in Table.columns) column.visible = column.name == "asset" || columns.Contains(column.name);
+            var message = "Текст\t\"quotes\"\nNext line";
+            var color = new Color(0.25f, 0.5f, 0.75f, 0.5f);
+            Values(0).text = message; Values(0).tint = color; Values(0).asset = assets[1]; Values(0).weight = 1.25f;
+            var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "AnvelopTsv_" + Guid.NewGuid().ToString("N") + ".tsv");
+            try
+            {
+                window.ExportRows(false, true, path);
+                var text = System.IO.File.ReadAllText(path);
+                var data = ComponentsTableWindow.ParseCells(text);
+                Assert.AreEqual("GUID", data[0][0]); Assert.AreEqual(5, data.Count);
+                Assert.AreEqual(AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(assets[0])), data[1][0]);
+                Assert.AreEqual(AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(assets[1])),
+                    data[1][data[0].IndexOf(Table.columns.First(column => column.name == columns[2]).title)]);
+                var colorIndex = data[0].IndexOf(Table.columns.First(column => column.name == columns[1]).title);
+                Assert.AreEqual("", data[1][colorIndex]);
+                Values(0).text = "Changed"; Values(0).tint = Color.blue; Values(0).asset = null; Values(0).weight = 10;
+                window.ImportTsvFile(path);
+                yield return WaitFor(() => Values(0).text == message && Values(0).asset == assets[1]);
+                Assert.AreEqual(Color.blue, Values(0).tint); Assert.AreEqual(1.25f, Values(0).weight);
+                var title = Table.columns.First(column => column.name == columns[1]).title;
+                window.ImportTsv("GUID\t" + title + "\n" + data[1][0] + "\tignore this value");
+                Assert.AreEqual(Color.blue, Values(0).tint);
+                StringAssert.Contains("1 shared, missing or unsupported cells ignored", window.rootVisualElement.Q<HelpBox>("clipboardFeedback").text);
+            }
+            finally { if (System.IO.File.Exists(path)) System.IO.File.Delete(path); }
+        }
+
+        [UnityTest]
+        public IEnumerator TsvReferences_UseOnlyGuidsForPrefabsTexturesAndSprites_AndIgnoreClassInstances()
+        {
+            var probe = assets[0].Components.Add<TableTsvProbe>();
+            var gameObject = new GameObject("TSV prefab");
+            try { probe.prefab = PrefabUtility.SaveAsPrefabAsset(gameObject, folder + "/Reference.prefab"); }
+            finally { Object.DestroyImmediate(gameObject); }
+            var texture = new Texture2D(2, 2);
+            var imagePath = folder + "/Reference.png";
+            try { System.IO.File.WriteAllBytes(imagePath, texture.EncodeToPNG()); }
+            finally { Object.DestroyImmediate(texture); }
+            AssetDatabase.ImportAsset(imagePath);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(imagePath);
+            importer.textureType = TextureImporterType.Sprite; importer.SaveAndReimport();
+            probe.texture = AssetDatabase.LoadAssetAtPath<Texture2D>(imagePath);
+            probe.sprite = AssetDatabase.LoadAssetAtPath<Sprite>(imagePath);
+            Assert.IsNotNull(probe.sprite);
+            window.Refresh(true);
+            var prefix = typeof(TableTsvProbe).FullName + ":";
+            yield return WaitFor(() => Table.columns.Any(column => column.name == prefix + "prefab"));
+            foreach (var column in Table.columns) column.visible = column.name == "asset" || column.name.StartsWith(prefix);
+            window.ExportRows(false);
+            var data = ComponentsTableWindow.ParseCells(EditorGUIUtility.systemCopyBuffer);
+            string Title(string field) => Table.columns.First(column => column.name == prefix + field).title;
+            var row = data[1];
+            Assert.AreEqual(AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(probe.prefab)), row[data[0].IndexOf(Title("prefab"))]);
+            Assert.AreEqual(AssetDatabase.AssetPathToGUID(imagePath), row[data[0].IndexOf(Title("texture"))]);
+            Assert.AreEqual(AssetDatabase.AssetPathToGUID(imagePath), row[data[0].IndexOf(Title("sprite"))]);
+            Assert.AreEqual("", row[data[0].IndexOf(Title("instance"))]);
+            row[data[0].IndexOf(Title("instance"))] = "ignore this class instance";
+            var prefab = probe.prefab; var sprite = probe.sprite;
+            probe.prefab = null; probe.texture = null; probe.sprite = null;
+            probe.mode = TableTsvMode.Default; probe.mask = 0; probe.letter = 'a';
+            window.ImportTsv(string.Join("\t", data[0]) + "\n" + string.Join("\t", row));
+            StringAssert.StartsWith("Imported TSV:", window.rootVisualElement.Q<HelpBox>("clipboardFeedback").text);
+            assets[0].Components.TryGet(out probe);
+            Assert.AreSame(prefab, probe.prefab); Assert.AreSame(sprite, probe.sprite); Assert.IsNotNull(probe.texture);
+            Assert.AreEqual(7, probe.instance.number);
+            Assert.AreEqual(TableTsvMode.Mode2, probe.mode); Assert.AreEqual(5, probe.mask.value); Assert.AreEqual('я', probe.letter);
+            var guid = data[1][0];
+            var cost = typeof(Cost).FullName + ":_amount";
+            window.ImportTsv("GUID\t" + cost + "\t" + Title("texture") + "\n" + guid + "\t99\t" + AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(prefab)));
+            Assert.AreEqual(10, Cost(0)); Assert.IsNotNull(probe.texture);
+            StringAssert.Contains("does not match the field type", window.rootVisualElement.Q<HelpBox>("clipboardFeedback").text);
+        }
+
+        [UnityTest]
+        public IEnumerator TsvSubAssets_RequireLocalIdsInsteadOfEditingTheWrongGuidMatch()
+        {
+            var child = ScriptableObject.CreateInstance<WeaponAsset>(); child.name = "Child"; child.Components.Add<Cost>().Amount = 43;
+            AssetDatabase.AddObjectToAsset(child, assets[0]); AssetDatabase.SaveAssetIfDirty(child);
+            window.Refresh(true);
+            yield return Ready(assets[0], typeof(Cost), "_amount");
+            var cost = typeof(Cost).FullName + ":_amount";
+            foreach (var column in Table.columns) column.visible = column.name == "asset" || column.name == cost;
+            window.ExportRows(false);
+            var data = ComponentsTableWindow.ParseCells(EditorGUIUtility.systemCopyBuffer);
+            CollectionAssert.AreEqual(new[] { "GUID", "Asset", "Local ID", "Cost · Amount" }, data[0]);
+            var row = data.Skip(1).Single(line => line[1] == "Child");
+            Assert.AreEqual(AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(assets[0])), row[0]);
+            StringAssert.StartsWith("id:", row[2]); row[3] = "65";
+            window.ImportTsv(string.Join("\t", data[0]) + "\n" + string.Join("\t", row));
+            Assert.AreEqual(65, child.Components.Components.OfType<Cost>().Single().Amount); Assert.AreEqual(10, Cost(0));
+            window.ImportTsv("GUID\tCost · Amount\n" + row[0] + "\t90");
+            Assert.AreEqual(65, child.Components.Components.OfType<Cost>().Single().Amount); Assert.AreEqual(10, Cost(0));
+            StringAssert.Contains("multiple subassets", window.rootVisualElement.Q<HelpBox>("clipboardFeedback").text);
         }
 
         [UnityTest]

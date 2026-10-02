@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text;
 using UnityEditor;
@@ -19,28 +20,38 @@ namespace Anvelop.Components.Editor
             feedback.text = message; feedback.tooltip = message;
         }
 
-        /// <summary>
-        /// Copies whole rows to the clipboard as tab-separated text for Excel: the
-        /// explicitly selected rows or every visible row. A header names
-        /// the visible columns, and each field is written with ToString, which covers
-        /// local, shared and non-scalar values alike.
-        /// </summary>
-        private void ExportRows(bool selectionOnly)
+        /// <summary>Export GUID-addressed TSV, shared by file and clipboard workflows.</summary>
+        internal void ExportRows(bool selectionOnly, bool toFile = false, string filePath = null)
         {
             var rows = selectionOnly ? _visible.Where(_selected.Contains).ToList() : _visible.ToList();
             if (rows.Count == 0) { ClipboardMessage("There are no rows to export."); return; }
-            var columns = VisibleFields();
-            var text = new StringBuilder();
-            text.Append(EscapeCell("Asset"));
-            foreach (var column in columns) text.Append('\t').Append(EscapeCell(ColumnTitle(column)));
-            foreach (var asset in rows)
+            try
             {
-                text.Append('\n').Append(EscapeCell(asset.name));
-                foreach (var column in columns)
-                    text.Append('\t').Append(EscapeCell(ExportValue(new ComponentTableCell(asset, column.ComponentType, column.Path))));
+                var columns = VisibleFields();
+                var localIds = rows.Any(asset => !AssetDatabase.IsMainAsset(asset))
+                    || _assets.GroupBy(AssetGuid).Any(group => group.Count() > 1);
+                var text = new StringBuilder("GUID\tAsset");
+                if (localIds) text.Append("\tLocal ID");
+                foreach (var column in columns) text.Append('\t').Append(EscapeCell(TsvColumnTitle(column)));
+                foreach (var asset in rows)
+                {
+                    text.Append('\n').Append(AssetGuid(asset)).Append('\t').Append(EscapeCell(asset.name));
+                    if (localIds) text.Append("\tid:").Append(AssetLocalId(asset).ToString(CultureInfo.InvariantCulture));
+                    foreach (var column in columns)
+                        text.Append('\t').Append(EscapeCell(ExportValue(new ComponentTableCell(asset, column.ComponentType, column.Path))));
+                }
+                if (toFile)
+                {
+                    filePath = filePath ?? EditorUtility.SaveFilePanel("Export TSV for Google Sheets", "", "Components", "tsv");
+                    if (string.IsNullOrEmpty(filePath)) return;
+                    File.WriteAllText(filePath, text.ToString(), new UTF8Encoding(false));
+                }
+                else EditorGUIUtility.systemCopyBuffer = text.ToString();
+                ClipboardMessage($"Exported {rows.Count} {(selectionOnly ? "selected" : "visible")} rows as TSV to "
+                    + (toFile ? filePath : "the clipboard") + ".");
             }
-            EditorGUIUtility.systemCopyBuffer = text.ToString();
-            ClipboardMessage($"Exported {rows.Count} {(selectionOnly ? "selected" : "visible")} rows to the clipboard as TSV.");
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException || error is InvalidOperationException)
+            { ClipboardMessage("TSV export failed: " + error.Message, LogType.Error); }
         }
 
         /// <summary>Header text of a column, falling back to the component and field names.</summary>
@@ -52,17 +63,7 @@ namespace Anvelop.Components.Editor
                 : column.ComponentType.Name + " · " + ObjectNames.NicifyVariableName(column.Path);
         }
 
-        /// <summary>One exported field: the serialized value through ToString, empty when missing.</summary>
-        private string ExportValue(ComponentTableCell cell)
-        {
-            var value = ComponentTableCells.Read(cell, _containerPath, property =>
-            {
-                if (property == null) return null;
-                try { return Convert.ToString(property.boxedValue, CultureInfo.InvariantCulture); }
-                catch (Exception) { return null; }
-            });
-            return value ?? "";
-        }
+        private string ExportValue(ComponentTableCell cell) => ComponentTableCells.Read(cell, _containerPath, property => TsvPropertyText(property, cell));
 
         private void CopyCells()
         {

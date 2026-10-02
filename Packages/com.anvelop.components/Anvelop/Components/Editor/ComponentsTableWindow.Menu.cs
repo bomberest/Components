@@ -17,7 +17,7 @@ namespace Anvelop.Components.Editor
         private readonly Dictionary<Button, ComponentsTableExtensions.Command> _toolbarButtons = new Dictionary<Button, ComponentsTableExtensions.Command>();
         internal static readonly HashSet<string> BuiltInMenuPaths = new HashSet<string>(new[]
         {
-            "File/Refresh", "File/Export selected rows as TSV", "File/Export all visible rows as TSV", "Edit/Undo", "Edit/Redo", "Edit/Copy", "Edit/Paste",
+            "File/Refresh", "File/Copy selected rows as TSV", "File/Copy all visible rows as TSV", "File/Export selected rows to TSV file…", "File/Export all visible rows to TSV file…", "File/Import TSV from clipboard", "File/Import TSV file…", "Edit/Undo", "Edit/Redo", "Edit/Copy", "Edit/Paste",
             "Selection/All assets", "Selection/No assets", "Selection/Invert assets", "Selection/Clear cells",
             "Selection/Select in Project", "Selection/Duplicate assets", "Selection/Rename…", "Selection/Delete assets…", "Selection/Select column", "Columns/Visible columns…", "Columns/Unpin all columns", "Columns/Component order…", "View/Console", "View/Saved filters", "File/Save current filter…", "Help/Table controls",
             "Tabs/Show tab bar", "Tabs/Tab width…", "Tabs/New tab", "Tabs/Rename tab…", "Tabs/Close tab", "View/Texture size slider", "View/Zoom slider"
@@ -37,10 +37,18 @@ namespace Anvelop.Components.Editor
         {
             yield return new ComponentsTableExtensions.Command("File/Refresh", _ => Refresh(true, true), null, 0, section: "refresh");
             yield return new ComponentsTableExtensions.Command("File/Save current filter…", _ => EditSavedFilter(), _ => CanSaveCurrentFilter, 5, false, "filters");
-            yield return new ComponentsTableExtensions.Command("File/Export selected rows as TSV", _ => ExportRows(true),
+            yield return new ComponentsTableExtensions.Command("File/Export selected rows to TSV file…", _ => ExportRows(true, true),
                 context => context.SelectedAssets.Any(asset => context.VisibleAssets.Contains(asset)), 10, false, "export");
-            yield return new ComponentsTableExtensions.Command("File/Export all visible rows as TSV", _ => ExportRows(false),
+            yield return new ComponentsTableExtensions.Command("File/Export all visible rows to TSV file…", _ => ExportRows(false, true),
                 context => context.VisibleAssets.Count > 0, 11, false, "export");
+            yield return new ComponentsTableExtensions.Command("File/Copy selected rows as TSV", _ => ExportRows(true),
+                context => context.SelectedAssets.Any(asset => context.VisibleAssets.Contains(asset)), 12, false, "tsvClipboard");
+            yield return new ComponentsTableExtensions.Command("File/Copy all visible rows as TSV", _ => ExportRows(false),
+                context => context.VisibleAssets.Count > 0, 13, false, "tsvClipboard");
+            yield return new ComponentsTableExtensions.Command("File/Import TSV from clipboard", _ => ImportTsv(EditorGUIUtility.systemCopyBuffer),
+                context => context.AssetType != null && !string.IsNullOrWhiteSpace(EditorGUIUtility.systemCopyBuffer), 20, false, "import");
+            yield return new ComponentsTableExtensions.Command("File/Import TSV file…", _ => ImportTsvFile(),
+                context => context.AssetType != null, 21, false, "import");
             yield return new ComponentsTableExtensions.Command("Edit/Undo", _ => Undo.PerformUndo(), null, 0, section: "history");
             yield return new ComponentsTableExtensions.Command("Edit/Redo", _ => Undo.PerformRedo(), null, 1, section: "history");
             yield return new ComponentsTableExtensions.Command("Edit/Copy", _ => CopyCells(), context => context.SelectedCells.Count > 0, 10, section: "clipboard");

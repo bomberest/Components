@@ -308,7 +308,7 @@ namespace Anvelop.Components.Tests
                     column.visible = column.name == "asset" || column.name == cost || column.name == key;
                 Table.SetSelection(new[] { 1 });
                 yield return null;
-                ExecuteMenu("File", "Export selected rows as TSV");
+                ExecuteMenu("File", "Copy selected rows as TSV");
                 var status = window.rootVisualElement.Q("tableStatusBar");
                 Assert.IsNotNull(status.Q<Label>("assetSummary"));
                 Assert.IsNotNull(status.Q<Label>("selectedCellCount"));
@@ -316,36 +316,46 @@ namespace Anvelop.Components.Tests
                 StringAssert.Contains("1 asset selected", status.Q<Label>("assetSummary").text);
                 var lines = EditorGUIUtility.systemCopyBuffer.Split('\n');
                 Assert.AreEqual(2, lines.Length, EditorGUIUtility.systemCopyBuffer);
-                Assert.AreEqual("Asset\tCost · Amount\tTitle Localization · Key", lines[0]);
-                Assert.AreEqual(assets[1].name + "\t1\ttitle_1", lines[1]);
+                var headers = lines[0].Split('\t');
+                Assert.AreEqual("GUID", headers[0]); Assert.AreEqual("Asset", headers[1]);
+                CollectionAssert.AreEquivalent(new[] { "GUID", "Asset", "Cost · Amount", "Title Localization · Key" }, headers);
+                void AssertRow(string line, int assetIndex)
+                {
+                    var values = line.Split('\t');
+                    Assert.AreEqual(AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(assets[assetIndex])), values[0]);
+                    Assert.AreEqual(assets[assetIndex].name, values[1]);
+                    Assert.AreEqual(assetIndex.ToString(), values[Array.IndexOf(headers, "Cost · Amount")]);
+                    Assert.AreEqual("title_" + assetIndex, values[Array.IndexOf(headers, "Title Localization · Key")]);
+                }
+                AssertRow(lines[1], 1);
                 // Exporting all rows is explicit and ignores the current row selection.
-                ExecuteMenu("File", "Export all visible rows as TSV");
+                ExecuteMenu("File", "Copy all visible rows as TSV");
                 lines = EditorGUIUtility.systemCopyBuffer.Split('\n');
                 Assert.AreEqual(7, lines.Length, EditorGUIUtility.systemCopyBuffer);
                 StringAssert.Contains("6 visible rows", status.Q<HelpBox>("clipboardFeedback").text);
                 Table.SetSelection(Array.Empty<int>());
                 yield return null;
                 var selectedAction = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:File").menu.MenuItems()
-                    .OfType<DropdownMenuAction>().Single(item => item.name == "Export selected rows as TSV");
+                    .OfType<DropdownMenuAction>().Single(item => item.name == "Copy selected rows as TSV");
                 selectedAction.UpdateActionStatus(null);
                 Assert.AreEqual(DropdownMenuAction.Status.Disabled, selectedAction.status);
                 var before = EditorGUIUtility.systemCopyBuffer;
                 selectedAction.Execute();
                 Assert.AreEqual(before, EditorGUIUtility.systemCopyBuffer, "Empty selection must not fall back to exporting the table.");
-                ExecuteMenu("File", "Export all visible rows as TSV");
+                ExecuteMenu("File", "Copy all visible rows as TSV");
                 lines = EditorGUIUtility.systemCopyBuffer.Split('\n');
                 Assert.AreEqual(7, lines.Length, EditorGUIUtility.systemCopyBuffer);
-                Assert.AreEqual(assets[5].name + "\t5\ttitle_5", lines[6]);
+                AssertRow(lines[6], 5);
                 Filter.value = folder + " GroupA";
                 yield return WaitFor(() => Table.itemsSource.Count == 3);
-                ExecuteMenu("File", "Export all visible rows as TSV");
+                ExecuteMenu("File", "Copy all visible rows as TSV");
                 lines = EditorGUIUtility.systemCopyBuffer.Split('\n');
                 Assert.AreEqual(4, lines.Length);
-                Assert.AreEqual(assets[2].name + "\t2\ttitle_2", lines[3]);
+                AssertRow(lines[3], 2);
                 Filter.value = folder + " no-matching-rows";
                 yield return WaitFor(() => Table.itemsSource.Count == 0);
                 var allAction = window.rootVisualElement.Q<ToolbarMenu>("tableMenu:File").menu.MenuItems()
-                    .OfType<DropdownMenuAction>().Single(item => item.name == "Export all visible rows as TSV");
+                    .OfType<DropdownMenuAction>().Single(item => item.name == "Copy all visible rows as TSV");
                 allAction.UpdateActionStatus(null);
                 Assert.AreEqual(DropdownMenuAction.Status.Disabled, allAction.status);
             }
