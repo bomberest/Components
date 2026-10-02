@@ -19,7 +19,8 @@ namespace Anvelop.Components.Editor
         {
             "File/Refresh", "File/Export selected rows as TSV", "File/Export all visible rows as TSV", "Edit/Undo", "Edit/Redo", "Edit/Copy", "Edit/Paste",
             "Selection/All assets", "Selection/No assets", "Selection/Invert assets", "Selection/Clear cells",
-            "Selection/Select in Project", "Selection/Select column", "Columns/Unpin all columns", "View/Console", "View/Saved filters", "File/Save current filter…", "Help/Table controls"
+            "Selection/Select in Project", "Selection/Select column", "Columns/Visible columns…", "Columns/Unpin all columns", "View/Console", "View/Saved filters", "File/Save current filter…", "Help/Table controls",
+            "Tabs/Show tab bar", "Tabs/Tab width…", "Tabs/New tab", "Tabs/Rename tab…", "Tabs/Close tab"
         }.Concat(BuiltInCellCommands().Select(command => command.Path))
             .Concat(new[] { MissingRequiredMenuPath, AddMissingVisibleMenuPath, AddMissingSelectedMenuPath }).Concat(ComponentsTableThemes.Choices.Select(theme => ComponentsTableThemes.MenuPrefix + theme.Label)));
 
@@ -48,9 +49,19 @@ namespace Anvelop.Components.Editor
             yield return new ComponentsTableExtensions.Command("Selection/Select column", _ => SelectCellColumn(), context => context.SelectedCells.Count > 0, 11, section: "cells");
             foreach (var command in BuiltInCellCommands()) yield return command;
             yield return new ComponentsTableExtensions.Command("Selection/Select in Project", _ => Selection.objects = _selected.ToArray(), context => context.SelectedAssets.Count > 0, 20, section: "project");
-            yield return new ComponentsTableExtensions.Command("Columns/Unpin all columns", _ => ClearColumnPins(), _ => _pinAssetNames || _pinnedColumnKeys.Count > 0, 0);
+            yield return new ComponentsTableExtensions.Command("Columns/Visible columns…", _ => ShowColumnVisibilityPopup(_menuBar.Q<ToolbarMenu>("tableMenu:Columns").worldBound),
+                _ => _table != null && _table.columns.Count > 0, 0, false, "visibility");
+            yield return new ComponentsTableExtensions.Command("Columns/Unpin all columns", _ => ClearColumnPins(), _ => _pinAssetNames || _pinnedColumnKeys.Count > 0, 1, section: "pins");
             yield return new ComponentsTableExtensions.Command("View/Console", _ => ShowConsole(!_showConsole), null, 0, false, "panels");
             yield return new ComponentsTableExtensions.Command("View/Saved filters", _ => SetSavedFiltersVisible(!_showSavedFilters), null, 1, false, "panels");
+            yield return new ComponentsTableExtensions.Command("Tabs/Show tab bar", _ => SetViewTabsVisible(!_showViewTabs), null, 0, false, "panel");
+            yield return new ComponentsTableExtensions.Command("Tabs/Tab width…", _ => ShowViewTabWidth(), null, 1, false, "panel");
+            yield return new ComponentsTableExtensions.Command("Tabs/New tab", _ => DuplicateView(ActiveView), _ => ActiveView != null, 10, false, "tabs");
+            yield return new ComponentsTableExtensions.Command("Tabs/Rename tab…", _ => RenameActiveView(), _ => ActiveView != null, 11, false, "tabs");
+            yield return new ComponentsTableExtensions.Command("Tabs/Close tab", _ => CloseView(ActiveView), _ => _views?.Tabs.Count > 1, 12, false, "tabs");
+            if (_views != null)
+                foreach (var view in _views.Tabs)
+                    yield return new ComponentsTableExtensions.Command("Tabs/Switch to/" + view.Name, _ => SwitchView(view), null, 20 + _views.Tabs.IndexOf(view), false, "switch");
             yield return new ComponentsTableExtensions.Command(MissingRequiredMenuPath, _ => AddMissingRequiredFilter(),
                 context => context.AssetType != null, 0, false, "filter");
             yield return new ComponentsTableExtensions.Command(AddMissingVisibleMenuPath, context => AddMissingRequiredComponents(context.VisibleAssets),
@@ -71,7 +82,7 @@ namespace Anvelop.Components.Editor
             if (_menuBar == null) return;
             _menuTools?.RemoveFromHierarchy();
             _menuBar.Clear();
-            var roots = new[] { "File", "Edit", "Selection", "Columns", "View" };
+            var roots = new[] { "File", "Edit", "Selection", "Columns", "View", "Tabs" };
             foreach (var group in BuiltInCommands().Concat(ComponentsTableExtensions.Registered).GroupBy(command => command.Path.Split('/')[0])
                 .OrderBy(group => group.Key == "Help" ? int.MaxValue : roots.Contains(group.Key) ? Array.IndexOf(roots, group.Key) : roots.Length)
                 .ThenBy(group => group.Key, StringComparer.Ordinal))
@@ -98,6 +109,8 @@ namespace Anvelop.Components.Editor
             return command.Path == ComponentsTableThemes.MenuPrefix + ComponentsTableThemes.Current.Label
                 || command.Path == "View/Console" && _showConsole
                 || command.Path == "View/Saved filters" && _showSavedFilters
+                || command.Path == "Tabs/Show tab bar" && _showViewTabs
+                || ActiveView != null && command.Path == "Tabs/Switch to/" + ActiveView.Name
                 ? DropdownMenuAction.Status.Normal | DropdownMenuAction.Status.Checked
                 : DropdownMenuAction.Status.Normal;
         }

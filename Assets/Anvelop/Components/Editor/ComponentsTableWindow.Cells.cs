@@ -113,7 +113,12 @@ namespace Anvelop.Components.Editor
 
         private void TableEscape(KeyDownEvent evt)
         {
+            if (ViewShortcut(evt)) return;
             if (evt.keyCode != KeyCode.Escape) return;
+            if (_viewTabsInteraction?.IsActive == true)
+            { _viewTabsInteraction.Cancel(); evt.StopPropagation(); evt.PreventDefault(); return; }
+            var rename = rootVisualElement.Q<TextField>("renameTableView");
+            if (rename != null && evt.target is VisualElement editingName && (editingName == rename || rename.Contains(editingName))) return;
             CancelRowDrag();
             if (_savedFiltersInteraction?.IsActive == true)
             {

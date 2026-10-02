@@ -1035,7 +1035,7 @@
 .acmp-pinned-name-selected { background-color: var(--acmp-list-selection); color: var(--acmp-accent); -unity-font-style: bold; }
 
 
-.acmp-table-window > .acmp-window-toolbar { padding: 3px 8px; }
+.acmp-table-window .acmp-table-tools { padding: 3px 8px; }
 .acmp-table-tools { flex-wrap: nowrap; }
 .acmp-table-menu-bar { height: auto; min-height: 22px; flex-wrap: wrap; align-items: center; }
 .acmp-table-menu-tools { flex-direction: row; align-items: center; min-width: 0; margin-left: auto; padding: 1px 6px; }
@@ -1280,3 +1280,31 @@
 }
 .acmp-column-sort:hover { background-color: var(--acmp-hover); }
 .acmp-column-sorted { color: var(--acmp-accent); -unity-font-style: bold; }
+
+.acmp-view-tabs { flex-direction: row; height: 26px; min-height: 26px; flex-shrink: 0; padding: 2px 6px 0; border-bottom-width: 1px; border-bottom-color: var(--acmp-border); background-color: var(--acmp-table-row-alt); }
+.acmp-view-tabs-scroll { flex-grow: 1; min-width: 0; }
+.acmp-view-tabs-scroll .unity-scroll-view__content-container { flex-direction: row; align-items: stretch; }
+.acmp-table-window .unity-button.acmp-view-tab { height: 23px; min-width: 90px; max-width: 220px; flex-shrink: 0; margin: 0 3px 0 0; padding: 2px 28px 2px 12px; font-size: 11px; color: var(--acmp-muted); background-color: transparent; border-width: 0; border-top-left-radius: 8px; border-top-right-radius: 8px; border-bottom-left-radius: 0; border-bottom-right-radius: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; -unity-text-align: middle-left; }
+.acmp-table-window .unity-button.acmp-view-tab:hover { color: var(--acmp-list-text); background-color: var(--acmp-hover); }
+.acmp-table-window .unity-button.acmp-view-tab-active { color: var(--acmp-list-text); background-color: var(--acmp-panel); }
+.acmp-table-window .unity-button.acmp-view-add { width: 26px; height: 22px; flex-shrink: 0; margin: 0 0 0 2px; padding: 0; border-width: 0; border-radius: 13px; background-color: transparent; color: var(--acmp-muted); font-size: 17px; }
+.acmp-table-window .unity-button.acmp-view-close { position: absolute; right: 5px; top: 3px; width: 16px; height: 16px; margin: 0; padding: 0; border-width: 0; border-radius: 9px; background-color: transparent; color: var(--acmp-muted); font-size: 14px; -unity-text-align: middle-center; }
+.acmp-table-window .unity-button.acmp-view-add:hover, .acmp-table-window .unity-button.acmp-view-close:hover { color: var(--acmp-list-text); background-color: var(--acmp-hover); }
+.acmp-view-rename { width: 180px; height: 22px; flex-shrink: 0; margin: 0 3px 0 0; }
+.acmp-view-drop-before { border-left-width: 2px; border-left-color: var(--acmp-accent); }
+.acmp-view-drop-after { border-right-width: 2px; border-right-color: var(--acmp-accent); }
+.acmp-view-controls { flex-direction: row; flex-shrink: 0; }
+.acmp-view-controls-content { flex-grow: 1; min-width: 0; }
+.acmp-table-window .unity-button.acmp-view-toggle { width: 24px; min-width: 24px; flex-shrink: 0; align-self: stretch; margin: 0; padding: 0; border-width: 0; border-right-width: 1px; border-bottom-width: 1px; border-color: var(--acmp-border); border-radius: 0; background-color: var(--acmp-panel); color: var(--acmp-muted); font-size: 12px; -unity-text-align: middle-center; }
+.acmp-table-window .unity-button.acmp-view-toggle:hover { color: var(--acmp-accent); background-color: var(--acmp-hover); }
+.acmp-table-window .unity-button.acmp-view-close:disabled { opacity: 0.35; }
+.acmp-table-window .unity-button.acmp-view-tab.acmp-view-drop-before { border-left-width: 2px; border-left-color: var(--acmp-accent); }
+.acmp-table-window .unity-button.acmp-view-tab.acmp-view-drop-after { border-right-width: 2px; border-right-color: var(--acmp-accent); }
+.acmp-column-popup { padding: 6px; }
+.acmp-column-popup > .acmp-section-title { margin: 0 4px 6px; font-size: 11px; }
+.acmp-column-popup-list { flex-grow: 1; min-height: 0; }
+.acmp-column-popup-item { min-height: 24px; margin: 0; padding: 2px 4px; }
+.acmp-column-popup-item:hover { background-color: var(--acmp-hover); }
+.acmp-column-popup-item .unity-toggle__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acmp-column-popup-actions { flex-direction: row; justify-content: flex-end; flex-shrink: 0; margin-top: 6px; }
+.acmp-column-popup-actions > .acmp-button { margin: 0 0 0 6px; }

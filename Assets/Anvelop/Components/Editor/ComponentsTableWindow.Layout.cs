@@ -25,6 +25,64 @@ namespace Anvelop.Components.Editor
         private bool IsColumnPinned(string key) => key == "asset" ? _pinAssetNames : _pinnedColumnKeys.Contains(key);
         private IEnumerable<Column> OrderedColumns() => _table.columns.OrderBy(column => _displayColumnKeys.IndexOf(column.name));
 
+        private void ColumnVisibilityMenu(ContextualMenuPopulateEvent evt, Column column)
+        {
+            var resize = evt.menu.MenuItems().OfType<DropdownMenuAction>().FirstOrDefault(action => action.name == "Resize To Fit");
+            var anchor = new Rect(evt.mousePosition, Vector2.zero);
+            evt.menu.MenuItems().Clear(); evt.StopPropagation(); evt.PreventDefault();
+            rootVisualElement.schedule.Execute(() => ShowColumnVisibilityPopup(anchor, resize));
+        }
+
+        private void ShowColumnVisibilityPopup(Rect anchor, DropdownMenuAction resize = null) =>
+            UnityEditor.PopupWindow.Show(anchor, new ColumnVisibilityPopup(this, resize));
+
+        private sealed class ColumnVisibilityPopup : PopupWindowContent
+        {
+            private readonly ComponentsTableWindow _owner;
+            private readonly MultiColumnListView _table;
+            private readonly DropdownMenuAction _resize;
+            internal ColumnVisibilityPopup(ComponentsTableWindow owner, DropdownMenuAction resize)
+            { _owner = owner; _table = owner._table; _resize = resize; }
+            public override Vector2 GetWindowSize() => new Vector2(320, Mathf.Clamp(_table.columns.Count * 24 + 60, 140, 420));
+            public override void OnGUI(Rect rect) { }
+            public override void OnOpen()
+            {
+                var root = editorWindow.rootVisualElement;
+                ComponentsTableThemes.Apply(root); root.AddToClassList("acmp-column-popup"); root.name = "columnVisibilityPopup";
+                root.Add(ComponentsEditorUI.Text("Visible columns", "acmp-section-title"));
+                var list = new ScrollView(ScrollViewMode.Vertical); list.AddToClassList("acmp-column-popup-list"); root.Add(list);
+                foreach (var column in _owner.OrderedColumns())
+                {
+                    var toggle = new Toggle { name = "columnVisibility:" + column.name, text = column.title, value = column.visible, tooltip = column.title };
+                    toggle.AddToClassList("acmp-column-popup-item");
+                    toggle.SetEnabled(column.optional && _table.columns.primaryColumnName != column.name);
+                    toggle.RegisterValueChangedCallback(evt =>
+                    {
+                        if (_owner == null || _owner._table != _table || !_table.columns.Contains(column)) { editorWindow.Close(); return; }
+                        column.visible = evt.newValue;
+                        _owner.PruneCellSelection(); _owner.UpdateSummary(); _owner.ShowDetails();
+                        _owner.UpdatePinnedNames(); _owner.QueueGroupLayout(); _owner.QueueViewSave();
+                    });
+                    list.Add(toggle);
+                }
+                var actions = new VisualElement(); actions.AddToClassList("acmp-column-popup-actions");
+                if (_resize != null)
+                {
+                    var resize = ComponentsEditorUI.Button("Resize to fit", () => _resize.Execute());
+                    resize.SetEnabled(_table.columns.Any(column => column.visible) &&
+                        (_table.columns.stretchMode != Columns.StretchMode.GrowAndFill || !_table.columns.Any(column => column.visible && column.stretchable)));
+                    actions.Add(resize);
+                }
+                var done = ComponentsEditorUI.Button("Done", () => editorWindow.Close()); done.name = "closeColumnVisibility"; actions.Add(done); root.Add(actions);
+                root.RegisterCallback<KeyDownEvent>(evt =>
+                {
+                    if (evt.keyCode != KeyCode.Escape) return;
+                    editorWindow.Close(); evt.StopPropagation(); evt.PreventDefault();
+                });
+                list.schedule.Execute(() => list.Q<Toggle>()?.Focus());
+            }
+        }
+
         private void SetInspectorVisible(bool visible)
         {
             _showInspector = visible;
@@ -144,11 +202,12 @@ namespace Anvelop.Components.Editor
                 pin.Q<VisualElement>(className: "acmp-pin-icon")?.MarkDirtyRepaint();
             }
             UpdatePinnedNames(); QueueGroupLayout();
+            QueueViewSave();
         }
 
         private void OrderPinnedColumns()
         {
-            var desired = _table.columns.OrderBy(column => IsColumnPinned(column.name) ? 0 : 1).Select(column => column.name).ToList();
+            var desired = OrderedColumns().OrderBy(column => IsColumnPinned(column.name) ? 0 : 1).Select(column => column.name).ToList();
             for (var index = 0; index < desired.Count; index++)
             {
                 var from = _displayColumnKeys.IndexOf(desired[index]);

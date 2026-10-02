@@ -81,6 +81,7 @@ namespace Anvelop.Components.Editor
 
         private void OnEnable()
         {
+            LoadViews();
             _simpleView = EditorPrefs.GetBool(SimpleViewPreferenceKey, true);
             _showSavedFilters = EditorPrefs.GetBool(SavedFiltersVisibilityPreferenceKey, false);
             _showConsole = EditorPrefs.GetBool(ConsolePreferenceKey, false);
@@ -99,6 +100,8 @@ namespace Anvelop.Components.Editor
 
         private void OnDisable()
         {
+            SaveActiveView(); _viewSave?.Pause(); _viewSave = null;
+            _viewTabsInteraction?.Cancel(); _viewTabsScroll = null;
             ReleaseConsoleViews();
             CancelRowDrag();
             EditorApplication.projectChanged -= ProjectChanged;
@@ -154,6 +157,8 @@ namespace Anvelop.Components.Editor
 
         public void CreateGUI()
         {
+            SaveActiveView(); _viewSave?.Pause(); _viewSave = null;
+            _viewTabsInteraction?.Cancel(); _restoreViewColumns = true;
             _savedFiltersInteraction?.Cancel();
             CaptureCollapsedSavedFilterGroups();
             CancelSavedFilterEditor();
@@ -181,6 +186,7 @@ namespace Anvelop.Components.Editor
             _menuTools = new VisualElement { name = "tableTypeTools" };
             _menuTools.AddToClassList("acmp-table-menu-tools");
             _menuBar.Add(_menuTools);
+            var viewControls = ConfigureViewTabs(root);
             var toolbar = new VisualElement { name = "tableToolbar" };
             toolbar.AddToClassList("acmp-window-toolbar");
             toolbar.AddToClassList("acmp-table-tools");
@@ -212,7 +218,7 @@ namespace Anvelop.Components.Editor
             toolbar.Add(_extensionToolbar);
             RebuildToolbarButtons();
             ConfigureSimpleView(toolbar);
-            root.Add(toolbar);
+            viewControls.Add(toolbar);
             _assetTypes.RegisterValueChangedCallback(evt =>
             {
                 SetAssetType(evt.newValue);
@@ -245,6 +251,7 @@ namespace Anvelop.Components.Editor
                 fixedItemHeight = 28, showAlternatingRowBackgrounds = AlternatingRowBackground.ContentOnly
             };
             _table.columns.reorderable = false;
+            _table.headerContextMenuPopulateEvent += ColumnVisibilityMenu;
             _table.AddToClassList("acmp-asset-table");
 
             _table.selectionChanged += selection =>
@@ -281,8 +288,8 @@ namespace Anvelop.Components.Editor
                 evt.StopPropagation();
             });
             grid.RegisterCallback<WheelEvent>(evt => ScrollTable(evt, tableScroll), TrickleDown.TrickleDown);
-            tableScroll.horizontalScroller.valueChanged += _ => { UpdatePinnedNames(); QueueGroupLayout(); };
-            tableScroll.verticalScroller.valueChanged += _ => UpdatePinnedNames();
+            tableScroll.horizontalScroller.valueChanged += _ => { UpdatePinnedNames(); QueueGroupLayout(); QueueViewSave(); };
+            tableScroll.verticalScroller.valueChanged += _ => { UpdatePinnedNames(); QueueViewSave(); };
             tableScroll.contentViewport.RegisterCallback<GeometryChangedEvent>(_ => QueueGroupLayout());
             split.Add(grid);
             var inspector = new VisualElement { name = "inspectorPane" };
@@ -312,6 +319,7 @@ namespace Anvelop.Components.Editor
             ConfigureAssetTypes();
             ConfigureContainers();
             Refresh(true);
+            RestoreViewScroll(ActiveView); QueueViewSave();
         }
 
         private static void ScrollTable(WheelEvent evt, ScrollView scroll)
@@ -579,7 +587,7 @@ namespace Anvelop.Components.Editor
                 foreach (var column in _table.columns)
                     if (preferences.TryGetValue(column.name, out var preference))
                     { column.width = preference.width; column.visible = preference.visible; }
-                _displayColumnKeys = _table.columns.Select(column => column.name).ToList();
+                RestoreViewColumns();
                 OrderPinnedColumns();
                 QueueGroupLayout();
             }
@@ -762,7 +770,7 @@ namespace Anvelop.Components.Editor
             });
         }
 
-        private void GroupColumnGeometryChanged(GeometryChangedEvent evt) => QueueGroupLayout();
+        private void GroupColumnGeometryChanged(GeometryChangedEvent evt) { QueueGroupLayout(); QueueViewSave(); }
 
         private void UnbindCell(VisualElement cell)
         {
@@ -816,6 +824,7 @@ namespace Anvelop.Components.Editor
             _changingSelection = false;
             PruneCellSelection();
             UpdateSummary(); ShowDetails(); UpdateSortButtons(); UpdateSavedFilterSelection();
+            QueueViewSave();
         }
 
         private void SetSelection(IEnumerable<Object> assets, bool preserveCells = false)

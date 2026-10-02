@@ -83,7 +83,7 @@ namespace Anvelop.Components.Editor
         internal static List<string> Groups() => Read().Groups
             .OrderBy(group => group, Comparer<string>.Create(ComponentsTableWindow.CompareNaturalText)).ToList();
 
-        private static string UniqueName(string name, IEnumerable<string> existing)
+        internal static string UniqueName(string name, IEnumerable<string> existing)
         {
             var names = new HashSet<string>(existing, StringComparer.OrdinalIgnoreCase);
             if (!names.Contains(name)) return name;
