@@ -86,6 +86,61 @@ namespace Anvelop.Components.Tests
         }
 
         [UnityTest]
+        public IEnumerator Unpin_RestoresOriginalColumnOrder_ForSingleMultipleAndAllPins()
+        {
+            yield return WaitFor(() => Table.columns.Count == 3 && HeaderButton("pin:" + Table.columns.Last().name) != null);
+            var original = DisplayColumnOrder();
+            var last = original.Last(); var middle = original[1];
+            Click(HeaderButton("pin:" + last));
+            yield return WaitFor(() => HeaderButton("pin:" + last)?.ClassListContains("acmp-column-pinned") == true);
+            yield return null; yield return null;
+            CollectionAssert.AreEqual(new[] { "asset", last, middle }, DisplayColumnOrder());
+            Click(HeaderButton("pin:" + last));
+            yield return WaitFor(() => HeaderButton("pin:" + last)?.ClassListContains("acmp-column-pinned") == false);
+            yield return null; yield return null;
+            CollectionAssert.AreEqual(original, DisplayColumnOrder(), "Unpin must restore the component's original position.");
+            Click(HeaderButton("pin:" + last));
+            yield return WaitFor(() => HeaderButton("pin:" + last)?.ClassListContains("acmp-column-pinned") == true);
+            Click(HeaderButton("pin:" + middle));
+            yield return WaitFor(() => HeaderButton("pin:" + middle)?.ClassListContains("acmp-column-pinned") == true);
+            Click(HeaderButton("pin:" + middle));
+            yield return WaitFor(() => HeaderButton("pin:" + middle)?.ClassListContains("acmp-column-pinned") == false);
+            yield return null; yield return null;
+            CollectionAssert.AreEqual(new[] { "asset", last, middle }, DisplayColumnOrder(), "Other pins remain at the left.");
+            window.rootVisualElement.Q<ToolbarMenu>("tableMenu:Columns").menu.MenuItems().OfType<DropdownMenuAction>()
+                .Single(action => action.name == "Unpin all columns").Execute();
+            yield return WaitFor(() => !window.rootVisualElement.Query<Button>(className: "acmp-column-pin").ToList()
+                .Any(pin => pin.ClassListContains("acmp-column-pinned")));
+            yield return null; yield return null;
+            CollectionAssert.AreEqual(original, DisplayColumnOrder(), "Unpin all restores the entire original order.");
+        }
+
+        [UnityTest]
+        public IEnumerator Unpin_RestoresOriginalColumnOrder_AfterTabSwitchRebuildAndReopening()
+        {
+            yield return WaitFor(() => Table.columns.Count == 3 && HeaderButton("pin:" + Table.columns.Last().name) != null);
+            var original = DisplayColumnOrder(); var last = original.Last();
+            var width = Table.columns.First(column => column.name == last).width.value;
+            var firstId = Tabs[0].name;
+            Click(HeaderButton("pin:" + last));
+            yield return WaitFor(() => HeaderButton("pin:" + last)?.ClassListContains("acmp-column-pinned") == true);
+            Click(window.rootVisualElement.Q<Button>("addTableView"));
+            yield return WaitFor(() => Tabs.Length == 2);
+            Pick(window.rootVisualElement.Q<Button>(firstId));
+            yield return WaitFor(() => HeaderButton("pin:" + last)?.ClassListContains("acmp-column-pinned") == true);
+            window.CreateGUI();
+            yield return WaitFor(() => HeaderButton("pin:" + last)?.ClassListContains("acmp-column-pinned") == true);
+            window.Close(); window = null;
+            window = EditorWindow.GetWindow<ComponentsTableWindow>("Components Table"); window.position = new Rect(80, 80, 1000, 500);
+            yield return WaitFor(() => Tabs.Length == 2 && HeaderButton("pin:" + last)?.ClassListContains("acmp-column-pinned") == true);
+            Click(HeaderButton("pin:" + last));
+            yield return WaitFor(() => HeaderButton("pin:" + last)?.ClassListContains("acmp-column-pinned") == false);
+            yield return null; yield return null;
+            CollectionAssert.AreEqual(original, DisplayColumnOrder(), "Persisting a pin must not replace the original position.");
+            Assert.AreEqual(width, Table.columns.First(column => column.name == last).width.value);
+        }
+
+        [UnityTest]
         public IEnumerator TabsRestoreIndependentTypesFiltersColumnsSortingAndScroll_AfterSwitchingAndReopening()
         {
             yield return WaitFor(() => Tabs.Length == 1 && Table.columns.Count > 2);
@@ -625,6 +680,9 @@ namespace Anvelop.Components.Tests
             using (var populate = ContextualMenuPopulateEvent.GetPooled(trigger, menu, tab, null)) tab.SendEvent(populate);
             menu.MenuItems().OfType<DropdownMenuAction>().Single(action => action.name == name).Execute();
         }
+        private string[] DisplayColumnOrder() => Table.Query<VisualElement>(className: "unity-multi-column-header__column").ToList()
+            .OrderBy(header => header.worldBound.xMin).Select(header => header.name).ToArray();
+
         private Button HeaderButton(string name) => window.rootVisualElement.Query<Button>(name).ToList().FirstOrDefault(button =>
         {
             var picked = button.panel?.Pick(button.worldBound.center);

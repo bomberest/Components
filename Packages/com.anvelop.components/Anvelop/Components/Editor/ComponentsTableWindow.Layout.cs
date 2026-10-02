@@ -209,7 +209,8 @@ namespace Anvelop.Components.Editor
 
         private void OrderPinnedColumns()
         {
-            var desired = OrderedColumns().OrderBy(column => IsColumnPinned(column.name) ? 0 : 1).Select(column => column.name).ToList();
+            // Display order includes temporary pin moves; the column collection retains the original order.
+            var desired = _table.columns.OrderBy(column => IsColumnPinned(column.name) ? 0 : 1).Select(column => column.name).ToList();
             for (var index = 0; index < desired.Count; index++)
             {
                 var from = _displayColumnKeys.IndexOf(desired[index]);
