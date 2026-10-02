@@ -1,0 +1,35 @@
+{
+  "name": "com.anvelop.components",
+  "version": "0.1.0",
+  "displayName": "Components",
+  "description": "Serializable component containers with shared values, requirements validation and extensible asset table tooling.",
+  "unity": "2022.3",
+  "unityRelease": "62f2",
+  "author": {
+    "name": "Anvelop"
+  },
+  "keywords": [
+    "components",
+    "scriptableobject",
+    "table",
+    "validation",
+    "editor"
+  ],
+  "dependencies": {
+    "com.unity.modules.imgui": "1.0.0",
+    "com.unity.modules.jsonserialize": "1.0.0",
+    "com.unity.modules.uielements": "1.0.0"
+  },
+  "samples": [
+    {
+      "displayName": "Component examples",
+      "description": "Example assets, behaviours and components for the table and requirements tools.",
+      "path": "Samples~/Basic"
+    },
+    {
+      "displayName": "Table extensions",
+      "description": "Public API examples for table menus, toolbar buttons and cell operations.",
+      "path": "Samples~/TableExtensions"
+    }
+  ]
+}

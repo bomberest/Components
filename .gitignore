@@ -194,3 +194,8 @@ DerivedData/
 # Playgrounds
 timeline.xctimeline
 playground.xcworkspace
+
+# Version the embedded UPM source; keep downloaded packages and release archives out.
+!/Packages/com.anvelop.components/
+!/Packages/com.anvelop.components/**
+/Artifacts/
