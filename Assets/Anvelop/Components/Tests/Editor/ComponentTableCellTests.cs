@@ -105,6 +105,55 @@ namespace Anvelop.Components.Tests
         }
 
         [UnityTest]
+        public IEnumerator ComponentHeaders_ManyComponentsKeepTitlesAlignedAfterRefreshAndScroll()
+        {
+            window.position = new Rect(40, 40, 1100, 600);
+            yield return Ready(assets[0], typeof(Cost), "_amount");
+            var pinnedKey = typeof(Cost).FullName + ":_amount";
+            Click(Table.Q<Button>("pin:" + pinnedKey));
+            yield return WaitFor(() => window.rootVisualElement.Q("pinned:" + pinnedKey) != null);
+            assets[0].Components.Add<InspectorVectorsComponent>();
+            assets[0].Components.Add<InspectorGeometryComponent>();
+            assets[0].Components.Add<InspectorAppearanceComponent>();
+            assets[0].Components.Add<InspectorCollectionsComponent>();
+            assets[0].Components.Add<InspectorNestedComponent>();
+            EditorUtility.SetDirty(assets[0]); window.Refresh(false);
+            yield return WaitFor(() => Table.columns.Count > 30);
+            Assert.IsTrue(Table.columns.Any(column => column.name == typeof(InspectorNestedComponent).FullName + ":_notes"),
+                "TextArea fields must not interrupt column discovery.");
+            var scroll = Table.Q<ScrollView>();
+            yield return WaitFor(() => scroll.horizontalScroller.highValue > 1000);
+            foreach (var simple in new[] { false, true })
+            {
+                window.rootVisualElement.Q<ToolbarToggle>("simpleView").value = simple;
+                foreach (var offset in new[] { 0f, 75f, 500f, 1600f, 3000f, scroll.horizontalScroller.highValue })
+                {
+                    scroll.horizontalScroller.value = offset;
+                    yield return null; yield return null; yield return null;
+                    var groups = window.rootVisualElement.Q("componentGroups");
+                    var clipLeft = window.rootVisualElement.Q("pinned:" + pinnedKey).worldBound.xMax;
+                    var segments = groups.Query<Label>(className: "acmp-table-group").ToList()
+                        .Where(label => label.resolvedStyle.display != DisplayStyle.None).ToList();
+                    var headers = Table.Query<VisualElement>(className: "unity-multi-column-header__column").ToList();
+                    foreach (var header in headers.Where(header => header.resolvedStyle.display != DisplayStyle.None))
+                    {
+                        var column = Table.columns.First(item => item.name == header.name);
+                        var title = header.Q<Label>(className: "acmp-column-title");
+                        Assert.AreEqual(column.title.Split(new[] { " · " }, StringSplitOptions.None).Last(), title.text);
+                        if (header.name == "asset" || header.worldBound.xMax <= clipLeft || header.worldBound.xMin >= groups.worldBound.xMax) continue;
+                        var component = column.title.Split(new[] { " · " }, StringSplitOptions.None).First();
+                        var center = (Mathf.Max(header.worldBound.xMin, clipLeft) + Mathf.Min(header.worldBound.xMax, groups.worldBound.xMax)) / 2;
+                        var segment = segments.SingleOrDefault(label => label.worldBound.xMin <= center && label.worldBound.xMax >= center);
+                        Assert.IsNotNull(segment, column.name + " has no component header at scroll " + offset);
+                        Assert.AreEqual(component, segment.text, column.name + " at scroll " + offset);
+                        Assert.GreaterOrEqual(segment.worldBound.xMin, clipLeft - 1, component + " title is clipped by pinned columns");
+                        Assert.LessOrEqual(segment.worldBound.xMax, groups.worldBound.xMax + 1, component + " exceeds viewport");
+                    }
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator CompositeEditors_CurveAndGradientPreviewsHaveUsableHeight()
         {
             assets[0].Components.Add<TableCompositeValues>();

@@ -74,6 +74,7 @@ namespace Anvelop.Components.Editor
             internal readonly bool ColorValue;
             internal readonly bool Alignable;
             internal readonly bool ImageValue;
+            internal readonly bool MultilineValue;
             internal readonly Type ValueType;
 
             internal SimpleField(Type type, string path)
@@ -88,6 +89,8 @@ namespace Anvelop.Components.Editor
                 }
                 ObjectReference = typeof(UnityEngine.Object).IsAssignableFrom(type);
                 ValueType = type;
+                var lastField = fields[fields.Count - 1];
+                MultilineValue = lastField.IsDefined(typeof(TextAreaAttribute), true) || lastField.IsDefined(typeof(MultilineAttribute), true);
                 ImageValue = typeof(Sprite).IsAssignableFrom(type) || typeof(Texture).IsAssignableFrom(type);
                 ColorValue = type == typeof(Color) || type == typeof(Color32);
                 Alignable = type == typeof(string) || type == typeof(char)

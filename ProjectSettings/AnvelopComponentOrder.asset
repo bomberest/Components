@@ -12,28 +12,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f38cb16b76a3f420cbe15fed580d49bc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _overrides:
-  - Type: Anvelop.Components.Samples.BulletPrefabComponent, Anvelop.Components.Samples,
-      Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-    Order: 20
-  - Type: Anvelop.Components.Samples.ColorComponent, Anvelop.Components.Samples,
-      Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-    Order: 30
-  - Type: Anvelop.Components.Samples.Cost, Anvelop.Components.Samples, Version=0.0.0.0,
-      Culture=neutral, PublicKeyToken=null
-    Order: 40
-  - Type: Anvelop.Components.Samples.IconComponent, Anvelop.Components.Samples, Version=0.0.0.0,
-      Culture=neutral, PublicKeyToken=null
-    Order: 50
-  - Type: Anvelop.Components.Samples.Ammo, Anvelop.Components.Samples, Version=0.0.0.0,
-      Culture=neutral, PublicKeyToken=null
-    Order: 60
-  - Type: Anvelop.Components.Samples.Speed, Anvelop.Components.Samples, Version=0.0.0.0,
-      Culture=neutral, PublicKeyToken=null
-    Order: 70
-  - Type: Anvelop.Components.Samples.View, Anvelop.Components.Samples, Version=0.0.0.0,
-      Culture=neutral, PublicKeyToken=null
-    Order: 80
-  - Type: Anvelop.Components.Samples.TagsComponent, Anvelop.Components.Samples, Version=0.0.0.0,
-      Culture=neutral, PublicKeyToken=null
-    Order: 90
+  _overrides: []

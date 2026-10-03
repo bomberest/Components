@@ -565,7 +565,7 @@ namespace Anvelop.Components.Editor
                                 || cursor.propertyType == SerializedPropertyType.ManagedReference || cursor.propertyType == SerializedPropertyType.Generic
                                 || cursor.propertyType == SerializedPropertyType.Bounds || cursor.propertyType == SerializedPropertyType.BoundsInt
                                 || cursor.propertyType == SerializedPropertyType.Rect || cursor.propertyType == SerializedPropertyType.RectInt
-                                || EditorGUI.GetPropertyHeight(cursor, GUIContent.none, true) > 26;
+                                || RequiresExpandedColumnEditor(cursor, pair.Key, relative);
                             specs.Add(new ColumnSpec(pair.Key, relative, ObjectNames.NicifyVariableName(relative.Replace('.', ' ')), complex));
                             count++;
                         }
@@ -575,6 +575,15 @@ namespace Anvelop.Components.Editor
             }
             finally { buffer.value = null; DestroyImmediate(buffer); }
             return specs;
+        }
+
+        private static bool RequiresExpandedColumnEditor(SerializedProperty property, Type type, string path)
+        {
+            if (property.propertyType == SerializedPropertyType.String && new SimpleField(type, path).MultilineValue) return true;
+            try { return EditorGUI.GetPropertyHeight(property, GUIContent.none, true) > 26; }
+            // Custom drawers may also depend on an IMGUI view. Column discovery runs
+            // from UI Toolkit callbacks; defer these fields to the expanded editor.
+            catch (ArgumentException) when (Event.current == null) { return true; }
         }
 
         private void ApplyColumns(List<ColumnSpec> specs)
@@ -762,9 +771,9 @@ namespace Anvelop.Components.Editor
                     currentLabel.tooltip = currentType.FullName;
                     currentLabel.RemoveFromClassList("acmp-hidden");
                     currentLabel.EnableInClassList("acmp-table-group-alternate", _groupLabels[currentType].ClassListContains("acmp-table-group-alternate"));
-                    currentLabel.style.left = left;
+                    currentLabel.style.left = Mathf.Max(clipLeft, left);
                 }
-                currentLabel.style.width = Mathf.Max(0, right - currentLabel.style.left.value.value);
+                currentLabel.style.width = Mathf.Max(0, Mathf.Min(right, viewport.layout.width) - currentLabel.style.left.value.value);
             }
             foreach (var cell in _cells)
                 cell.UpdateGroupStyle();
