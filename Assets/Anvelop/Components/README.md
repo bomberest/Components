@@ -36,8 +36,13 @@ the installed package. The Runtime assembly is independent of the Editor assembl
 See the [offline manual](Documentation~/manual.md) for containers, shared values,
 requirements, filtering, editing and extensions. For DI, the public
 `Components.Inject(Action<object>)` callback works without modifying the package.
-The manual's optional framework-specific assembly edits require an embedded copy
-of the package; installed registry packages should remain read-only.
+Optional bridges live in separate `Anvelop.Components.VContainer` and
+`Anvelop.Components.Zenject` assemblies under `Anvelop/Components/Integrations`.
+VContainer's UPM package enables its bridge automatically; Zenject uses the
+`ANVELOP_COMPONENTS_ZENJECT` define. Reference the matching bridge assembly from
+your game code and call `container.InjectComponents(components)`. No changes to
+the core assembly or installed package are needed. See the manual for setup and
+migration from the previous `container.Inject(components)` hooks.
 
 See [CHANGELOG.md](CHANGELOG.md), [LICENSE.md](LICENSE.md) and
 [Third-Party Notices.txt](Third-Party%20Notices.txt).

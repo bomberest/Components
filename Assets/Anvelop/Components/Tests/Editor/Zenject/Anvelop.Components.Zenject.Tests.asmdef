@@ -1,0 +1,22 @@
+{
+  "name": "Anvelop.Components.Zenject.Tests",
+  "references": [
+    "Anvelop.Components",
+    "Anvelop.Components.Zenject",
+    "Zenject"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "defineConstraints": [
+    "ANVELOP_COMPONENTS_ZENJECT"
+  ],
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll",
+    "Zenject-usage.dll"
+  ]
+}

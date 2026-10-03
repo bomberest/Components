@@ -21,23 +21,5 @@ namespace Anvelop.Components
                 if (component is IInjectableComponent)
                     inject(component);
         }
-
-#if ANVELOP_COMPONENTS_ZENJECT
-        [Zenject.Inject]
-        [UnityEngine.Scripting.Preserve]
-        private void InjectZenject(Zenject.DiContainer container)
-        {
-            Inject(component => container.Inject(component));
-        }
-#endif
-
-#if ANVELOP_COMPONENTS_VCONTAINER
-        [VContainer.Inject]
-        [UnityEngine.Scripting.Preserve]
-        private void InjectVContainer(VContainer.IObjectResolver container)
-        {
-            Inject(container.Inject);
-        }
-#endif
     }
 }

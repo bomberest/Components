@@ -1,0 +1,13 @@
+{
+  "name": "Anvelop.Components.VContainer",
+  "rootNamespace": "Anvelop.Components.VContainer",
+  "references": ["Anvelop.Components", "VContainer"],
+  "defineConstraints": ["ANVELOP_COMPONENTS_VCONTAINER"],
+  "versionDefines": [
+    {
+      "name": "jp.hadashikick.vcontainer",
+      "expression": "",
+      "define": "ANVELOP_COMPONENTS_VCONTAINER"
+    }
+  ]
+}

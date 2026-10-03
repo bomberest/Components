@@ -183,65 +183,87 @@ Implement `IInjectableComponent` on components that need dependencies. It is a
 marker extending `IComponent`; the dependencies themselves use the chosen DI
 framework's normal field, property, or method injection attributes.
 
+The core `Anvelop.Components` assembly has no references to DI frameworks.
+Optional bridges are separate assemblies under `Anvelop/Components/Integrations`;
+framework packages are installed by the consuming project, not bundled here.
+
 ## Zenject / Extenject
 
-1. Install your DI framework in the consuming Unity project.
-2. Add `Zenject` to the assembly references of `Anvelop.Components.asmdef`.
-   Keep **Override References** disabled so the auto-referenced `Zenject-usage.dll`
-   containing its attributes remains available. If your distribution uses
-   different assembly names, use those instead.
-3. Add `ANVELOP_COMPONENTS_ZENJECT` to the project's Scripting Define Symbols.
+1. Install a distribution exposing the `Zenject` assembly in your project.
+2. Add `ANVELOP_COMPONENTS_ZENJECT` to the project's Scripting Define Symbols.
+   This enables only `Anvelop.Components.Zenject`, not the core assembly.
+3. Reference `Anvelop.Components` and `Anvelop.Components.Zenject` from your game
+   asmdef, along with `Zenject` if your code uses its types. Keep **Override
+   References** disabled for the auto-referenced `Zenject-usage.dll` attributes.
 
 ```csharp
+using System;
+using Anvelop.Components;
+using Anvelop.Components.Zenject;
+
 [Serializable]
 public sealed class DamageComponent : IInjectableComponent
 {
-    [Zenject.Inject] private IDamageService _damageService;
+    [global::Zenject.Inject] private IDamageService _damageService;
 }
 
+// Register IDamageService in the container first.
 // _components is the existing serialized Anvelop.Components.Components instance.
-container.Inject(_components);
+container.InjectComponents(_components);
 ```
+
+Remove the define before removing Zenject. A distribution using a different
+assembly name needs a project-owned bridge using the generic callback below.
 
 ## VContainer
 
-1. Install VContainer in the consuming Unity project.
-2. Add `VContainer` to the assembly references of `Anvelop.Components.asmdef`.
-3. Add `ANVELOP_COMPONENTS_VCONTAINER` to Scripting Define Symbols.
+1. Install the `jp.hadashikick.vcontainer` UPM package. Its presence automatically
+   enables `Anvelop.Components.VContainer` via an assembly-local Version Define.
+   For an installation under Assets instead, add `ANVELOP_COMPONENTS_VCONTAINER`
+   to Scripting Define Symbols; remove it before removing that installation.
+2. Reference `Anvelop.Components`, `Anvelop.Components.VContainer`, and
+   `VContainer` from your game asmdef.
 
 ```csharp
+using System;
+using Anvelop.Components;
+using Anvelop.Components.VContainer;
+
 [Serializable]
 public sealed class DamageComponent : IInjectableComponent
 {
-    [VContainer.Inject] private IDamageService _damageService;
+    [global::VContainer.Inject] private IDamageService _damageService;
 }
 
-container.Inject(_components);
+// Register IDamageService in the scope first.
+resolver.InjectComponents(_components);
 ```
 
-The `Components` injection method receives the current `DiContainer` or
-`IObjectResolver` and calls that same container's `Inject` for each existing
-`IInjectableComponent`. Register their dependencies in that container as usual.
-Components are not instantiated or replaced. Both integrations can be enabled;
-each container recognizes only its own attribute.
+Both bridges can coexist. They call the supplied container's normal injection
+operation for each existing `IInjectableComponent`; components are not created,
+registered or replaced. Without the frameworks and their enabling symbols, the
+bridge assemblies are excluded from compilation. The core and Editor continue
+to work without either framework, and the core asmdef never needs editing.
 
-DI packages are optional. Merely installing a package does not enable the bridge:
-the matching reference and define must both be configured. Remove the define and
-references when removing the DI package. Do not add `[Inject]` to the serialized
-`_components` field: inject its existing value explicitly. Injecting the owning
-MonoBehaviour or ScriptableObject does not automatically traverse its fields.
+### Migration from the previous hooks
+
+Replace `container.Inject(_components)` with `container.InjectComponents(_components)`
+(or `resolver.InjectComponents(_components)` for VContainer), add the bridge's
+namespace and reference its assembly. Remove framework references previously
+added to `Anvelop.Components.asmdef`.
+
+Do not add `[Inject]` to the serialized `_components` field: inject its existing
+value explicitly. Injecting the collection itself or its owning MonoBehaviour /
+ScriptableObject does not automatically traverse the components. Call the bridge
+from your owner's injection method or your composition root.
 
 ## Other containers
 
-Pass their injection operation explicitly without adding any dependency to the
-Components assembly:
+The framework-neutral API is unchanged and works without either bridge:
 
 ```csharp
 _components.Inject(component => container.Inject(component));
 ```
-
-Automatic `container.Inject(_components)` support for another framework requires
-an equivalent framework-specific method injection hook.
 
 ## Behavior
 

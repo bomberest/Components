@@ -1,0 +1,6 @@
+{
+  "name": "Anvelop.Components.Zenject",
+  "rootNamespace": "Anvelop.Components.Zenject",
+  "references": ["Anvelop.Components", "Zenject"],
+  "defineConstraints": ["ANVELOP_COMPONENTS_ZENJECT"]
+}

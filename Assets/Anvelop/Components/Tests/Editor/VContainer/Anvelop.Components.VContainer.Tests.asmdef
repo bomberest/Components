@@ -1,0 +1,24 @@
+{
+  "name": "Anvelop.Components.VContainer.Tests",
+  "references": [
+    "Anvelop.Components",
+    "Anvelop.Components.VContainer",
+    "VContainer"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "defineConstraints": [
+    "ANVELOP_COMPONENTS_VCONTAINER"
+  ],
+  "versionDefines": [
+    {
+      "name": "jp.hadashikick.vcontainer",
+      "expression": "",
+      "define": "ANVELOP_COMPONENTS_VCONTAINER"
+    }
+  ]
+}
