@@ -197,6 +197,12 @@ namespace Anvelop.Components.Editor
             cell.style.paddingTop = cell.style.paddingBottom = 2 * TableScale;
             cell.style.paddingLeft = 6 * TableScale;
             cell.style.paddingRight = (cell.ClassListContains("acmp-table-cell-shared") ? 28 : 6) * TableScale;
+            // The grid resets native field heights for zooming. Restore the minimum
+            // on both the field and its input so curve/gradient previews cannot collapse.
+            foreach (var control in cell.Query<VisualElement>(className: "unity-base-field").ToList())
+                control.style.minHeight = 18 * TableScale;
+            foreach (var input in cell.Query<VisualElement>(className: "unity-base-field__input").ToList())
+                input.style.minHeight = 18 * TableScale;
             var color = cell.Q<SimpleColorPreview>(); if (color != null) color.style.height = 18 * TableScale;
             var texturePreview = cell.Q<Image>("texturePreview");
             StyleTextureElement(cell.Q<Image>("cellPreview"), _textureSize);

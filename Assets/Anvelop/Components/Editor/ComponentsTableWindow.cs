@@ -1147,7 +1147,25 @@ namespace Anvelop.Components.Editor
                     }, TrickleDown.TrickleDown);
                     UpdateTextureInput(); UpdatePresentation(); return;
                 }
-                field = new PropertyField(property, ""); cell.Add(field); field.Bind(session.Serialized);
+                // Unity 2022's PropertyField expands Vector4 into a generic foldout,
+                // which cannot fit a fixed-height row. Use its single-line field instead.
+                if (property.propertyType == SerializedPropertyType.Vector4)
+                {
+                    var vector = new Vector4Field();
+                    field = vector; cell.Add(field); vector.BindProperty(property);
+                    vector.RegisterValueChangedCallback(evt =>
+                    {
+                        if (!Bound || session == null || session.IsReadOnly || !ComponentRequirementsValidator.CanEdit(Target.Owner)) return;
+                        var target = session.Property.FindPropertyRelative(Target.Path);
+                        target.vector4Value = evt.newValue;
+                        session.Commit(target.propertyPath);
+                        window._simpleRows.Remove(Target.Owner); window.QueueRefresh(false);
+                    });
+                }
+                else
+                {
+                    field = new PropertyField(property, ""); cell.Add(field); field.Bind(session.Serialized);
+                }
                 _inputPresentationZoom = -1;
                 field.RegisterCallback<GeometryChangedEvent>(_ =>
                 {

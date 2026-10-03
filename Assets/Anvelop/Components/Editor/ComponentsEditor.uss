@@ -869,6 +869,11 @@
     display: none;
 }
 
+.acmp-table-cell .unity-composite-field__field > .unity-base-field__label {
+    display: flex;
+    min-width: 0;
+}
+
 .acmp-table-asset-name {
     flex-grow: 1;
     padding-left: 8px;

@@ -42,6 +42,15 @@ namespace Anvelop.Components.Tests
         public char letter = 'я';
     }
 
+    [Serializable]
+    public sealed class TableCompositeValues : IComponent
+    {
+        public AnimationCurve curve = AnimationCurve.EaseInOut(0, 0, 1, 1);
+        public Gradient gradient = new Gradient();
+        public Vector4 vector4 = new Vector4(1, 2, 3, 4);
+        public Vector3 vector3 = new Vector3(5, 6, 7);
+    }
+
     public sealed class ComponentTableCellTests
     {
         private bool hadSimpleViewPreference;
@@ -93,6 +102,54 @@ namespace Anvelop.Components.Tests
             if (hadSimpleViewPreference) EditorPrefs.SetBool(ComponentsTableWindow.SimpleViewPreferenceKey, previousSimpleView);
             else EditorPrefs.DeleteKey(ComponentsTableWindow.SimpleViewPreferenceKey);
             AssetDatabase.DeleteAsset(folder);
+        }
+
+        [UnityTest]
+        public IEnumerator CompositeEditors_CurveAndGradientPreviewsHaveUsableHeight()
+        {
+            assets[0].Components.Add<TableCompositeValues>();
+            EditorUtility.SetDirty(assets[0]); window.Refresh(false);
+            foreach (var path in new[] { "curve", "gradient" })
+            {
+                Columns(typeof(TableCompositeValues).FullName + ":" + path);
+                yield return Ready(assets[0], typeof(TableCompositeValues), path);
+                var cell = Cell(assets[0], typeof(TableCompositeValues), path);
+                var control = path == "curve" ? (VisualElement)cell.Q<CurveField>() : cell.Q<GradientField>();
+                Assert.IsNotNull(control);
+                var input = control.Q(className: "unity-base-field__input");
+                Assert.IsNotNull(input);
+                Assert.GreaterOrEqual(input.resolvedStyle.height, 16, path + " preview height");
+                Assert.LessOrEqual(input.worldBound.yMax, cell.worldBound.yMax + 1);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator CompositeEditors_Vector4FitsOneRow_CommitsAndSupportsUndo()
+        {
+            var values = assets[0].Components.Add<TableCompositeValues>();
+            EditorUtility.SetDirty(assets[0]); window.Refresh(false);
+            Columns(typeof(TableCompositeValues).FullName + ":vector4");
+            yield return Ready(assets[0], typeof(TableCompositeValues), "vector4");
+            var cell = Cell(assets[0], typeof(TableCompositeValues), "vector4");
+            var field = cell.Q<Vector4Field>();
+            Assert.IsNotNull(field, "Vector4 must use a single-line editor, not a generic foldout.");
+            Assert.IsNull(cell.Q<Foldout>());
+            foreach (var axis in field.Query<FloatField>().ToList())
+            {
+                Assert.Greater(axis.Q("unity-text-input").resolvedStyle.width, 20);
+                Assert.AreEqual(DisplayStyle.Flex, axis.Q<Label>(className: "unity-base-field__label").resolvedStyle.display);
+                Assert.LessOrEqual(axis.worldBound.yMax, cell.worldBound.yMax + 1);
+            }
+            Undo.IncrementCurrentGroup();
+            field.value = new Vector4(10, 20, 30, 40);
+            yield return null;
+            Assert.IsTrue(assets[0].Components.TryGet<TableCompositeValues>(out values));
+            Assert.AreEqual(new Vector4(10, 20, 30, 40), values.vector4);
+            Undo.FlushUndoRecordObjects(); Undo.PerformUndo();
+            yield return null; yield return null;
+            Assert.IsTrue(assets[0].Components.TryGet<TableCompositeValues>(out values));
+            Assert.AreEqual(new Vector4(1, 2, 3, 4), values.vector4);
+            yield return WaitFor(() => field.value == values.vector4);
         }
 
         [UnityTest]
