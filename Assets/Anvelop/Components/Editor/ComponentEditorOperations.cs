@@ -118,10 +118,7 @@ namespace Anvelop.Components.Editor
 
         internal static void Edit(UnityEngine.Object[] owners, string path, string name, Action<SerializedProperty> edit, bool newUndoGroup = true)
         {
-            if (newUndoGroup) Undo.IncrementCurrentGroup();
-            var group = Undo.GetCurrentGroup();
-            Undo.SetCurrentGroupName(name);
-            try
+            ComponentEditingService.Execute(name, () =>
             {
                 foreach (var owner in owners)
                 {
@@ -132,8 +129,7 @@ namespace Anvelop.Components.Editor
                         if (container != null) edit(container);
                     }
                 }
-            }
-            finally { Undo.CollapseUndoOperations(group); }
+            }, newUndoGroup);
         }
 
         internal static SerializedProperty Find(SerializedProperty container, Type type)

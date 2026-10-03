@@ -65,36 +65,13 @@ namespace Anvelop.Components.Editor
             {
                 if (cell.IsAssetName) return read(owner.FindProperty("m_Name"));
                 var container = ComponentRequirementsValidator.FindContainer(owner, containerPath);
-                var component = container == null ? null : ComponentEditorOperations.Find(container, cell.ComponentType);
-                if (component?.managedReferenceValue is SharedComponentReference reference)
-                {
-                    if (reference.Source == null || reference.Value == null) return read(null);
-                    using (var source = new SerializedObject(reference.Source))
-                    {
-                        var local = ComponentEditorOperations.Find(source.FindProperty("_components"), cell.ComponentType);
-                        return read(string.IsNullOrEmpty(cell.Path) ? null : local?.FindPropertyRelative(cell.Path));
-                    }
-                }
-                return read(string.IsNullOrEmpty(cell.Path) ? null : component?.FindPropertyRelative(cell.Path));
+                return ComponentSerializedValues.Read(container, cell.ComponentType, cell.Path, read);
             }
         }
 
         internal static bool CanRead(ComponentTableCell cell, string path) => Read(cell, path, Supported);
 
-        private static FieldInfo Field(ComponentTableCell cell)
-        {
-            var type = cell.ComponentType;
-            FieldInfo field = null;
-            foreach (var part in cell.Path.Split('.'))
-            {
-                field = null;
-                for (var current = type; current != null && field == null; current = current.BaseType)
-                    field = current.GetField(part, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
-                if (field == null) return null;
-                type = field.FieldType;
-            }
-            return field;
-        }
+        private static FieldInfo Field(ComponentTableCell cell) => ComponentFieldInfo.Get(cell.ComponentType, cell.Path).LastField;
 
         internal static string Compatibility(ComponentTableCell cell, SerializedProperty property) =>
             property.propertyType + ":" + property.type + ":" + Field(cell)?.FieldType.AssemblyQualifiedName;
@@ -152,10 +129,7 @@ namespace Anvelop.Components.Editor
                     }
                     fields.Add(target);
                 }
-                Undo.IncrementCurrentGroup();
-                var group = Undo.GetCurrentGroup();
-                Undo.SetCurrentGroupName($"Edit {cells.Count} component cells");
-                try
+                ComponentEditingService.Execute($"Edit {cells.Count} component cells", () =>
                 {
                     for (var i = 0; i < fields.Count; i++) fields[i].boxedValue = values[i];
                     foreach (var serialized in owners.Values)
@@ -165,13 +139,7 @@ namespace Anvelop.Components.Editor
                         ComponentEditorOperations.Sort(ComponentEditorOperations.List(container));
                         serialized.ApplyModifiedProperties();
                     }
-                    Undo.CollapseUndoOperations(group);
-                }
-                catch
-                {
-                    Undo.RevertAllDownToGroup(group);
-                    throw;
-                }
+                });
                 return null;
             }
             finally { foreach (var serialized in owners.Values) serialized.Dispose(); }

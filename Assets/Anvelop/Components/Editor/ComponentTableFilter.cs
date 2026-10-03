@@ -128,7 +128,7 @@ namespace Anvelop.Components.Editor
                 var container = ComponentRequirementsValidator.FindContainer(serialized, _containerPath);
                 if (container == null) return false;
                 foreach (var condition in _conditions)
-                    if (!condition.Matches(container, _containerPath, this)) return false;
+                    if (!condition.Matches(container, this)) return false;
             }
             return true;
         }
@@ -144,29 +144,12 @@ namespace Anvelop.Components.Editor
             internal Condition(List<Column> targets, string op, string literal)
             { _targets = targets; _operator = op; _literal = literal; }
 
-            internal bool Matches(SerializedProperty container, string containerPath, ComponentTableFilter filter)
+            internal bool Matches(SerializedProperty container, ComponentTableFilter filter)
             {
                 foreach (var target in _targets)
                 {
-                    var element = ComponentEditorOperations.Find(container, target.ComponentType);
-                    if (element == null) continue;
-                    var raw = element.managedReferenceValue as IComponent;
-                    if (raw == null) continue;
-                    // Shared components show the resolved value, so the filter uses it too.
-                    if (raw is SharedComponentReference reference)
-                    {
-                        if (reference.Source == null || reference.Value == null) continue;
-                        using (var source = new SerializedObject(reference.Source))
-                        {
-                            var sourceContainer = ComponentRequirementsValidator.FindContainer(source, containerPath);
-                            var sourceElement = sourceContainer == null ? null
-                                : ComponentEditorOperations.Find(sourceContainer, target.ComponentType);
-                            if (sourceElement != null && filter.Compare(sourceElement.FindPropertyRelative(target.Path), _operator, _literal))
-                                return true;
-                        }
-                        continue;
-                    }
-                    if (filter.Compare(element.FindPropertyRelative(target.Path), _operator, _literal)) return true;
+                    if (ComponentSerializedValues.Read(container, target.ComponentType, target.Path,
+                        property => filter.Compare(property, _operator, _literal))) return true;
                 }
                 return false;
             }

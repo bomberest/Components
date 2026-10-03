@@ -71,6 +71,12 @@ namespace Anvelop.Components.Tests
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) Assert.Ignore("Requires graphics");
             var hadPreference = EditorPrefs.HasKey(ComponentsTableWindow.SimpleViewPreferenceKey);
             var previousPreference = EditorPrefs.GetBool(ComponentsTableWindow.SimpleViewPreferenceKey);
+            var hadViews = EditorPrefs.HasKey(ComponentsTableWindow.ViewsPreferenceKey);
+            var previousViews = EditorPrefs.GetString(ComponentsTableWindow.ViewsPreferenceKey);
+            // OpenFor reuses an open window, including its in-memory tab state.
+            foreach (var open in Resources.FindObjectsOfTypeAll<ComponentsTableWindow>()) open.Close();
+            yield return null;
+            EditorPrefs.DeleteKey(ComponentsTableWindow.ViewsPreferenceKey);
             var folder = "Assets/RecyclingTest_" + Guid.NewGuid().ToString("N");
             var buffersBefore = Resources.FindObjectsOfTypeAll<ComponentEditBuffer>().Length;
             ComponentsTableWindow window = null;
@@ -110,6 +116,10 @@ namespace Anvelop.Components.Tests
                 yield return WaitFor(() => cell(0, typeof(Cost), "_amount")?.worldBound.width > 0
                     && (simple ? cell(0, typeof(Cost), "_amount")?.Q<Label>("cellPreview")?.text == "0"
                         : cell(0, typeof(Cost), "_amount")?.Q<IntegerField>()?.worldBound.width > 0));
+                // Let delayed view restoration and project refresh finish before
+                // driving scrolling; these are independent of cell recycling.
+                var readyAt = EditorApplication.timeSinceStartup + 0.2;
+                while (EditorApplication.timeSinceStartup < readyAt) yield return null;
                 if (simple)
                 {
                     Assert.IsEmpty(table.Query<PropertyField>().ToList());
@@ -215,6 +225,8 @@ namespace Anvelop.Components.Tests
                 if (window != null) window.Close();
                 if (hadPreference) EditorPrefs.SetBool(ComponentsTableWindow.SimpleViewPreferenceKey, previousPreference);
                 else EditorPrefs.DeleteKey(ComponentsTableWindow.SimpleViewPreferenceKey);
+                if (hadViews) EditorPrefs.SetString(ComponentsTableWindow.ViewsPreferenceKey, previousViews);
+                else EditorPrefs.DeleteKey(ComponentsTableWindow.ViewsPreferenceKey);
                 AssetDatabase.DeleteAsset(folder);
             }
             Assert.AreEqual(buffersBefore, Resources.FindObjectsOfTypeAll<ComponentEditBuffer>().Length,

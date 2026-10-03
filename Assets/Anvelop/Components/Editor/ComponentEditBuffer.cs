@@ -95,16 +95,6 @@ namespace Anvelop.Components.Editor
             }
         }
 
-        // Virtualized table cells keep their field and buffer while changing rows.
-        // A fresh snapshot ensures a later edit/Undo targets the new owner only.
-        internal void Rebind(Object owner)
-        {
-            if (owners.Length != 1) throw new InvalidOperationException("Only single-owner sessions can be rebound.");
-            owners[0] = owner;
-            snapshots[0] = null;
-            Sync();
-        }
-
         private void CaptureMixedPaths()
         {
             mixedPaths.Clear();

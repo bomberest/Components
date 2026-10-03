@@ -11,12 +11,11 @@ namespace Anvelop.Components.Editor
         private const string AddMissingVisibleMenuPath = "Validation/Add missing required components to visible rows";
         private const string AddMissingSelectedMenuPath = "Validation/Add missing required components to selected assets";
         private readonly HashSet<Type> _requiredComponents = new HashSet<Type>();
-        private readonly Dictionary<Object, HashSet<Type>> _missingRequiredComponents = new Dictionary<Object, HashSet<Type>>();
+        private IReadOnlyDictionary<Object, HashSet<Type>> _missingRequiredComponents => _data.MissingRequired;
 
         private void RefreshRequirements()
         {
             _requiredComponents.Clear();
-            _missingRequiredComponents.Clear();
             if (AssetType == null || string.IsNullOrEmpty(_containerPath)) return;
             foreach (var profile in ComponentRequirementsNavigation.FindProfiles(AssetType, _containerPath))
             {
