@@ -16,6 +16,5 @@ namespace Anvelop.Components
         T Add<T>() where T : class, IComponent, new();
         T Add<T>(T component) where T : class, IComponent;
         bool Remove<T>() where T : class, IComponent;
-        void Sort();
     }
 }
