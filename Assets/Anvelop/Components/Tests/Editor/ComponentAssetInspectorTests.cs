@@ -21,8 +21,70 @@ namespace Anvelop.Components.Tests
     [CustomEditor(typeof(InspectorSingleEditAsset))]
     public sealed class InspectorSingleEditAssetEditor : UnityEditor.Editor { }
 
+    [System.Serializable]
+    public sealed class InspectorCompositeComponent : IComponent
+    {
+        public Vector2 vector2 = Vector2.one;
+        public Vector3 vector3 = Vector3.one;
+        public Vector4 vector4 = Vector4.one;
+        public Vector2Int vector2Int = Vector2Int.one;
+        public Vector3Int vector3Int = Vector3Int.one;
+        public Rect rect = new Rect(1, 2, 3, 4);
+        public Bounds bounds = new Bounds(Vector3.one, Vector3.one);
+        public Vector3[] vectors = { Vector3.one };
+    }
+
     public sealed class ComponentAssetInspectorTests
     {
+        [UnityTest]
+        public IEnumerator ComponentCompositeFields_KeepAxisLabelsCompactAndInputsEditable()
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+                Assert.Ignore("Field layout requires graphics.");
+            var asset = ScriptableObject.CreateInstance<ComponentsBasicAsset>();
+            asset.Components.Add<InspectorCompositeComponent>();
+            var window = ComponentAssetInspectorWindow.Open(new Object[] { asset });
+            window.position = new Rect(80, 80, 640, 900);
+            try
+            {
+                for (var frame = 0; frame < 20; frame++)
+                {
+                    foreach (var foldout in window.rootVisualElement.Query<Foldout>().ToList()) foldout.value = true;
+                    yield return null;
+                }
+                var fields = window.rootVisualElement.Q(className: "acmp-fields");
+                Assert.IsNotNull(fields);
+                Assert.IsNotNull(fields.Q<Vector2Field>());
+                Assert.IsNotNull(fields.Q<Vector3Field>());
+                Assert.IsTrue(fields.Query<Foldout>().ToList().Any(foldout => foldout.text == "Vector 4"));
+                Assert.IsNotNull(fields.Q<Vector2IntField>());
+                Assert.IsNotNull(fields.Q<Vector3IntField>());
+                Assert.IsNotNull(fields.Q<RectField>());
+                Assert.IsNotNull(fields.Q<BoundsField>());
+                Assert.GreaterOrEqual(fields.Query<Vector3Field>().ToList().Count, 3, "Includes bounds and array elements.");
+                var axes = fields.Query<VisualElement>(className: "unity-composite-field__field").ToList()
+                    .Where(field => field.Q<Label>(className: "unity-base-field__label") is Label label
+                        && new[] { "X", "Y", "Z", "W" }.Contains(label.text)).ToList();
+                Assert.IsNotEmpty(axes);
+                foreach (var axis in axes)
+                {
+                    var label = axis.Q<Label>(className: "unity-base-field__label");
+                    Assert.Less(label.resolvedStyle.width, 30, axis.name + " label");
+                    var input = axis.Q("unity-text-input");
+                    Assert.IsNotNull(input);
+                    Assert.Greater(input.resolvedStyle.width, 24, axis.name + " input");
+                }
+                fields.Q<Vector3Field>().value = new Vector3(2, 3, 4);
+                yield return null;
+                Assert.IsTrue(asset.Components.TryGet<InspectorCompositeComponent>(out var component));
+                Assert.AreEqual(new Vector3(2, 3, 4), component.vector3);
+            }
+            finally
+            {
+                window.Close(); Object.DestroyImmediate(asset);
+            }
+        }
+
         [UnityTest]
         public IEnumerator MultiEditing_UsesBoundFieldsAndSupportsUndo()
         {

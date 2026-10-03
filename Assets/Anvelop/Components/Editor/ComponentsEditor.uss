@@ -724,6 +724,11 @@
     max-width: 160px;
 }
 
+/* Composite fields size their own axis labels; keep room for the numeric inputs. */
+.acmp-fields .unity-composite-field__field > .unity-base-field__label {
+    min-width: 0;
+}
+
 .acmp-requirements-assets .unity-collection-view__item--selected {
     background-color: var(--acmp-list-selection);
     border-left-width: 3px;
