@@ -334,7 +334,7 @@ namespace Anvelop.Components.Editor
             for (var current = _profile; current != null && visited.Add(current); current = current.Parent) chain.Add(current);
             chain.Reverse();
             _profile.GetRequirements(out var error);
-            var signature = string.Join("/", chain.Select(profile => profile.GetInstanceID() + ":" + profile.name + ":" + AssetDatabase.GetAssetPath(profile))) + ":" + error;
+            var signature = string.Join("/", chain.Select(profile => profile.EditorId() + ":" + profile.name + ":" + AssetDatabase.GetAssetPath(profile))) + ":" + error;
             if (_inheritanceSignature == signature) return;
             _inheritanceSignature = signature;
             _inheritance.Clear();
@@ -670,8 +670,8 @@ namespace Anvelop.Components.Editor
             // Component value changes must not rebuild the editor and steal keyboard focus.
             var errors = _profile != null ? ComponentRequirementsValidator.ValidateProfile(_profile) : new List<string>();
             var path = _profile != null ? _profile.ContainerPath : _contextContainerPath;
-            var signature = "multi:" + string.Join(",", _selectedAssets.Select(asset => asset.GetInstanceID()))
-                + ":" + (_profile != null ? _profile.GetInstanceID() : 0) + ":" + path + ":" + string.Join("|", errors);
+            var signature = "multi:" + string.Join(",", _selectedAssets.Select(asset => asset.EditorId()))
+                + ":" + _profile.EditorId() + ":" + path + ":" + string.Join("|", errors);
             if (_detailsSignature == signature) return;
             ReleaseDetails();
             _detailsSignature = signature;

@@ -5,6 +5,10 @@ using UnityEngine.UIElements;
 
 namespace Anvelop.Components.Editor
 {
+#if UNITY_6000_6_OR_NEWER
+    // Help topics are fixed Editor definitions.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal sealed class ComponentsTableHelpWindow : EditorWindow
     {
         private sealed class Topic

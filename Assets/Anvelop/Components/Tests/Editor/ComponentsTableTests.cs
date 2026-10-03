@@ -511,7 +511,7 @@ namespace Anvelop.Components.Tests
             }
             window.Refresh(false);
             Table.SetSelection(new[] { 0, 1 });
-            var key = "cell:" + assets[0].GetInstanceID() + ":" + typeof(MultiEditTestComponent).FullName + ":numbers";
+            var key = "cell:" + assets[0].EditorId() + ":" + typeof(MultiEditTestComponent).FullName + ":numbers";
             VisualElement cell = null;
             // Native column visibility controls can focus the complex field without horizontal scrolling in this test.
             foreach (var column in Table.columns) column.visible = column.name == "asset" || column.name.EndsWith(":numbers");
@@ -1187,7 +1187,7 @@ namespace Anvelop.Components.Tests
             using (var evt = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = cell.worldBound.center })) cell.SendEvent(evt);
         }
 
-        private VisualElement CostCell(Object asset) => Table.Q<VisualElement>("cell:" + asset.GetInstanceID() + ":" + typeof(Cost).FullName + ":_amount");
+        private VisualElement CostCell(Object asset) => Table.Q<VisualElement>("cell:" + asset.EditorId() + ":" + typeof(Cost).FullName + ":_amount");
         private static int Amount(WeaponAsset asset) { asset.Components.TryGet(out Cost cost); return cost.Amount; }
         private static IEnumerator Enter(IntegerField field, string text)
         {

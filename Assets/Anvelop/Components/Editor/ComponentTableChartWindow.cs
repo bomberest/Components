@@ -29,6 +29,10 @@ namespace Anvelop.Components.Editor
         }
     }
 
+#if UNITY_6000_6_OR_NEWER
+    // Chart types and palette are fixed Editor definitions.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal sealed class ComponentTableChartWindow : EditorWindow
     {
         internal static readonly string[] Kinds = { "Bar chart", "Line chart", "Pie chart", "Parameter relationship", "Value distribution", "Progression curve" };

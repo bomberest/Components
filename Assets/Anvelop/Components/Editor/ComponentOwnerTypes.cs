@@ -6,6 +6,10 @@ using UnityEngine;
 namespace Anvelop.Components.Editor
 {
     [InitializeOnLoad]
+#if UNITY_6000_6_OR_NEWER
+    // Project metadata is invalidated by project changes, not by entering Play mode.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class ComponentOwnerTypes
     {
         private static List<MonoScript> _owners;

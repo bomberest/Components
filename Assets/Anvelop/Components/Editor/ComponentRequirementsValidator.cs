@@ -129,11 +129,11 @@ namespace Anvelop.Components.Editor
             if (profile == null || !profile.IsValidationProfile || !IsSupportedOwner(profile.AssetType)) return results;
             if (typeof(MonoBehaviour).IsAssignableFrom(profile.AssetType))
             {
-                var seen = new HashSet<int>();
+                var seen = new HashSet<Component>();
                 void Collect(GameObject root)
                 {
                     foreach (var component in root.GetComponentsInChildren(profile.AssetType, true))
-                        if (component != null && seen.Add(component.GetInstanceID()))
+                        if (component != null && seen.Add(component))
                             results.Add(Validate(profile, component));
                 }
                 foreach (var guid in AssetDatabase.FindAssets("t:Prefab", new[] { "Assets" }))

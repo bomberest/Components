@@ -110,7 +110,7 @@ namespace Anvelop.Components.Editor
                     serializedObject.ApplyModifiedProperties();
                 }
                 var signature = string.Join("|", profile.RequiredTypes) + ";" + string.Join("|", resolved
-                    .Select(item => item.TypeName + ":" + item.Source.GetInstanceID() + ":" + item.Source.name));
+                    .Select(item => item.TypeName + ":" + item.Source.EditorId() + ":" + item.Source.name));
                 if (signature == lastTypes) return;
                 lastTypes = signature;
                 inheritedSection.Clear();

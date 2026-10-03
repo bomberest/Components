@@ -323,7 +323,7 @@ namespace Anvelop.Components.Tests
             yield return WaitFor(() => group() != null && Mathf.Abs(group().worldBound.width - header().worldBound.width) < 0.5f
                 && Mathf.Abs(header().worldBound.width - 500) < 0.5f);
             var before = group().worldBound;
-            var cell = Table.Q("cell:" + weapons[0].GetInstanceID() + ":" + cost);
+            var cell = Table.Q("cell:" + weapons[0].EditorId() + ":" + cost);
             var cellBefore = cell.worldBound;
             scroll.horizontalScroller.value = 20;
             yield return WaitFor(() => Mathf.Abs(cell.worldBound.xMin - cellBefore.xMin + 20) < 0.5f
@@ -350,7 +350,7 @@ namespace Anvelop.Components.Tests
             var pinned = window.rootVisualElement.Q("pinned:" + cost);
             var names = window.rootVisualElement.Q("pinnedAssetNames");
             scroll.horizontalScroller.value = 0;
-            var key = "cell:" + weapons[0].GetInstanceID() + ":" + cost;
+            var key = "cell:" + weapons[0].EditorId() + ":" + cost;
             yield return WaitFor(() => pinned.Q(key)?.worldBound.width == 500);
             var header = window.rootVisualElement.Query<VisualElement>(className: "acmp-pinned-column-header").ToList()
                 .First(element => element.Q("header:" + cost) != null);
@@ -381,7 +381,7 @@ namespace Anvelop.Components.Tests
             yield return WaitFor(() => Table.columns.Count > 2 && Tabs[0].worldBound.height > 0);
             Search.value = folder;
             var cost = typeof(Cost).FullName + ":_amount";
-            var key = "cell:" + weapons[0].GetInstanceID() + ":" + cost;
+            var key = "cell:" + weapons[0].EditorId() + ":" + cost;
             var status = window.rootVisualElement.Q("tableStatusBar");
             Assert.Greater(status.IndexOf(status.Q("tableZoom")), status.IndexOf(status.Q("tableConsoleToggle")));
             Table.columns.First(column => column.name == cost).width = 320;
@@ -420,7 +420,7 @@ namespace Anvelop.Components.Tests
                 window.Refresh(true);
                 Search.value = folder;
                 window.rootVisualElement.Q<ToolbarToggle>("simpleView").value = true;
-                var key = "cell:" + weapons[0].GetInstanceID() + ":" + typeof(Cost).FullName + ":_amount";
+                var key = "cell:" + weapons[0].EditorId() + ":" + typeof(Cost).FullName + ":_amount";
                 ExecuteViewMenu("Zoom/120%"); ExecuteViewMenu("Cell alignment/Center");
                 yield return WaitFor(() => Table.Q(key)?.Q<Label>("cellPreview") is Label preview && Mathf.Approximately(preview.resolvedStyle.fontSize, 14.4f) && Mathf.Abs(Table.Q(key).worldBound.height - 33.6f) <= 0.5f);
                 Assert.AreEqual(TextAnchor.MiddleCenter, Table.Q(key).Q<Label>("cellPreview").resolvedStyle.unityTextAlign);
@@ -428,9 +428,9 @@ namespace Anvelop.Components.Tests
                 yield return WaitFor(() => Mathf.Abs(Table.Q(className: "unity-multi-column-header").worldBound.height - 31.2f) <= 0.5f);
                 Assert.AreEqual(14.4f, Table.Q<Label>(className: "acmp-table-asset-name").resolvedStyle.fontSize, 0.01f);
                 Assert.AreEqual(TextAnchor.MiddleLeft, Table.Q<Label>(className: "acmp-table-asset-name").resolvedStyle.unityTextAlign);
-                var titleKey = "cell:" + weapons[0].GetInstanceID() + ":" + typeof(TitleLocalization).FullName + ":_key";
+                var titleKey = "cell:" + weapons[0].EditorId() + ":" + typeof(TitleLocalization).FullName + ":_key";
                 Assert.AreEqual(TextAnchor.MiddleCenter, Table.Q(titleKey).Q<Label>("cellPreview").resolvedStyle.unityTextAlign);
-                Func<string, VisualElement> probeCell = path => Table.Q("cell:" + weapons[0].GetInstanceID() + ":" + typeof(SharedPreviewComponent).FullName + ":" + path);
+                Func<string, VisualElement> probeCell = path => Table.Q("cell:" + weapons[0].EditorId() + ":" + typeof(SharedPreviewComponent).FullName + ":" + path);
                 foreach (var path in new[] { "enabled", "mode", "asset" })
                     Assert.AreEqual(TextAnchor.MiddleLeft, probeCell(path).Q<Label>("cellPreview").resolvedStyle.unityTextAlign);
                 Assert.Less(Table.Query(className: "unity-collection-view__item").ToList().Count, weapons.Length);
@@ -513,7 +513,7 @@ namespace Anvelop.Components.Tests
                 window.rootVisualElement.Q<ToolbarToggle>("simpleView").value = true;
                 var spriteColumn = typeof(TableImageProbe).FullName + ":sprite"; var textureColumn = typeof(TableImageProbe).FullName + ":texture";
                 foreach (var column in Table.columns) column.visible = column.name == "asset" || column.name == spriteColumn || column.name == textureColumn;
-                Func<int, string, VisualElement> cell = (index, column) => Table.Q("cell:" + weapons[index].GetInstanceID() + ":" + column);
+                Func<int, string, VisualElement> cell = (index, column) => Table.Q("cell:" + weapons[index].EditorId() + ":" + column);
                 Func<int, string, Image> image = (index, column) => cell(index, column)?.Q<Image>("cellPreview");
                 window.rootVisualElement.Q<SliderInt>("tableTextureSizeSlider").value = 4;
                 yield return WaitFor(() => image(0, spriteColumn)?.sprite == sprite && image(0, spriteColumn).worldBound.height == 60 && Table.fixedItemHeight == 65);

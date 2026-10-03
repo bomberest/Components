@@ -17,7 +17,7 @@ namespace Anvelop.Components.Editor
         internal bool IsAssetName => string.IsNullOrEmpty(componentType) && Path == "m_Name";
         internal Type ComponentType => Type.GetType(componentType ?? "", false);
         internal string ColumnKey => IsAssetName ? "asset" : ComponentType?.FullName + ":" + Path;
-        internal string Key => (Owner != null ? Owner.GetInstanceID() : 0) + ":" + componentType + ":" + Path;
+        internal string Key => Owner.EditorId() + ":" + componentType + ":" + Path;
         internal ComponentTableCell(Object owner, Type type, string path)
         { Owner = owner; componentType = type?.AssemblyQualifiedName; Path = path; }
         internal static ComponentTableCell AssetName(Object owner) => new ComponentTableCell(owner, null, "m_Name");

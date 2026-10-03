@@ -5,6 +5,10 @@ using System.Linq;
 namespace Anvelop.Components.Editor
 {
     /// <summary>Editor-only commands shared by all Components Table windows. Use on the main thread.</summary>
+#if UNITY_6000_6_OR_NEWER
+    // InitializeOnLoad registrations and live window subscriptions belong to the Editor session.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     public static class ComponentsTableExtensions
     {
         internal sealed class Command : IDisposable

@@ -66,7 +66,7 @@ namespace Anvelop.Components.Editor
                         if (value != null) missing?.Remove(value.GetType());
                         content.Append('|').Append(componentType?.AssemblyQualifiedName);
                         if (raw is SharedComponentReference reference)
-                            content.Append("shared:").Append(reference.Source != null ? reference.Source.GetInstanceID() : 0).Append(value == null);
+                            content.Append("shared:").Append(reference.Source.EditorId().ToString()).Append(value == null);
                         if (componentType != null && (!samples.ContainsKey(componentType) || samples[componentType] == null)) samples[componentType] = value;
                     }
                 }

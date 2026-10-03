@@ -7,6 +7,10 @@ using UnityEngine.UIElements;
 
 namespace Anvelop.Components.Editor
 {
+#if UNITY_6000_6_OR_NEWER
+    // Shared Editor styles remain in use by open windows during Play mode.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class ComponentsEditorUI
     {
         internal const string Prefix = "acmp-";

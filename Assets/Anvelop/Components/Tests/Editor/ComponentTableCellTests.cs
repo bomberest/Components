@@ -1134,12 +1134,12 @@ namespace Anvelop.Components.Tests
             yield return null; yield return null;
             var next = window.rootVisualElement.Q("pinned:" + weight);
             Assert.AreEqual(pinned.worldBound.xMax, next.worldBound.xMin, 1);
-            var cell = pinned.Q("cell:" + assets[0].GetInstanceID() + ":" + amount);
+            var cell = pinned.Q("cell:" + assets[0].EditorId() + ":" + amount);
             yield return WaitFor(() => cell.worldBound.height > 0 && cell.Contains(cell.panel.Pick(cell.worldBound.center)));
             using (var evt = PointerDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = cell.worldBound.center })) cell.SendEvent(evt);
             using (var evt = PointerUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = cell.worldBound.center })) cell.SendEvent(evt);
             Key(Table, KeyCode.RightArrow, '\0');
-            Assert.IsTrue(next.Q("cell:" + assets[0].GetInstanceID() + ":" + weight).ClassListContains("acmp-table-cell-selected"));
+            Assert.IsTrue(next.Q("cell:" + assets[0].EditorId() + ":" + weight).ClassListContains("acmp-table-cell-selected"));
             Key(Table, KeyCode.LeftArrow, '\0');
             Key(Table, KeyCode.F2, '\0');
             yield return null; yield return null;
@@ -1605,7 +1605,7 @@ namespace Anvelop.Components.Tests
             Assert.IsEmpty(pinned.Query<PropertyField>().ToList());
             Key(Table, KeyCode.F2, '\0');
             IntegerField editor = null;
-            yield return WaitFor(() => (editor = pinned.Q<VisualElement>("cell:" + assets[1].GetInstanceID() + ":" + typeof(Cost).FullName + ":_amount")?.Q<IntegerField>())?.worldBound.width > 0);
+            yield return WaitFor(() => (editor = pinned.Q<VisualElement>("cell:" + assets[1].EditorId() + ":" + typeof(Cost).FullName + ":_amount")?.Q<IntegerField>())?.worldBound.width > 0);
             editor.value = 44;
             yield return WaitFor(() => Cost(1) == 44);
             Assert.AreEqual(35, Cost(0));
@@ -1882,7 +1882,7 @@ namespace Anvelop.Components.Tests
 
         private int Cost(int index) { assets[index].Components.TryGet(out Cost cost); return cost.Amount; }
         private TableCellValues Values(int index) { assets[index].Components.TryGet(out TableCellValues values); return values; }
-        private VisualElement Cell(Object owner, Type type, string path) => Table.Q<VisualElement>("cell:" + owner.GetInstanceID() + ":" + type.FullName + ":" + path);
+        private VisualElement Cell(Object owner, Type type, string path) => Table.Q<VisualElement>("cell:" + owner.EditorId() + ":" + type.FullName + ":" + path);
         private void Columns(params string[] names) { foreach (var column in Table.columns) column.visible = column.name == "asset" || names.Contains(column.name); }
         private IEnumerator Ready(Object owner, Type type, string path)
         {

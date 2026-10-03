@@ -38,7 +38,7 @@ namespace Anvelop.Components.Editor
                 var signature = new StringBuilder();
                 foreach (var owner in Owners)
                 {
-                    signature.Append(owner.GetInstanceID()).Append(':').Append(ComponentRequirementsValidator.CanEdit(owner));
+                    signature.Append(owner.EditorId().ToString()).Append(':').Append(ComponentRequirementsValidator.CanEdit(owner));
                     using (var serialized = new SerializedObject(owner))
                     {
                         var container = ComponentRequirementsValidator.FindContainer(serialized, property.propertyPath);
@@ -55,7 +55,7 @@ namespace Anvelop.Components.Editor
                             }
                             var type = Container.ComponentType(component) ?? component.GetType();
                             if (component is SharedComponentReference shared)
-                                signature.Append("shared:").Append(shared.Source != null ? shared.Source.GetInstanceID() : 0).Append(shared.Value == null);
+                                signature.Append("shared:").Append(shared.Source.EditorId().ToString()).Append(shared.Value == null);
                             signature.Append('|').Append(type.AssemblyQualifiedName).Append(':').Append(Container.GetGroup(component));
                             if (!rows.TryGetValue(type, out var row))
                                 rows[type] = row = new Row { Type = type, Sample = component };
@@ -260,7 +260,7 @@ namespace Anvelop.Components.Editor
                         }
                         else
                         {
-                            var key = $"Anvelop.Components.Groups.{serialized.targetObject.GetInstanceID()}.{path}.GROUP:{groupName.ToUpperInvariant()}";
+                            var key = $"Anvelop.Components.Groups.{serialized.targetObject.EditorId()}.{path}.GROUP:{groupName.ToUpperInvariant()}";
                             var groupFoldout = new Foldout { text = groupName, value = SessionState.GetBool(key, true) };
                             groupFoldout.AddToClassList("acmp-group");
                             groupFoldout.RegisterValueChangedCallback(evt =>
@@ -344,7 +344,7 @@ namespace Anvelop.Components.Editor
                 ApplyFilter();
             }
 
-            var ownerIds = new HashSet<int>(serialized.targetObjects.Select(owner => owner.GetInstanceID()));
+            var ownerIds = serialized.targetObjects.Select(owner => owner.EditorId()).ToHashSet();
             void UndoRedo()
             {
                 Clear();
@@ -357,15 +357,15 @@ namespace Anvelop.Components.Editor
                     if (stream.GetEventType(i) == ObjectChangeKind.ChangeAssetObjectProperties)
                     {
                         stream.GetChangeAssetObjectPropertiesEvent(i, out var change);
-                        if (ownerIds.Contains(change.instanceId)
-                            || EditorUtility.InstanceIDToObject(change.instanceId) is ComponentRequirementsProfile
-                            || EditorUtility.InstanceIDToObject(change.instanceId) is ComponentsAsset)
+                        if (ownerIds.Contains(change.EditorId())
+                            || change.EditorObject() is ComponentRequirementsProfile
+                            || change.EditorObject() is ComponentsAsset)
                             QueueRefresh();
                     }
                     else if (stream.GetEventType(i) == ObjectChangeKind.ChangeGameObjectOrComponentProperties)
                     {
                         stream.GetChangeGameObjectOrComponentPropertiesEvent(i, out var change);
-                        if (ownerIds.Contains(change.instanceId)) QueueRefresh();
+                        if (ownerIds.Contains(change.EditorId())) QueueRefresh();
                     }
                 }
             }
@@ -393,7 +393,7 @@ namespace Anvelop.Components.Editor
         }
 
         private static string StateKey(SerializedProperty property, Type type) =>
-            $"Anvelop.Components.Multi.{property.serializedObject.targetObject.GetInstanceID()}.{property.propertyPath}.{type.FullName}";
+            $"Anvelop.Components.Multi.{property.serializedObject.targetObject.EditorId()}.{property.propertyPath}.{type.FullName}";
 
         internal static float GetHeight(SerializedProperty property)
         {

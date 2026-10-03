@@ -6,6 +6,10 @@ using UnityEngine.UIElements;
 
 namespace Anvelop.Components.Editor
 {
+#if UNITY_6000_6_OR_NEWER
+    // Theme definitions, styles and live window subscriptions have Editor-session lifetime.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class ComponentsTableThemes
     {
         internal sealed class Theme

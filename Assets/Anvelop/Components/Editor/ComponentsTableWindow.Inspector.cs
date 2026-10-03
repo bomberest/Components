@@ -115,8 +115,8 @@ namespace Anvelop.Components.Editor
         {
             var container = _containerPath ?? string.Empty;
             if (_inspectorTab == InspectorTab.Shared && _sharedSource != null)
-                return "shared:" + container + ":" + _sharedSource.GetInstanceID() + ":" + (_sharedTypeName ?? string.Empty);
-            return "rows:" + container + ":" + string.Join(",", _selected.Where(asset => asset != null).Select(asset => asset.GetInstanceID()));
+                return "shared:" + container + ":" + _sharedSource.EditorId() + ":" + (_sharedTypeName ?? string.Empty);
+            return "rows:" + container + ":" + string.Join(",", _selected.Where(asset => asset != null).Select(asset => asset.EditorId()));
         }
 
         /// <summary>The shared tab: the source asset's own Components, read through the same editor.</summary>

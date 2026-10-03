@@ -7,6 +7,10 @@ using UnityEditor.Compilation;
 
 namespace Anvelop.Components.Editor
 {
+#if UNITY_6000_6_OR_NEWER
+    // Script locations are Editor metadata, independent of the Play session.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class ComponentSourceNavigation
     {
         private static readonly Dictionary<Type, (MonoScript script, int line)> Cache =

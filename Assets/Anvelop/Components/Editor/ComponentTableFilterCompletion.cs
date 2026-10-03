@@ -12,6 +12,10 @@ namespace Anvelop.Components.Editor
     /// values of enums and booleans. Matching is shared with the filter itself, so a
     /// suggestion is always a condition the table understands.
     /// </summary>
+#if UNITY_6000_6_OR_NEWER
+    // Fixed completion definitions are independent of the Play session.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class ComponentTableFilterCompletion
     {
         private const int MaxSuggestions = 12;

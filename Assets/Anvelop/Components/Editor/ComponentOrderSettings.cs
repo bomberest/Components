@@ -7,6 +7,10 @@ using UnityEngine;
 namespace Anvelop.Components.Editor
 {
     [FilePath("ProjectSettings/AnvelopComponentOrder.asset", FilePathAttribute.Location.ProjectFolder)]
+#if UNITY_6000_6_OR_NEWER
+    // The revision and window subscriptions track Editor changes throughout the session.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal sealed class ComponentOrderSettings : ScriptableSingleton<ComponentOrderSettings>
     {
         [Serializable]
@@ -19,7 +23,12 @@ namespace Anvelop.Components.Editor
         internal string Fingerprint => "component-order-v2|" + Signature();
         internal bool HasOverrides => _overrides.Count > 0;
 
-        private void OnEnable() { _signature = Signature(); Undo.undoRedoPerformed += UndoRedo; }
+        private void OnEnable()
+        {
+            _signature = Signature();
+            Undo.undoRedoPerformed -= UndoRedo;
+            Undo.undoRedoPerformed += UndoRedo;
+        }
         private void OnDisable() => Undo.undoRedoPerformed -= UndoRedo;
         private string Signature() => string.Join("|", _overrides.OrderBy(item => item.Type, StringComparer.Ordinal)
             .Select(item => item.Type + ":" + item.Order));

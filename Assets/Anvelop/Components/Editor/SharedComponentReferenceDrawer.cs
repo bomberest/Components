@@ -32,7 +32,7 @@ namespace Anvelop.Components.Editor
                 var reference = property.managedReferenceValue as SharedComponentReference;
                 var value = reference?.Value;
                 var json = value == null ? "missing" : ComponentEditBuffer.Serialize(value);
-                var key = (reference?.Source != null ? reference.Source.GetInstanceID().ToString() : "none") + json;
+                var key = (reference?.Source != null ? reference.Source.EditorId().ToString() : "none") + json;
                 if (snapshot == key) return;
                 snapshot = key;
                 actions?.RemoveFromHierarchy();

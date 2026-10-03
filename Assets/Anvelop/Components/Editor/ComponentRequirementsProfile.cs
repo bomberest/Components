@@ -59,7 +59,7 @@ namespace Anvelop.Components.Editor
                 using (var serialized = new SerializedObject(current))
                 {
                     var parent = serialized.FindProperty("_parent");
-                    if (parent.objectReferenceValue == null && parent.objectReferenceInstanceIDValue != 0)
+                    if (parent.HasMissingObjectReference())
                     {
                         error = $"Missing parent profile on '{current.name}'. Restore it or clear Parent.";
                         break;

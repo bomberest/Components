@@ -9,6 +9,10 @@ using Object = UnityEngine.Object;
 
 namespace Anvelop.Components.Editor
 {
+#if UNITY_6000_6_OR_NEWER
+    // Static menu definitions and presentation presets are shared by all open Editor tabs.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     public sealed partial class ComponentsTableWindow : EditorWindow
     {
         [SerializeField] private MonoScript _script;
@@ -831,7 +835,7 @@ namespace Anvelop.Components.Editor
                 if (!complex) simpleField = ComponentFieldInfo.Get(type, path);
                 contextMenu = new ContextualMenuManipulator(evt => window.BuildCellMenu(evt.menu, Target));
                 cell.AddManipulator(contextMenu);
-                cell.name = "cell:" + asset.GetInstanceID() + ":" + type.FullName + ":" + path;
+                cell.name = "cell:" + asset.EditorId() + ":" + type.FullName + ":" + path;
                 BuildContent();
                 UpdatePresentation();
             }
@@ -850,7 +854,7 @@ namespace Anvelop.Components.Editor
                 // when Unity recycles its visual for a different row.
                 Target = new ComponentTableCell(asset, Target.ComponentType, Target.Path);
                 Bound = true;
-                cell.name = "cell:" + asset.GetInstanceID() + ":" + Target.ComponentType.FullName + ":" + Target.Path;
+                cell.name = "cell:" + asset.EditorId() + ":" + Target.ComponentType.FullName + ":" + Target.Path;
                 var raw = RawComponent();
                 if (ContentKind(raw) != contentKind)
                 { Rebuild(); return; }

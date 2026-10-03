@@ -6,6 +6,10 @@ using UnityEngine;
 
 namespace Anvelop.Components.Editor
 {
+#if UNITY_6000_6_OR_NEWER
+    // Cached type metadata remains valid until the next code reload.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     public static class ComponentContainerPaths
     {
         private static readonly Dictionary<Type, string[]> Cache = new Dictionary<Type, string[]>();

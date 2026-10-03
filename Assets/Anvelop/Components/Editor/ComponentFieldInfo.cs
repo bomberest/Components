@@ -5,6 +5,10 @@ using UnityEngine;
 
 namespace Anvelop.Components.Editor
 {
+#if UNITY_6000_6_OR_NEWER
+    // Cached field metadata remains valid until the next code reload.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal sealed class ComponentFieldInfo
     {
         private static readonly Dictionary<(Type, string), ComponentFieldInfo> Cache = new Dictionary<(Type, string), ComponentFieldInfo>();

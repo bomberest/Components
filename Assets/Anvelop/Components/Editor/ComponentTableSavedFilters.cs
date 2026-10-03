@@ -6,6 +6,10 @@ using UnityEngine;
 
 namespace Anvelop.Components.Editor
 {
+#if UNITY_6000_6_OR_NEWER
+    // Preserve the Editor Undo snapshot and subscriptions of open filter panels across Play mode.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class ComponentTableSavedFilters
     {
         [Serializable]

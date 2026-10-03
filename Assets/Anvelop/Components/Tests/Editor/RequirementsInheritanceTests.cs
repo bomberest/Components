@@ -169,19 +169,13 @@ namespace Anvelop.Components.Tests
                 yield return null;
                 yield return null;
                 var requirementsTab = window.rootVisualElement.Q<Button>("validationRequirementsTab");
-                using (var evt = MouseDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = requirementsTab.worldBound.center }))
-                    requirementsTab.SendEvent(evt);
-                using (var evt = MouseUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = requirementsTab.worldBound.center }))
-                    requirementsTab.SendEvent(evt);
+                Click(requirementsTab);
                 yield return null;
                 var picker = window.rootVisualElement.Q<ObjectField>("parentProfilePicker");
                 Assert.AreSame(_parent, picker.value);
                 Assert.IsTrue(window.rootVisualElement.Query<Button>().ToList().Any(button => button.text == "From " + _parent.name));
                 var add = window.rootVisualElement.Q("validationConfiguration").Query<Button>().ToList().First(button => button.text == "+ Add");
-                using (var evt = MouseDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = add.worldBound.center }))
-                    add.SendEvent(evt);
-                using (var evt = MouseUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = add.worldBound.center }))
-                    add.SendEvent(evt);
+                Click(add);
                 yield return null;
                 componentPicker = Resources.FindObjectsOfTypeAll<EditorWindow>().First(item => item.titleContent.text == "Add Requirement");
                 componentPicker.rootVisualElement.Q<ToolbarSearchField>().value = "Cost";
@@ -207,6 +201,17 @@ namespace Anvelop.Components.Tests
                 if (componentPicker != null) componentPicker.Close();
                 if (window != null) window.Close();
             }
+        }
+
+        private static void Click(Button button)
+        {
+#if UNITY_6000_6_OR_NEWER
+            button.Focus();
+            using (var evt = NavigationSubmitEvent.GetPooled()) { evt.target = button; button.SendEvent(evt); }
+#else
+            using (var evt = MouseDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = button.worldBound.center })) button.SendEvent(evt);
+            using (var evt = MouseUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = button.worldBound.center })) button.SendEvent(evt);
+#endif
         }
     }
 }

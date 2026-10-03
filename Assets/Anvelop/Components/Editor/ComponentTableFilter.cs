@@ -15,6 +15,10 @@ namespace Anvelop.Components.Editor
     /// "amount > 20", "ammo.amount &lt;= 3", "title ~ gun" or "prefab = Gun". Every
     /// word and every condition must match, exactly like the previous word-only search.
     /// </summary>
+#if UNITY_6000_6_OR_NEWER
+    // Compiled query patterns are immutable and shared across Editor windows.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal sealed class ComponentTableFilter
     {
         internal const string MissingRequiredKeyword = "is:missing";

@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Anvelop.Components.Samples
 {
-    [CreateAssetMenu(fileName = "Weapon", menuName = "Anvelop/Components/Weapon")]
+    [CreateAssetMenu(fileName = "Weapon", menuName = "Anvelop/Components/Samples/Weapon")]
     public sealed class WeaponAsset : ScriptableObject
     {
         [SerializeField]

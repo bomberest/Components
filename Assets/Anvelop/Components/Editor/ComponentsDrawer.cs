@@ -331,7 +331,7 @@ namespace Anvelop.Components.Editor
                 {
                     if (stream.GetEventType(i) != ObjectChangeKind.ChangeAssetObjectProperties) continue;
                     stream.GetChangeAssetObjectPropertiesEvent(i, out var change);
-                    if (EditorUtility.InstanceIDToObject(change.instanceId) is ComponentRequirementsProfile)
+                    if (change.EditorObject() is ComponentRequirementsProfile)
                     {
                         QueueRefresh();
                         return;
@@ -417,7 +417,7 @@ namespace Anvelop.Components.Editor
         private static string GroupTitle(IComponent component) => Container.GetGroup(component);
 
         private static string GroupStateKey(SerializedObject serializedObject, string path, string groupKey) =>
-            $"Anvelop.Components.Groups.{serializedObject.targetObject.GetInstanceID()}.{path}.{groupKey.ToUpperInvariant()}";
+            $"Anvelop.Components.Groups.{serializedObject.targetObject.EditorId()}.{path}.{groupKey.ToUpperInvariant()}";
 
         // Also supports SO custom inspectors which still use OnInspectorGUI.
         public override float GetPropertyHeight(SerializedProperty property, GUIContent label)

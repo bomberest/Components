@@ -159,8 +159,14 @@ namespace Anvelop.Components.Tests
 
         private static void ToolbarClick(Button button)
         {
+#if UNITY_6000_6_OR_NEWER
+            // Clickable no longer listens to synthetic MouseDown/MouseUp events in Unity 6.6.
+            button.Focus();
+            using (var evt = NavigationSubmitEvent.GetPooled()) { evt.target = button; button.SendEvent(evt); }
+#else
             using (var evt = MouseDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = button.worldBound.center })) button.SendEvent(evt);
             using (var evt = MouseUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = button.worldBound.center })) button.SendEvent(evt);
+#endif
         }
 
         private static void AssertToolbarLayout(ComponentsTableWindow window)

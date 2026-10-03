@@ -112,7 +112,7 @@ namespace Anvelop.Components.Tests
                     column.visible = column.name == "asset" || column.name.StartsWith(typeof(Cost).FullName + ":")
                         || column.name.StartsWith(typeof(Power).FullName + ":") || column.name.StartsWith(typeof(TitleLocalization).FullName + ":")
                         || (simple && column.name.StartsWith(typeof(ColorComponent).FullName + ":"));
-                Func<int, Type, string, VisualElement> cell = (row, type, path) => table.Q("cell:" + assets[row].GetInstanceID() + ":" + type.FullName + ":" + path);
+                Func<int, Type, string, VisualElement> cell = (row, type, path) => table.Q("cell:" + assets[row].EditorId() + ":" + type.FullName + ":" + path);
                 yield return WaitFor(() => cell(0, typeof(Cost), "_amount")?.worldBound.width > 0
                     && (simple ? cell(0, typeof(Cost), "_amount")?.Q<Label>("cellPreview")?.text == "0"
                         : cell(0, typeof(Cost), "_amount")?.Q<IntegerField>()?.worldBound.width > 0));

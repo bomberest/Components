@@ -6,6 +6,10 @@ using Container = Anvelop.Components.Components;
 
 namespace Anvelop.Components.Editor
 {
+#if UNITY_6000_6_OR_NEWER
+    // TypeCache results remain valid until the next code reload.
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup]
+#endif
     internal static class ComponentEditorOperations
     {
         internal static bool ConfirmRemoval(string name, UnityEngine.Object owner, bool requirement = false)
