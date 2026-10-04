@@ -29,10 +29,9 @@ namespace Anvelop.Components.Editor
             var selectedOwners = selection.Select(cell => cell.Owner).ToHashSet();
             var owners = context.VisibleAssets.Where(selectedOwners.Contains).ToArray();
             var ownerIndices = owners.Select((owner, index) => (owner, index)).ToDictionary(item => item.owner, item => item.index);
-            var data = new ComponentTableChartData { Labels = owners.Select(owner => owner.name).ToArray() };
+            var data = new ComponentTableChartData { Labels = Enumerable.Range(1, owners.Length).Select(index => index.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToArray() };
             var numbers = new Dictionary<string, ComponentTableChartData.ValueSeries>();
             var labels = new Dictionary<string, ComponentTableChartData.LabelsColumn>();
-            var categories = new List<(object key, string label)>();
             foreach (var cell in selection)
             {
                 if (!ownerIndices.TryGetValue(cell.Owner, out var row)) continue;
@@ -49,25 +48,17 @@ namespace Anvelop.Components.Editor
                 {
                     var label = text is Object asset ? asset.name : text as string ?? "(None)";
                     if (string.IsNullOrEmpty(label)) label = "(Empty)";
-                    categories.Add((text ?? label, label));
                     if (!labels.TryGetValue(cell.Target.ColumnKey, out var column))
                     {
-                        column = new ComponentTableChartData.LabelsColumn { Name = ColumnTitle(cell.Target), Values = (string[])data.Labels.Clone() };
+                        column = new ComponentTableChartData.LabelsColumn { Name = ColumnTitle(cell.Target), Values = new string[owners.Length], Keys = new object[owners.Length] };
                         labels.Add(cell.Target.ColumnKey, column);
                     }
-                    column.Values[row] = label;
+                    column.Values[row] = label; column.Keys[row] = text ?? label;
                 }
                 else data.Skipped++;
             }
             data.Series = OrderedColumns().Where(column => numbers.ContainsKey(column.name)).Select(column => numbers[column.name]).ToList();
-            data.LabelColumns = labels.Values.ToList();
-            if (data.Series.Count == 0 && categories.Count > 0)
-            {
-                var counts = categories.GroupBy(category => category.key).ToArray();
-                data.Labels = counts.Select(group => group.First().label).ToArray();
-                data.Series.Add(new ComponentTableChartData.ValueSeries { Name = "Count", Values = counts.Select(group => (double?)group.Count()).ToArray() });
-                data.LabelColumns.Clear(); data.Counts = true;
-            }
+            data.LabelColumns = OrderedColumns().Where(column => labels.ContainsKey(column.name)).Select(column => labels[column.name]).ToList();
             return data;
         }
     }

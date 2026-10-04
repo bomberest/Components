@@ -102,7 +102,7 @@ namespace Anvelop.Components.Tests
                 SelectionMenu.menu.MenuItems().OfType<DropdownMenuAction>().Single(action => action.name == "Charts/Bar chart…").Execute();
                 yield return WaitFor(() => (chart = Resources.FindObjectsOfTypeAll<ComponentTableChartWindow>().SingleOrDefault())?.rootVisualElement.Q("selectionChart")?.worldBound.width > 0);
                 var data = chart.Data;
-                CollectionAssert.AreEqual(new[] { "Row0", "Row2", "Row3" }, data.Labels);
+                CollectionAssert.AreEqual(new[] { "1", "2", "3" }, data.Labels);
                 Assert.AreEqual(2, data.Series.Count); Assert.AreEqual(1, data.Skipped);
                 CollectionAssert.AreEqual(new double?[] { -2, 2.5, 10 }, data.Series.Single(series => series.Name.Contains("Number")).Values);
                 CollectionAssert.AreEqual(new double?[] { 0, null, 3 }, data.Series.Single(series => series.Name.Contains("Cost")).Values);
@@ -112,11 +112,10 @@ namespace Anvelop.Components.Tests
                 yield return null; yield return null;
                 StringAssert.Contains("Row1", string.Join(" ", chart.rootVisualElement.Query<Label>(className: "acmp-chart-axis").ToList().Select(item => item.text)));
                 Select(Cell(assets[1]));
-                CollectionAssert.AreEqual(new[] { "Row0", "Row2", "Row3" }, chart.Data.Labels, "Changing the table selection must not silently change an open chart.");
+                CollectionAssert.AreEqual(new[] { "1", "2", "3" }, chart.Data.Labels, "Changing the table selection must not silently change an open chart.");
                 var refresh = chart.rootVisualElement.Q<Button>("chartRefresh");
-                using (var down = MouseDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = refresh.worldBound.center })) refresh.SendEvent(down);
-                using (var up = MouseUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = refresh.worldBound.center })) refresh.SendEvent(up);
-                CollectionAssert.AreEqual(new[] { "Row1" }, chart.Data.Labels);
+                Click(refresh);
+                CollectionAssert.AreEqual(new[] { "1" }, chart.Data.Labels);
                 CollectionAssert.AreEqual(before, assets.Select(asset => EditorJsonUtility.ToJson(asset)));
             }
             finally { if (chart != null) chart.Close(); }
@@ -136,8 +135,8 @@ namespace Anvelop.Components.Tests
             action.UpdateActionStatus(null); Assert.AreEqual(DropdownMenuAction.Status.Disabled, action.status);
             Select(ComponentTableCell.AssetName(assets[1]), ComponentTableCell.AssetName(assets[3]));
             var names = window.BuildChartData(window.GetContext());
-            Assert.IsTrue(names.Counts); Assert.AreEqual(1, names.Series.Count);
-            Assert.AreEqual("Count", names.Series[0].Name, "Selected names must never add unselected numeric fields.");
+            Assert.AreEqual(0, names.Series.Count, "Selected names must never add unselected numeric fields.");
+            Assert.AreEqual(1, names.LabelColumns.Count);
             Select(new ComponentTableCell(assets[1], typeof(Cost), "_amount"), new ComponentTableCell(assets[3], typeof(Cost), "_amount"));
             ComponentTableChartWindow chart = null;
             try
@@ -145,7 +144,7 @@ namespace Anvelop.Components.Tests
                 menu = new DropdownMenu(); window.BuildAssetMenu(menu, assets[0]);
                 menu.MenuItems().OfType<DropdownMenuAction>().Single(item => item.name == "Charts/Line chart…").Execute();
                 yield return WaitFor(() => (chart = Resources.FindObjectsOfTypeAll<ComponentTableChartWindow>().SingleOrDefault())?.rootVisualElement.Q("selectionChart")?.worldBound.width > 0);
-                CollectionAssert.AreEqual(new[] { "Row1", "Row3" }, chart.Data.Labels);
+                CollectionAssert.AreEqual(new[] { "1", "2" }, chart.Data.Labels);
                 Assert.AreEqual(1, chart.Data.Series.Count);
                 CollectionAssert.AreEqual(new double?[] { 1, 3 }, chart.Data.Series[0].Values);
                 Assert.AreEqual(2, window.GetContext().SelectedCells.Count);
@@ -157,8 +156,8 @@ namespace Anvelop.Components.Tests
                 SelectionMenu.menu.MenuItems().OfType<DropdownMenuAction>().Single(item => item.name == "Charts/Pie chart…").Execute();
                 yield return WaitFor(() => (chart = Resources.FindObjectsOfTypeAll<ComponentTableChartWindow>().SingleOrDefault())?.rootVisualElement.Q("selectionChart")?.worldBound.width > 0);
                 Assert.AreEqual(1, chart.Data.Series.Count);
-                CollectionAssert.AreEqual(new[] { "0", "1", "2", "3" }, chart.PieData.Labels);
-                CollectionAssert.AreEqual(new double?[] { 1, 1, 1, 1 }, chart.PieData.Series[0].Values);
+                CollectionAssert.AreEqual(new[] { "0", "1", "2", "3" }, chart.DisplayData.Labels);
+                CollectionAssert.AreEqual(new double?[] { 1, 1, 1, 1 }, chart.DisplayData.Series[0].Values);
                 Assert.AreEqual(DisplayStyle.None, chart.rootVisualElement.Q<HelpBox>("chartMessage").resolvedStyle.display);
             }
             finally { if (chart != null) chart.Close(); }
@@ -176,19 +175,19 @@ namespace Anvelop.Components.Tests
                 var menu = new DropdownMenu(); window.BuildCellMenu(menu, Cell(assets[1], "reference"));
                 menu.MenuItems().OfType<DropdownMenuAction>().Single(action => action.name == "Charts/Bar chart…").Execute();
                 yield return WaitFor(() => (chart = Resources.FindObjectsOfTypeAll<ComponentTableChartWindow>().SingleOrDefault())?.rootVisualElement.Q("selectionChart")?.worldBound.width > 0);
-                Assert.IsTrue(chart.Data.Counts);
-                CollectionAssert.AreEqual(new[] { "Row2", "Row1" }, chart.Data.Labels);
-                CollectionAssert.AreEqual(new double?[] { 2, 1 }, chart.Data.Series[0].Values);
+                Assert.IsTrue(chart.DisplayData.Counts);
+                CollectionAssert.AreEqual(new[] { "Row2", "Row1" }, chart.DisplayData.Labels);
+                CollectionAssert.AreEqual(new double?[] { 2, 1 }, chart.DisplayData.Series[0].Values);
                 assets[1].name = assets[2].name;
-                var sameNames = window.BuildChartData(window.GetContext());
+                var sameNames = window.BuildChartData(window.GetContext()).Prepare(-1, 1, true, ComponentTableChartSort.SelectionOrder);
                 Assert.AreEqual(2, sameNames.Labels.Length, "Different referenced assets with the same name must remain distinct categories.");
                 CollectionAssert.AreEqual(new double?[] { 2, 1 }, sameNames.Series[0].Values);
                 chart.Close(); chart = null;
                 menu = new DropdownMenu(); window.BuildCellMenu(menu, Cell(assets[2], "text"));
                 menu.MenuItems().OfType<DropdownMenuAction>().Single(action => action.name == "Charts/Line chart…").Execute();
                 yield return WaitFor(() => (chart = Resources.FindObjectsOfTypeAll<ComponentTableChartWindow>().SingleOrDefault())?.rootVisualElement.Q("selectionChart")?.worldBound.width > 0);
-                CollectionAssert.AreEqual(new[] { "Row2", "Row2" }, chart.Data.Labels);
-                CollectionAssert.AreEqual(new double?[] { 2, 1 }, chart.Data.Series[0].Values);
+                CollectionAssert.AreEqual(new[] { "Row2", "Row2" }, chart.DisplayData.Labels);
+                CollectionAssert.AreEqual(new double?[] { 2, 1 }, chart.DisplayData.Series[0].Values);
                 Assert.AreEqual(3, window.GetContext().SelectedCells.Count);
                 Assert.IsTrue(window.GetContext().SelectedCells.All(cell => cell.Target.Path == "reference"));
             }
@@ -209,7 +208,7 @@ namespace Anvelop.Components.Tests
                 ComponentsTableThemes.Set("vscode-light");
                 chart = ComponentTableChartWindow.Open(window, data, 2);
                 yield return WaitFor(() => chart.rootVisualElement.Q("selectionChart")?.worldBound.height > 0);
-                chart.rootVisualElement.Q<PopupField<string>>("chartPieMode").value = "Values per asset";
+                chart.rootVisualElement.Q<Toggle>("chartGroupValues").value = false;
                 StringAssert.Contains("non-negative", chart.rootVisualElement.Q<HelpBox>("chartMessage").text);
                 chart.rootVisualElement.Q<PopupField<int>>("chartSeries").value = 1;
                 StringAssert.Contains("positive value", chart.rootVisualElement.Q<HelpBox>("chartMessage").text);
@@ -233,7 +232,7 @@ namespace Anvelop.Components.Tests
         }
 
         [UnityTest]
-        public IEnumerator Charts_PieDefaultsToNumericFrequencies_AndOffersValuesPerAsset()
+        public IEnumerator Charts_GroupingCanBeToggledForEveryBasicChart_AndSortingSurvivesGUIRecreation()
         {
             foreach (var asset in assets.Take(3)) { asset.Components.TryGet(out MathProbeComponent probe); probe.number = asset == assets[2] ? 2 : 1; }
             source.Container.TryGet(out MathProbeComponent shared); shared.number = 1;
@@ -245,162 +244,88 @@ namespace Anvelop.Components.Tests
             {
                 SelectionMenu.menu.MenuItems().OfType<DropdownMenuAction>().Single(action => action.name == "Charts/Pie chart…").Execute();
                 yield return WaitFor(() => (chart = Resources.FindObjectsOfTypeAll<ComponentTableChartWindow>().SingleOrDefault())?.rootVisualElement.Q("selectionChart")?.worldBound.height > 0);
-                Assert.AreEqual("Value frequencies", chart.rootVisualElement.Q<PopupField<string>>("chartPieMode").value);
-                CollectionAssert.AreEqual(new[] { "1", "2" }, chart.PieData.Labels);
-                CollectionAssert.AreEqual(new double?[] { 3, 1 }, chart.PieData.Series[0].Values);
-                Assert.AreEqual(DisplayStyle.None, chart.rootVisualElement.Q("chartLabels").resolvedStyle.display);
+                Assert.IsTrue(chart.rootVisualElement.Q<Toggle>("chartGroupValues").value);
+                CollectionAssert.AreEqual(new[] { "1", "2" }, chart.DisplayData.Labels);
+                CollectionAssert.AreEqual(new double?[] { 3, 1 }, chart.DisplayData.Series[0].Values);
+                Assert.IsFalse(chart.rootVisualElement.Q("chartLabels").enabledSelf);
                 yield return null; yield return null;
                 StringAssert.Contains("75%", string.Join(" ", chart.rootVisualElement.Query<Label>(name: "chartLegendLabel").ToList().Select(label => label.text)));
-                chart.rootVisualElement.Q<PopupField<string>>("chartPieMode").value = "Values per asset";
-                CollectionAssert.AreEqual(new[] { "Row0", "Row1", "Row2", "Row3" }, chart.PieData.Labels);
-                CollectionAssert.AreEqual(new double?[] { 1, 1, 2, 1 }, chart.PieData.Series[0].Values);
-                chart.rootVisualElement.Q<PopupField<string>>("chartPieMode").value = "Value frequencies";
+                chart.rootVisualElement.Q<Toggle>("chartGroupValues").value = false;
+                CollectionAssert.AreEqual(new[] { "1", "2", "3", "4" }, chart.DisplayData.Labels);
+                CollectionAssert.AreEqual(new double?[] { 1, 1, 2, 1 }, chart.DisplayData.Series[0].Values);
+                foreach (var kind in ComponentTableChartWindow.Kinds)
+                {
+                    chart.rootVisualElement.Q<PopupField<string>>("chartType").value = kind;
+                    chart.rootVisualElement.Q<Toggle>("chartGroupValues").value = false;
+                    chart.rootVisualElement.Q<PopupField<ComponentTableChartSort>>("chartSort").value = ComponentTableChartSort.Descending;
+                    CollectionAssert.AreEqual(new double?[] { 2, 1, 1, 1 }, chart.DisplayData.Series[0].Values);
+                    chart.rootVisualElement.Q<Toggle>("chartGroupValues").value = true;
+                    CollectionAssert.AreEqual(new[] { "2", "1" }, chart.DisplayData.Labels);
+                    CollectionAssert.AreEqual(new double?[] { 1, 3 }, chart.DisplayData.Series[0].Values);
+                    chart.rootVisualElement.Q<PopupField<ComponentTableChartSort>>("chartSort").value = ComponentTableChartSort.Ascending;
+                    CollectionAssert.AreEqual(new[] { "1", "2" }, chart.DisplayData.Labels);
+                    yield return null;
+                }
                 chart.CreateGUI(); yield return null; yield return null;
-                CollectionAssert.AreEqual(new double?[] { 3, 1 }, chart.PieData.Series[0].Values);
+                CollectionAssert.AreEqual(new double?[] { 3, 1 }, chart.DisplayData.Series[0].Values);
                 CollectionAssert.AreEqual(before, assets.Select(asset => EditorJsonUtility.ToJson(asset)));
                 Assert.AreEqual(sharedBefore, EditorJsonUtility.ToJson(source));
             }
             finally { if (chart != null) chart.Close(); }
-            var special = ComponentTableChartData.ValueFrequencies(new ComponentTableChartData.ValueSeries
-                { Name = "Number", Values = new double?[] { 0, -1, 0, -1, null, double.NaN, double.PositiveInfinity } });
-            CollectionAssert.AreEqual(new[] { "-1", "0" }, special.Labels);
-            CollectionAssert.AreEqual(new double?[] { 2, 2 }, special.Series[0].Values);
+            var special = new ComponentTableChartData();
+            special.Series.Add(new ComponentTableChartData.ValueSeries { Name = "Number", Values = new double?[] { 0, -1, 0, -1, null, double.NaN, double.PositiveInfinity } });
+            var prepared = special.Prepare(0, 0, true, ComponentTableChartSort.Ascending);
+            CollectionAssert.AreEqual(new[] { "-1", "0" }, prepared.Labels);
+            CollectionAssert.AreEqual(new double?[] { 2, 2 }, prepared.Series[0].Values);
         }
 
         [Test]
-        public void Charts_DistributionCountsBoundariesAndSkipsNonFiniteValues()
+        public void Charts_GroupingAndNumericSortingKeepColumnsAlignedAndSkipNonFiniteValues()
         {
-            var data = new ComponentTableChartData { Labels = Enumerable.Range(0, 8).Select(index => "Asset" + index).ToArray() };
-            data.Series.Add(new ComponentTableChartData.ValueSeries { Name = "Damage", Values = new double?[] { -10, -5, 0, 5, 10, null, double.NaN, double.PositiveInfinity } });
-            var analysis = ComponentTableAnalysis.Build(data, 4, 0, 0, 2, -1);
-            Assert.AreEqual("", analysis.Message); Assert.AreEqual(5, analysis.Count); Assert.AreEqual(3, analysis.Excluded);
-            Assert.AreEqual(-10, analysis.Minimum); Assert.AreEqual(10, analysis.Maximum); Assert.AreEqual(0, analysis.Median);
-            Assert.AreEqual(2, analysis.Bins.Length);
-            CollectionAssert.AreEqual(new[] { 0, 1 }, analysis.Bins[0].Rows);
-            CollectionAssert.AreEqual(new[] { 2, 3, 4 }, analysis.Bins[1].Rows, "Boundary values go into the next bin; maximum belongs to the final bin.");
-            Assert.AreEqual(0, analysis.Bins[0].High); Assert.AreEqual(0, analysis.Bins[1].Low);
-            Assert.AreEqual(10, analysis.Bins[1].High);
-            data.Series[0].Values = Enumerable.Repeat((double?)double.MaxValue, 8).ToArray();
-            analysis = ComponentTableAnalysis.Build(data, 4, 0, 0, 50, -1);
-            Assert.AreEqual(1, analysis.Bins.Length); Assert.AreEqual(8, analysis.Bins[0].Rows.Length);
-            Assert.AreEqual(double.MaxValue, analysis.Median);
-            data.Series[0].Values = new double?[] { -double.MaxValue, double.MaxValue, 0, 0, null, null, null, null };
-            analysis = ComponentTableAnalysis.Build(data, 4, 0, 0, 10, -1);
-            Assert.AreEqual(4, analysis.Bins.Sum(bin => bin.Rows.Length)); Assert.AreEqual(0, analysis.Median);
-            Assert.IsTrue(analysis.Bins.All(bin => !double.IsInfinity(bin.Low) && !double.IsInfinity(bin.High)));
-            data.Series[0].Values = new double?[] { 1e-300, 2e-300, 3e-300, 4e-300, null, null, null, null };
-            analysis = ComponentTableAnalysis.Build(data, 4, 0, 0, 2, -1);
-            CollectionAssert.AreEqual(new[] { 2, 2 }, analysis.Bins.Select(bin => bin.Rows.Length));
-        }
-
-        [Test]
-        public void Charts_RelationshipPairsRows_ProgressionSortsNumericallyAndPreservesGaps()
-        {
-            var data = new ComponentTableChartData { Labels = new[] { "Level3", "Level1", "Gap", "Level4", "OtherLevel1" } };
-            data.Series.Add(new ComponentTableChartData.ValueSeries { Name = "Level", Values = new double?[] { 3, 1, 2, 4, 1 } });
-            data.Series.Add(new ComponentTableChartData.ValueSeries { Name = "Health", Values = new double?[] { 30, 10, null, 40, 11 } });
-            data.LabelColumns.Add(new ComponentTableChartData.LabelsColumn { Name = "Class", Values = new[] { "A", "A", "A", "B", "A" } });
-            var scatter = ComponentTableAnalysis.Build(data, 3, 0, 1, 0, -1);
-            Assert.AreEqual(4, scatter.Count); Assert.AreEqual(1, scatter.Excluded);
-            CollectionAssert.AreEqual(new[] { 0, 1, 3, 4 }, scatter.Points.Select(point => point.Row));
-            Assert.AreEqual(30, scatter.Points[0].Y); Assert.AreEqual("Level3", scatter.Points[0].Label);
-            var progression = ComponentTableAnalysis.Build(data, 5, 0, 1, 0, 0);
-            CollectionAssert.AreEqual(new[] { 1, 4, 2, 0, 3 }, progression.Points.Select(point => point.Row));
-            Assert.IsNull(progression.Points[2].Y, "A missing value interrupts a progression instead of becoming zero or bridging the gap.");
-            CollectionAssert.AreEqual(new[] { "A", "B" }, progression.Groups);
-            Assert.IsTrue(progression.Paths[0].RepeatedX.Contains(1));
-            StringAssert.Contains("not connected", progression.Summary);
-            StringAssert.Contains("different", ComponentTableAnalysis.Build(data, 3, 0, 0, 0, -1).Message);
-            data.Series[0].Values = new double?[] { 1, null, 2, null, null };
-            data.Series[1].Values = new double?[] { null, 1, null, 2, null };
-            StringAssert.Contains("both X and Y", ComponentTableAnalysis.Build(data, 3, 0, 1, 0, -1).Message);
-            data.Counts = true;
-            StringAssert.Contains("numeric cells", ComponentTableAnalysis.Build(data, 4, 0, 1, 0, -1).Message);
+            var data = new ComponentTableChartData { Labels = new[] { "Private0", "Private1", "Private2", "Private3", "Private4" } };
+            data.Series.Add(new ComponentTableChartData.ValueSeries { Name = "A", Values = new double?[] { 5, 1, 1, -2, null } });
+            data.Series.Add(new ComponentTableChartData.ValueSeries { Name = "B", Values = new double?[] { null, 5, null, 5, double.NaN } });
+            data.LabelColumns.Add(new ComponentTableChartData.LabelsColumn { Name = "Chosen", Values = new[] { "a", "b", "c", "d", "e" } });
+            var grouped = data.Prepare(-1, 0, true, ComponentTableChartSort.Ascending);
+            CollectionAssert.AreEqual(new[] { "-2", "1", "5" }, grouped.Labels);
+            CollectionAssert.AreEqual(new double?[] { 1, 2, 1 }, grouped.Series[0].Values);
+            CollectionAssert.AreEqual(new double?[] { 0, 0, 2 }, grouped.Series[1].Values);
+            CollectionAssert.AreEqual(new[] { "5", "1", "-2" }, data.Prepare(0, 0, true, ComponentTableChartSort.Descending).Labels);
+            var sorted = data.Prepare(-1, 1, false, ComponentTableChartSort.Ascending);
+            CollectionAssert.AreEqual(new[] { "d", "b", "c", "a", "e" }, sorted.Labels);
+            CollectionAssert.AreEqual(new double?[] { -2, 1, 1, 5, null }, sorted.Series[0].Values);
+            CollectionAssert.AreEqual(new double?[] { 5, 5, null, null, null }, sorted.Series[1].Values);
+            CollectionAssert.AreEqual(new[] { "1", "2", "3", "4", "5" }, data.Prepare(0, 0, false, ComponentTableChartSort.SelectionOrder).Labels);
+            CollectionAssert.AreEqual(new[] { "a", "b", "c", "d", "e" }, data.LabelColumns[0].Values);
         }
 
         [UnityTest]
-        public IEnumerator Charts_AnalysisRendersThousandsOfRows_AndHoverKeepsAssetNames()
+        public IEnumerator Charts_AssetNamesAppearOnlyAsExplicitlySelectedLabels_AndOnlyBasicMenusRemain()
         {
-            var data = new ComponentTableChartData { Labels = Enumerable.Range(0, 5000).Select(index => "Config " + index).ToArray() };
-            data.Series.Add(new ComponentTableChartData.ValueSeries { Name = "Level", Values = Enumerable.Range(0, 5000).Select(index => (double?)index).ToArray() });
-            data.Series.Add(new ComponentTableChartData.ValueSeries { Name = "Health", Values = Enumerable.Range(0, 5000).Select(index => (double?)(index * 2)).ToArray() });
+            Select(Cell(assets[0]), Cell(assets[2]));
+            var selectionCharts = SelectionMenu.menu.MenuItems().OfType<DropdownMenuAction>().Where(action => action.name.StartsWith("Charts/"));
+            CollectionAssert.AreEqual(new[] { "Charts/Bar chart…", "Charts/Line chart…", "Charts/Pie chart…" }, selectionCharts.Select(action => action.name));
+            var menu = new DropdownMenu(); window.BuildCellMenu(menu, Cell(assets[0]));
+            Assert.AreEqual(3, menu.MenuItems().OfType<DropdownMenuAction>().Count(action => action.name.StartsWith("Charts/")));
             ComponentTableChartWindow chart = null;
             try
             {
-                chart = ComponentTableChartWindow.Open(window, data, 3);
-                yield return WaitFor(() => chart.rootVisualElement.Q("selectionChart")?.worldBound.height > 100);
-                Assert.AreEqual(5000, chart.Analysis.Count);
-                var canvas = chart.rootVisualElement.Q("selectionChart");
-                var fraction = 2500f / 4999;
-                var position = canvas.LocalToWorld(new Vector2(76 + (canvas.contentRect.width - 96) * fraction, canvas.contentRect.height - 62 - (canvas.contentRect.height - 104) * fraction));
-                using (var move = PointerMoveEvent.GetPooled(new Event { type = EventType.MouseMove, mousePosition = position })) canvas.SendEvent(move);
-                StringAssert.Contains("Config 2500", canvas.tooltip); StringAssert.Contains("Level: 2500", canvas.tooltip);
-                chart.rootVisualElement.Q<PopupField<string>>("chartType").value = "Progression curve";
-                yield return null; yield return null;
-                Assert.AreEqual(5000, chart.Analysis.Paths[0].Points.Length);
-                chart.rootVisualElement.Q<PopupField<string>>("chartType").value = "Value distribution";
-                yield return null; yield return null;
-                Assert.AreEqual(50, chart.Analysis.Bins.Length);
-                Assert.AreEqual(5000, chart.Analysis.Bins.Sum(bin => bin.Rows.Length));
-                chart.rootVisualElement.Q<PopupField<string>>("chartType").value = "Pie chart";
-                yield return null; yield return null;
-                Assert.AreEqual(5000, chart.PieData.Labels.Length);
-                Assert.AreEqual(5000, chart.PieData.Series[0].Values.Sum(value => value ?? 0));
-                chart.position = new Rect(chart.position.x, chart.position.y, 560, 380);
-                yield return null; yield return null;
-                Assert.Greater(chart.rootVisualElement.Q("selectionChart").worldBound.height, 100);
-            }
-            finally { if (chart != null) chart.Close(); }
-        }
-
-        [UnityTest]
-        public IEnumerator Charts_AnalysisMenusSelectorsHistogramTooltipAndRefresh_WorkWithoutEditingAssets()
-        {
-            var cells = assets.SelectMany(asset => new[] { Cell(asset), new ComponentTableCell(asset, typeof(Cost), "_amount"), Cell(asset, "text") }).ToArray();
-            Select(cells);
-            var before = assets.Select(asset => EditorJsonUtility.ToJson(asset)).ToArray();
-            ComponentTableChartWindow chart = null;
-            try
-            {
-                var contextMenu = new DropdownMenu(); window.BuildCellMenu(contextMenu, cells[0]);
-                foreach (var mode in new[] { "Parameter relationship", "Value distribution", "Progression curve" })
-                {
-                    Assert.IsTrue(SelectionMenu.menu.MenuItems().OfType<DropdownMenuAction>().Any(action => action.name == "Charts/" + mode + "…"));
-                    Assert.IsTrue(contextMenu.MenuItems().OfType<DropdownMenuAction>().Any(action => action.name == "Charts/" + mode + "…"));
-                }
-                SelectionMenu.menu.MenuItems().OfType<DropdownMenuAction>().Single(action => action.name == "Charts/Parameter relationship…").Execute();
-                yield return WaitFor(() => (chart = Resources.FindObjectsOfTypeAll<ComponentTableChartWindow>().SingleOrDefault())?.rootVisualElement.Q("selectionChart")?.worldBound.width > 0);
-                Assert.AreEqual(4, chart.Analysis.Count);
-                var number = chart.Data.Series.FindIndex(item => item.Name.Contains("Number"));
-                var cost = chart.Data.Series.FindIndex(item => item.Name.Contains("Cost"));
-                chart.rootVisualElement.Q<PopupField<int>>("chartSeries").value = number;
-                chart.rootVisualElement.Q<PopupField<int>>("chartX").value = cost;
-                Assert.AreEqual("", chart.Analysis.Message);
-                Assert.AreEqual(10, chart.Analysis.Points.Single(point => point.Label == "Row3").Y, "Shared values are readable.");
-                chart.rootVisualElement.Q<PopupField<string>>("chartType").value = "Value distribution";
-                chart.rootVisualElement.Q<PopupField<int>>("chartBins").value = 10;
-                Assert.AreEqual(10, chart.Analysis.Bins.Length); Assert.AreEqual(4, chart.Analysis.Bins.Sum(bin => bin.Rows.Length));
-                Assert.AreEqual(2, chart.Analysis.Median);
-                chart.CreateGUI(); yield return null; yield return null;
-                Assert.AreEqual(10, chart.rootVisualElement.Q<PopupField<int>>("chartBins").value);
-                Assert.AreEqual(DisplayStyle.None, chart.rootVisualElement.Q("chartX").resolvedStyle.display);
-                var canvas = chart.rootVisualElement.Q("selectionChart");
-                var position = canvas.LocalToWorld(new Vector2(76 + (canvas.contentRect.width - 96) / 20, 52));
-                using (var move = PointerMoveEvent.GetPooled(new Event { type = EventType.MouseMove, mousePosition = position })) canvas.SendEvent(move);
-                StringAssert.Contains("Row0", canvas.tooltip); StringAssert.Contains("1 assets", canvas.tooltip);
-                chart.rootVisualElement.Q<PopupField<string>>("chartType").value = "Progression curve";
-                chart.rootVisualElement.Q<PopupField<int>>("chartGroup").value = 0;
-                yield return null; yield return null;
-                CollectionAssert.AreEqual(new double[] { 0, 1, 2, 3 }, chart.Analysis.Points.Select(point => point.X));
-                Assert.AreEqual(DisplayStyle.None, chart.rootVisualElement.Q("chartBins").resolvedStyle.display);
-                Assert.Greater(canvas.worldBound.height, 100);
-                var refresh = chart.rootVisualElement.Q<Button>("chartRefresh");
-                using (var down = MouseDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = refresh.worldBound.center })) refresh.SendEvent(down);
-                using (var up = MouseUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = refresh.worldBound.center })) refresh.SendEvent(up);
-                Assert.AreEqual(number, chart.rootVisualElement.Q<PopupField<int>>("chartSeries").value);
-                Assert.AreEqual(cost, chart.rootVisualElement.Q<PopupField<int>>("chartX").value);
-                Assert.AreEqual(10, chart.rootVisualElement.Q<PopupField<int>>("chartBins").value);
-                CollectionAssert.AreEqual(before, assets.Select(asset => EditorJsonUtility.ToJson(asset)));
+                chart = ComponentTableChartWindow.Open(window, window.BuildChartData(window.GetContext()), 0);
+                yield return WaitFor(() => chart.rootVisualElement.Q("selectionChart")?.worldBound.width > 0);
+                Assert.AreEqual(0, chart.Data.LabelColumns.Count);
+                CollectionAssert.AreEqual(new[] { "1", "2" }, chart.DisplayData.Labels);
+                Assert.IsFalse(chart.rootVisualElement.Query<Label>().ToList().Any(label => label.text.Contains("Row0") || label.text.Contains("Row2")));
+                Select(Cell(assets[0]), Cell(assets[2]), ComponentTableCell.AssetName(assets[2]));
+                Click(chart.rootVisualElement.Q<Button>("chartRefresh"));
+                Assert.AreEqual(1, chart.Data.LabelColumns.Count);
+                CollectionAssert.AreEqual(new string[] { null, "Row2" }, chart.Data.LabelColumns[0].Values);
+                CollectionAssert.AreEqual(new[] { "1", "2" }, chart.DisplayData.Labels);
+                chart.rootVisualElement.Q<PopupField<int>>("chartLabels").value = 1;
+                CollectionAssert.AreEqual(new[] { "—", "Row2" }, chart.DisplayData.Labels);
+                chart.rootVisualElement.Q<PopupField<ComponentTableChartSort>>("chartSort").value = ComponentTableChartSort.Descending;
+                CollectionAssert.AreEqual(new[] { "Row2", "—" }, chart.DisplayData.Labels);
+                chart.CreateGUI();
+                CollectionAssert.AreEqual(new[] { "Row2", "—" }, chart.DisplayData.Labels);
             }
             finally { if (chart != null) chart.Close(); }
         }
@@ -658,6 +583,12 @@ namespace Anvelop.Components.Tests
 
         private static DropdownMenuAction Action(DropdownMenu menu, string name) => menu.MenuItems()
             .OfType<DropdownMenuAction>().Single(action => action.name == "Math/" + name);
+
+        private static void Click(Button button)
+        {
+            button.Focus();
+            using (var evt = NavigationSubmitEvent.GetPooled()) { evt.target = button; button.SendEvent(evt); }
+        }
 
         private static IEnumerator WaitFor(Func<bool> condition)
         {

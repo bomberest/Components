@@ -1368,15 +1368,19 @@
 
 
 .acmp-chart-window { padding: 10px; }
-.acmp-chart-heading { flex-direction: column; align-items: flex-start; margin-bottom: 8px; }
-.acmp-chart-heading > .unity-label { white-space: normal; margin-bottom: 2px; }
-.acmp-chart-controls { flex-direction: row; flex-wrap: wrap; align-items: center; margin-bottom: 6px; }
-.acmp-chart-controls > .unity-base-field { min-width: 140px; flex-grow: 1; margin-right: 8px; }
-.acmp-chart-controls .unity-base-field__label { min-width: 38px; width: 38px; }
-.acmp-chart-controls > .acmp-button { margin: 2px 0; }
+.acmp-chart-heading { flex-direction: row; align-items: center; flex-shrink: 0; margin-bottom: 8px; }
+.acmp-chart-heading > .unity-label { flex-grow: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0 8px 0 0; }
+.acmp-chart-heading > .acmp-button { flex-shrink: 0; margin: 0; }
+.acmp-chart-controls { flex-shrink: 0; margin-bottom: 8px; padding: 6px; background-color: var(--acmp-panel); border-width: 1px; border-color: var(--acmp-border); border-radius: 3px; }
+.acmp-chart-control-row { flex-direction: row; align-items: center; margin-bottom: 4px; }
+.acmp-chart-control-row > .unity-base-field { flex-grow: 1; flex-basis: 0; min-width: 0; margin: 0 4px; }
+.acmp-chart-control-row .unity-base-field__label { min-width: 68px; width: 68px; flex-shrink: 0; margin-right: 4px; }
+.acmp-chart-control-row .unity-base-field__input { min-width: 0; }
+.acmp-chart-options { flex-direction: row; align-items: center; padding: 2px 4px 0; }
+.acmp-chart-options > .unity-toggle { margin: 0; }
 .acmp-chart-canvas { flex-grow: 1; min-height: 170px; background-color: var(--acmp-table-row); border-width: 1px; border-color: var(--acmp-border); border-radius: 3px; }
 .acmp-chart-axis { position: absolute; font-size: 10px; height: 28px; color: var(--acmp-muted); overflow: hidden; text-overflow: ellipsis; white-space: normal; }
-.acmp-chart-legend { height: 96px; flex-shrink: 0; margin-top: 6px; }
+.acmp-chart-legend { flex-shrink: 0; margin-top: 6px; }
 .acmp-chart-legend-row { flex-direction: row; align-items: center; padding: 0 5px; height: 24px; }
 .acmp-chart-legend-row > .unity-label { color: var(--acmp-list-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .acmp-chart-swatch { width: 10px; height: 10px; margin-right: 8px; border-radius: 2px; flex-shrink: 0; }
