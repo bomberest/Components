@@ -263,6 +263,7 @@ namespace Anvelop.Components.Editor
                             var key = $"Anvelop.Components.Groups.{serialized.targetObject.EditorId()}.{path}.GROUP:{groupName.ToUpperInvariant()}";
                             var groupFoldout = new Foldout { text = groupName, value = SessionState.GetBool(key, true) };
                             groupFoldout.AddToClassList("acmp-group");
+                            if (typeof(ISystemComponent).IsAssignableFrom(item.Type)) groupFoldout.AddToClassList("acmp-system-group");
                             groupFoldout.RegisterValueChangedCallback(evt =>
                             {
                                 if (evt.target == groupFoldout) SessionState.SetBool(key, evt.newValue);
@@ -270,11 +271,13 @@ namespace Anvelop.Components.Editor
                             category = groupFoldout;
                         }
                         groups.Add(category);
-                        rows.Add(category);
+                        if (typeof(ISystemComponent).IsAssignableFrom(item.Type)) rows.Insert(0, category);
+                        else rows.Add(category);
                         previousGroup = groupName;
                     }
                     var row = new VisualElement { userData = item.Type };
                     row.AddToClassList("acmp-row");
+                    if (typeof(ISystemComponent).IsAssignableFrom(item.Type)) row.AddToClassList("acmp-system-component");
                     ComponentsEditorUI.AddComponentMenu(row, item.Type, profile);
                     ComponentsEditorUI.AddSharingMenu(row, serialized, path, item.Type);
                     ComponentClipboardActions.Attach(row, serialized.targetObjects, path, root, item.Type);

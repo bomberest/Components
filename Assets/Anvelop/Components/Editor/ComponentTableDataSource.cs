@@ -27,7 +27,7 @@ namespace Anvelop.Components.Editor
         }
 
         internal Snapshot Refresh(Type type, string path, bool rescan, bool cacheRows,
-            HashSet<Type> required, Comparison<Object> compare)
+            HashSet<Type> required, Comparison<Object> compare, Func<SerializedProperty, ComponentRequirementsResolution> resolveRequirements = null)
         {
             var valid = type != null && typeof(ScriptableObject).IsAssignableFrom(type) && !string.IsNullOrEmpty(path);
             rescan |= assetType != type || containerPath != path;
@@ -49,13 +49,22 @@ namespace Anvelop.Components.Editor
             var changed = new HashSet<Object>();
             foreach (var asset in _assets)
             {
-                var missing = required.Count > 0 ? new HashSet<Type>(required) : null;
+                HashSet<Type> missing = null;
                 var content = new StringBuilder();
                 var row = cacheRows ? new Dictionary<Type, IComponent>() : null;
                 if (row != null) _rawRows[asset] = row;
                 using (var serialized = new SerializedObject(asset))
                 {
                     var container = ComponentRequirementsValidator.FindContainer(serialized, path);
+                    var requirements = container != null ? resolveRequirements?.Invoke(container) : null;
+                    var types = requirements != null ? requirements.Types : required;
+                    missing = types.Count > 0 ? new HashSet<Type>(types) : null;
+                    required.UnionWith(types);
+                    if (requirements != null)
+                    {
+                        content.Append("requirements:").Append((int)requirements.Mode);
+                        foreach (var requiredType in types) content.Append('|').Append(requiredType.AssemblyQualifiedName);
+                    }
                     var list = container == null ? null : ComponentEditorOperations.List(container);
                     for (var i = 0; list != null && i < list.arraySize; i++)
                     {

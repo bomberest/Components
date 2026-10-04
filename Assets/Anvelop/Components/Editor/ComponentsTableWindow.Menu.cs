@@ -20,7 +20,7 @@ namespace Anvelop.Components.Editor
             "File/Refresh", "File/Copy selected rows as TSV", "File/Copy all visible rows as TSV", "File/Export selected rows to TSV file…", "File/Export all visible rows to TSV file…", "File/Import TSV from clipboard", "File/Import TSV file…", "Edit/Undo", "Edit/Redo", "Edit/Copy", "Edit/Paste",
             "Selection/All assets", "Selection/No assets", "Selection/Invert assets", "Selection/Clear cells",
             "Selection/Select in Project", "Selection/Duplicate assets", "Selection/Rename…", "Selection/Delete assets…", "Selection/Select column", "Columns/Visible columns…", "Columns/Unpin all columns", "Columns/Component order…", "View/Console", "View/Saved filters", "File/Save current filter…", "Help/Table controls",
-            "Tabs/Show tab bar", "Tabs/Tab width…", "Tabs/New tab", "Tabs/Rename tab…", "Tabs/Close tab", "View/Texture size slider", "View/Zoom slider"
+            "Tabs/Show tab bar", "Tabs/Tab width…", "Tabs/New tab", "Tabs/Rename tab…", "Tabs/Close tab", "View/Texture size slider", "View/Zoom slider", "View/Highlight system components"
         }.Concat(BuiltInCellCommands().Select(command => command.Path))
             .Concat(new[] { 80, 90, 100, 110, 120 }.Select(percent => "View/Zoom/" + percent + "%"))
             .Concat(new[] { "Left", "Center", "Right" }.Select(alignment => "View/Cell alignment/" + alignment))

@@ -54,6 +54,8 @@ namespace Anvelop.Components.Editor
             public UnityEngine.Object Asset { get; internal set; }
             public List<Type> Missing { get; } = new List<Type>();
             public List<string> Errors { get; } = new List<string>();
+            public ComponentRequirementsMode RequirementsMode { get; internal set; }
+            public bool HasRequirements { get; internal set; }
             public bool IsValid => Missing.Count == 0 && Errors.Count == 0;
         }
 
@@ -84,23 +86,44 @@ namespace Anvelop.Components.Editor
         public static Result Validate(ComponentRequirementsProfile profile, UnityEngine.Object asset)
         {
             var result = new Result { Asset = asset };
-            result.Errors.AddRange(ValidateProfile(profile));
-            if (profile != null && !profile.IsValidationProfile)
+            if (profile == null) { result.Errors.AddRange(ValidateProfile(null)); return result; }
+            if (!profile.IsValidationProfile)
+            {
                 result.Errors.Add("This profile only provides inherited requirements. Select a Validation profile to validate objects.");
-            if (result.Errors.Count > 0) return result;
-            if (asset == null || !profile.AssetType.IsInstanceOfType(asset))
+                return result;
+            }
+            if (asset == null || profile.AssetType == null || !profile.AssetType.IsInstanceOfType(asset))
             {
                 result.Errors.Add("Object does not match the profile's target type.");
                 return result;
             }
+            return Validate(asset, profile.ContainerPath, new[] { profile });
+        }
+
+        /// <summary>Validates the container's mode, matching type profiles and local requirements.</summary>
+        public static Result Validate(UnityEngine.Object asset, string containerPath)
+        {
+            var profiles = asset != null ? ComponentRequirementsNavigation.FindProfiles(asset.GetType(), containerPath)
+                : new List<ComponentRequirementsProfile>();
+            return Validate(asset, containerPath, profiles);
+        }
+
+        private static Result Validate(UnityEngine.Object asset, string path, IEnumerable<ComponentRequirementsProfile> profiles)
+        {
+            var result = new Result { Asset = asset };
+            if (asset == null) { result.Errors.Add("Object is unavailable."); return result; }
             using (var serialized = new SerializedObject(asset))
             {
-                var container = FindContainer(serialized, profile.ContainerPath);
+                var container = FindContainer(serialized, path);
                 if (container == null)
                 {
-                    result.Errors.Add($"Components field not found: {profile.ContainerPath}");
+                    result.Errors.Add($"Components field not found: {path}");
                     return result;
                 }
+                var requirements = ComponentRequirementsResolution.Resolve(container, ComponentRequirementsResolution.FromProfiles(profiles));
+                result.RequirementsMode = requirements.Mode;
+                result.HasRequirements = requirements.HasRequirements;
+                result.Errors.AddRange(requirements.Errors);
                 var list = ComponentEditorOperations.List(container);
                 var present = new HashSet<Type>();
                 for (var i = 0; i < list.arraySize; i++)
@@ -114,11 +137,8 @@ namespace Anvelop.Components.Editor
                     else if (!present.Add(value.GetType()))
                         result.Errors.Add($"Duplicate component: {value.GetType().FullName}");
                 }
-                foreach (var requirement in profile.GetRequirements(out _))
-                {
-                    var required = ComponentRequirementsProfile.ResolveType(requirement.TypeName);
+                foreach (var required in requirements.Types)
                     if (!present.Contains(required)) result.Missing.Add(required);
-                }
             }
             return result;
         }

@@ -14,9 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _components:
     _components:
-    - rid: 3785708204141838416
     - rid: 3785708269642712015
     - rid: 3785708197574083384
+    - rid: 3785708204141838416
     - rid: 3785708204141838458
     - rid: 1249803931614446459
     - rid: 3785708197574083333

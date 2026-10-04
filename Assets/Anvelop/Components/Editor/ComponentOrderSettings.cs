@@ -54,6 +54,8 @@ namespace Anvelop.Components.Editor
             if (ReferenceEquals(left, right)) return 0;
             if (left == null) return 1;
             if (right == null) return -1;
+            var system = Components.IsSystemComponent(right).CompareTo(Components.IsSystemComponent(left));
+            if (system != 0) return system;
             var comparison = Order(left).CompareTo(Order(right));
             if (comparison != 0) return comparison;
             var leftType = Components.ComponentType(left) ?? left.GetType();
@@ -64,6 +66,7 @@ namespace Anvelop.Components.Editor
         internal int CompareWithinGroups(IComponent left, IComponent right)
         {
             if (left == null || right == null) return Compare(left, right);
+            if (Components.IsSystemComponent(left) != Components.IsSystemComponent(right)) return Compare(left, right);
             var a = Components.GetGroup(left); var b = Components.GetGroup(right);
             if (a.Length == 0 && b.Length > 0) return 1;
             if (b.Length == 0 && a.Length > 0) return -1;

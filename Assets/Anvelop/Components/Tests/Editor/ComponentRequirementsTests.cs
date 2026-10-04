@@ -221,12 +221,11 @@ namespace Anvelop.Components.Tests
                 Assert.IsTrue(window.rootVisualElement.Query<Button>().ToList().Any(button => button.text == "Add"
                     && button.parent.Query<Label>().ToList().Any(label => label.text == "Cost")
                     && button.parent.Query<Label>().ToList().Any(label => label.text == "Missing")));
-                var add = window.rootVisualElement.Query<Button>().ToList().First(button => button.text == "Add");
+                var add = window.rootVisualElement.Query<Button>().ToList().First(button => button.text == "Add"
+                    && button.parent.Query<Label>().ToList().Any(label => label.text == "Cost")
+                    && button.parent.Query<Label>().ToList().Any(label => label.text == "Missing"));
                 Assert.IsTrue(add.enabledInHierarchy, "The Add button must be enabled for an editable asset and a runtime component.");
-                using (var evt = MouseDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = add.worldBound.center }))
-                    add.SendEvent(evt);
-                using (var evt = MouseUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = add.worldBound.center }))
-                    add.SendEvent(evt);
+                Click(add);
                 yield return null;
                 Assert.IsTrue(_weapon.Components.Has<Cost>());
                 Undo.FlushUndoRecordObjects();
@@ -340,10 +339,12 @@ namespace Anvelop.Components.Tests
 
         private static void Click(Button button)
         {
-            using (var evt = MouseDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = button.worldBound.center }))
+            button.Focus();
+            using (var evt = NavigationSubmitEvent.GetPooled())
+            {
+                evt.target = button;
                 button.SendEvent(evt);
-            using (var evt = MouseUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = button.worldBound.center }))
-                button.SendEvent(evt);
+            }
         }
     }
 }

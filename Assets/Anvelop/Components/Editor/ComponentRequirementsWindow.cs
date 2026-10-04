@@ -27,6 +27,9 @@ namespace Anvelop.Components.Editor
         private VisualElement _configuration;
         private ComponentRequirementsProfile _configurationProfile;
         private ComponentRequirementsProfileEditor _configurationEditor;
+        private SerializedObject _configurationOwners;
+        private ComponentMultiEditSession _configurationSession;
+        private string _configurationOwnersKey;
         private Button _objectsTab;
         private Button _requirementsTab;
         private Label _summary;
@@ -489,6 +492,11 @@ namespace Anvelop.Components.Editor
             if (_configurationEditor != null) DestroyImmediate(_configurationEditor);
             _configurationEditor = null;
             _configurationProfile = null;
+            _configurationSession?.Dispose();
+            _configurationSession = null;
+            _configurationOwners?.Dispose();
+            _configurationOwners = null;
+            _configurationOwnersKey = null;
         }
 
         private void ShowConfiguration()
@@ -500,7 +508,10 @@ namespace Anvelop.Components.Editor
             _requirementsTab?.SetEnabled(true);
             _details?.EnableInClassList("acmp-hidden", _showConfiguration);
             _configuration.EnableInClassList("acmp-hidden", !_showConfiguration);
-            if (_configurationProfile != _profile || _profile == null && !ReferenceEquals(_configurationProfile, null)) ReleaseConfiguration();
+            var path = _profile != null ? _profile.ContainerPath : _contextContainerPath;
+            var ownersKey = path + ":" + string.Join(",", _selectedAssets.Where(asset => asset != null).Select(asset => asset.EditorId()));
+            if (_configurationProfile != _profile || _profile == null && !ReferenceEquals(_configurationProfile, null)
+                || _configurationOwnersKey != ownersKey) ReleaseConfiguration();
             if (!_showConfiguration) return;
             if (_configuration.childCount > 0)
             {
@@ -509,10 +520,21 @@ namespace Anvelop.Components.Editor
                 return;
             }
             _configurationProfile = _profile;
+            _configurationOwnersKey = ownersKey;
+            if (_selectedAssets.Count > 0 && !string.IsNullOrEmpty(path))
+            {
+                _configurationOwners = new SerializedObject(_selectedAssets.ToArray());
+                var container = ComponentRequirementsValidator.FindContainer(_configurationOwners, path);
+                if (container != null)
+                {
+                    _configuration.Add(ComponentsEditorUI.Text(_selectedAssets.Count == 1 ? _selectedAsset.name : $"{_selectedAssets.Count} selected objects", "acmp-section-title"));
+                    _configuration.Add(CreateRequirementsSettings(container));
+                }
+            }
             if (_profile == null)
             {
                 _configuration.Add(new HelpBox(_contextScript != null
-                    ? "No requirements profile is defined for these objects. You can edit their components in Inspector, or create a requirements profile."
+                    ? "No type requirements profile is defined for these objects. Configure local requirements above, or create a type profile."
                     : "Choose a requirements profile in the left list, or create a new one.", HelpBoxMessageType.Info));
                 var create = ComponentsEditorUI.Button("New profile", CreateProfile);
                 _configuration.Add(create);
@@ -545,6 +567,65 @@ namespace Anvelop.Components.Editor
             RefreshResults();
         }
 
+        private VisualElement CreateRequirementsSettings(SerializedProperty container)
+        {
+            var root = new VisualElement();
+            root.AddToClassList("acmp-system-component");
+            var content = new VisualElement();
+            root.Add(content);
+            var serialized = container.serializedObject;
+            var path = container.propertyPath;
+            string signature = null;
+            void RefreshSettings()
+            {
+                if (serialized.targetObject == null) return;
+                var present = new List<UnityEngine.Object>();
+                var shared = false;
+                foreach (var owner in serialized.targetObjects.Where(owner => owner != null))
+                    using (var source = new SerializedObject(owner))
+                    {
+                        var current = ComponentRequirementsValidator.FindContainer(source, path);
+                        var settings = current == null ? null : ComponentEditorOperations.Find(current, typeof(RequirementsComponent));
+                        if (settings == null) continue;
+                        present.Add(owner);
+                        shared |= settings.managedReferenceValue is SharedComponentReference;
+                    }
+                var next = string.Join(",", present.Select(owner => owner.EditorId())) + ":" + shared;
+                if (signature == next) { _configurationSession?.Sync(); return; }
+                signature = next;
+                content.Unbind(); content.Clear();
+                _configurationSession?.Dispose();
+                _configurationSession = null;
+                if (present.Count == 0)
+                {
+                    content.Add(new HelpBox("Requirements are determined by type. Add a system Requirements component to choose a local profile or change this mode.", HelpBoxMessageType.Info));
+                }
+                else
+                {
+                    var session = new ComponentMultiEditSession(present.ToArray(), path, typeof(RequirementsComponent));
+                    _configurationSession = session;
+                    session.Property.isExpanded = true;
+                    var field = new PropertyField(session.Property, "System / Requirements");
+                    field.SetEnabled(!session.IsReadOnly && present.All(ComponentRequirementsValidator.CanEdit));
+                    content.Add(field);
+                    field.Bind(session.Serialized);
+                    field.RegisterCallback<SerializedPropertyChangeEvent>(evt => session.Commit(evt.changedProperty.propertyPath));
+                    if (present.Count < serialized.targetObjects.Length)
+                        content.Add(ComponentsEditorUI.Text($"Requirements component: {present.Count}/{serialized.targetObjects.Length} objects", "acmp-muted"));
+                }
+                if (present.Count < serialized.targetObjects.Length)
+                {
+                    var add = ComponentsEditorUI.Button("+ Add requirements component", () =>
+                        ComponentEditorOperations.Add(serialized.targetObjects, path, typeof(RequirementsComponent)));
+                    add.SetEnabled(serialized.targetObjects.Any(ComponentRequirementsValidator.CanEdit));
+                    content.Add(add);
+                }
+            }
+            root.TrackSerializedObjectValue(serialized, _ => RefreshSettings());
+            RefreshSettings();
+            return root;
+        }
+
         private void RefreshResults()
         {
             ShowConfiguration();
@@ -552,7 +633,7 @@ namespace Anvelop.Components.Editor
             _profileList.RefreshItems();
             _results = _profile == null && _contextScript != null
                 ? _contextAssets.Where(asset => asset != null).Distinct()
-                    .Select(asset => new ComponentRequirementsValidator.Result { Asset = asset }).ToList()
+                    .Select(asset => ComponentRequirementsValidator.Validate(asset, _contextContainerPath)).ToList()
                 : ComponentRequirementsValidator.Scan(_profile);
             ApplyFilter(!_hasRefreshed);
             _hasRefreshed = true;
@@ -584,11 +665,11 @@ namespace Anvelop.Components.Editor
             _profileErrors.EnableInClassList("acmp-hidden", errors.Count == 0 || _profile == null);
             var problems = _results.Count(result => !result.IsValid);
             _summary.text = $"{_visible.Count} / {_results.Count} objects" + (problems > 0 ? $" · {problems} with issues" : "");
-            if (_profile == null && _contextScript != null) _summary.text += " · No requirements";
+            if (_profile == null && _contextScript != null && _results.All(result => !result.HasRequirements)) _summary.text += " · No requirements";
             if (_profile != null && !_profile.IsValidationProfile) _summary.text += " · Requirements only";
             _summary.tooltip = "Shown / total objects. Scans assets, prefabs, open scenes and Prefab Mode; closed scenes are excluded.";
             _emptyResults.text = _profile == null && _contextScript == null ? "Choose a requirements profile."
-                : _profile == null ? _onlyProblems.value && words.Length == 0
+                : _profile == null && _results.All(result => !result.HasRequirements) ? _onlyProblems.value && words.Length == 0
                     ? "No requirements are defined for these objects." : "No objects match the current filters."
                 : errors.Count > 0 ? "Fix the requirements profile to validate objects."
                 : !_profile.IsValidationProfile ? "This profile provides requirements to children only. Select a child Validation profile to validate objects."
@@ -637,11 +718,12 @@ namespace Anvelop.Components.Editor
             row.Q<Label>("assetName").text = result.Asset.name;
             row.tooltip = ComponentRequirementsValidator.GetLocation(result.Asset);
             var status = row.Q<Label>("assetStatus");
-            status.text = _profile == null ? "No requirements"
-                : result.Errors.Count > 0 ? "Error" : result.Missing.Count > 0 ? $"{result.Missing.Count} missing" : "Ready";
+            status.text = result.Errors.Count > 0 ? "Error" : result.Missing.Count > 0 ? $"{result.Missing.Count} missing"
+                : result.RequirementsMode == ComponentRequirementsMode.None ? "Requirements disabled"
+                : !result.HasRequirements ? "No requirements" : "Ready";
             status.EnableInClassList("acmp-status-issue", !result.IsValid);
             status.EnableInClassList("acmp-warn-text", !result.IsValid);
-            status.tooltip = _profile == null ? "No requirements profile is defined for this type and container. Its components are still editable."
+            status.tooltip = !result.HasRequirements && result.IsValid ? "No requirements are active for this container. Its components are still editable."
                 : string.Join("\n", result.Errors.Concat(result.Missing.Select(type => "Missing: " + ObjectNames.NicifyVariableName(type.Name))));
         }
 
@@ -672,6 +754,7 @@ namespace Anvelop.Components.Editor
             var path = _profile != null ? _profile.ContainerPath : _contextContainerPath;
             var signature = "multi:" + string.Join(",", _selectedAssets.Select(asset => asset.EditorId()))
                 + ":" + _profile.EditorId() + ":" + path + ":" + string.Join("|", errors);
+            signature += ":" + _results.Where(result => _selectedAssets.Contains(result.Asset)).All(result => !result.HasRequirements);
             if (_detailsSignature == signature) return;
             ReleaseDetails();
             _detailsSignature = signature;
@@ -679,7 +762,7 @@ namespace Anvelop.Components.Editor
             header.AddToClassList("acmp-detail-header");
             header.Add(ComponentsEditorUI.Text(_selectedAssets.Count == 1 ? _selectedAsset.name : $"{_selectedAssets.Count} selected objects", "acmp-row-title"));
             _details.Add(header);
-            if (_profile == null)
+            if (_profile == null && _results.Where(result => _selectedAssets.Contains(result.Asset)).All(result => !result.HasRequirements))
                 _details.Add(new HelpBox("No requirements profile is defined for these objects. Their components are shown without requirements validation.", HelpBoxMessageType.Info)
                     { name = "validationNoRequirements" });
             foreach (var error in errors) _details.Add(new HelpBox(error, HelpBoxMessageType.Error));

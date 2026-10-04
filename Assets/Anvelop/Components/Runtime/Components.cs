@@ -95,6 +95,7 @@ namespace Anvelop.Components
         /// <summary>Returns the trimmed group name, or an empty string for ungrouped components.</summary>
         public static string GetGroup(IComponent component)
         {
+            if (IsSystemComponent(component)) return "System";
             var group = (Resolve(component) as IComponentGroup)?.Group;
             return string.IsNullOrWhiteSpace(group) ? string.Empty : group.Trim();
         }
@@ -104,6 +105,8 @@ namespace Anvelop.Components
             if (ReferenceEquals(left, right)) return 0;
             if (left == null) return 1;
             if (right == null) return -1;
+            var system = IsSystemComponent(right).CompareTo(IsSystemComponent(left));
+            if (system != 0) return system;
             var leftGroup = GetGroup(left);
             var rightGroup = GetGroup(right);
             if (leftGroup.Length == 0 && rightGroup.Length != 0) return 1;
@@ -121,6 +124,8 @@ namespace Anvelop.Components
         }
 
         public static IComponent Resolve(IComponent component) => component is SharedComponentReference reference ? reference.Value : component;
+        public static bool IsSystemComponent(IComponent component) =>
+            typeof(ISystemComponent).IsAssignableFrom(ComponentType(component) ?? typeof(object));
         public static Type ComponentType(IComponent component) => component is SharedComponentReference reference ? reference.ComponentType : component?.GetType();
 
         /// <summary>Finds only directly owned values; shared references cannot form chains or cycles.</summary>

@@ -106,6 +106,7 @@ namespace Anvelop.Components.Editor
         {
             var header = new VisualElement { name = "header:" + key };
             header.AddToClassList("acmp-field-header");
+            UpdateSystemOutline(header, type);
             header.tooltip = type == null ? title : ObjectNames.NicifyVariableName(type.Name) + " · " + title;
             var label = new Label(title); label.AddToClassList("acmp-column-title"); header.Add(label);
             var sort = new Button(() => rootVisualElement.schedule.Execute(() => ChangeSort(key))) { name = "sort:" + key, userData = key };
@@ -238,6 +239,7 @@ namespace Anvelop.Components.Editor
                 });
                 view.Rows.AddToClassList("acmp-pinned-column"); view.Header.AddToClassList("acmp-pinned-column-header");
                 var group = new Label(ObjectNames.NicifyVariableName(type.Name)); group.AddToClassList("acmp-pinned-group");
+                UpdateSystemOutline(group, type);
                 group.style.height = 27 * TableScale;
                 group.style.fontSize = 12 * TableScale;
                 view.Header.Add(group);

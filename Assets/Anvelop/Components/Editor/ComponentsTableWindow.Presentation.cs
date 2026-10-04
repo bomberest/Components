@@ -21,6 +21,7 @@ namespace Anvelop.Components.Editor
         private VisualElement _tableZoomControl;
         private bool _showTableZoomSlider = true;
         private bool _showTextureSizeSlider = true;
+        private bool _highlightSystemComponents = true;
         private float TableScale => _tableZoom / 100f;
         private TextAnchor TableTextAlignment => _cellAlignment == CellAlignment.Center ? TextAnchor.MiddleCenter
             : _cellAlignment == CellAlignment.Right ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
@@ -29,6 +30,7 @@ namespace Anvelop.Components.Editor
         internal static string TextureSizePreferenceKey => ViewsPreferenceKey + ".TextureSize";
         internal static string TextureSizeSliderPreferenceKey => ViewsPreferenceKey + ".TextureSizeSlider";
         internal static string TableZoomSliderPreferenceKey => ViewsPreferenceKey + ".ZoomSlider";
+        internal static string SystemHighlightsPreferenceKey => ViewsPreferenceKey + ".SystemHighlights";
 
         private void LoadTablePresentation()
         {
@@ -38,6 +40,7 @@ namespace Anvelop.Components.Editor
             _textureSize = TextureSizes.Contains(textureSize) ? textureSize : 100;
             _showTextureSizeSlider = EditorPrefs.GetBool(TextureSizeSliderPreferenceKey, true);
             _showTableZoomSlider = EditorPrefs.GetBool(TableZoomSliderPreferenceKey, true);
+            _highlightSystemComponents = EditorPrefs.GetBool(SystemHighlightsPreferenceKey, true);
         }
 
         private VisualElement CreatePresentationSlider(string name, string title, SliderInt slider,
@@ -260,6 +263,7 @@ namespace Anvelop.Components.Editor
 
         private System.Collections.Generic.IEnumerable<ComponentsTableExtensions.Command> TablePresentationCommands()
         {
+            yield return new ComponentsTableExtensions.Command("View/Highlight system components", _ => SetSystemHighlights(!_highlightSystemComponents), null, 10, false, "appearance");
             yield return new ComponentsTableExtensions.Command("View/Zoom slider", _ => SetTableZoomSliderVisible(!_showTableZoomSlider), null, 100, false, "zoom");
             foreach (var percent in new[] { 80, 90, 100, 110, 120 })
                 yield return new ComponentsTableExtensions.Command("View/Zoom/" + percent + "%", _ => SetTableZoom(percent), null, 30 + percent, false, "zoom");
@@ -273,6 +277,14 @@ namespace Anvelop.Components.Editor
         private bool TablePresentationCommandChecked(string path) => path == "View/Zoom/" + _tableZoom + "%" || path == "View/Cell alignment/" + _cellAlignment
             || path == "View/Texture size/" + _textureSize + " px"
             || path == "View/Texture size slider" && _showTextureSizeSlider
-            || path == "View/Zoom slider" && _showTableZoomSlider;
+            || path == "View/Zoom slider" && _showTableZoomSlider
+            || path == "View/Highlight system components" && _highlightSystemComponents;
+
+        private void SetSystemHighlights(bool enabled)
+        {
+            _highlightSystemComponents = enabled;
+            EditorPrefs.SetBool(SystemHighlightsPreferenceKey, enabled);
+            rootVisualElement.EnableInClassList("acmp-hide-system-highlights", !enabled);
+        }
     }
 }

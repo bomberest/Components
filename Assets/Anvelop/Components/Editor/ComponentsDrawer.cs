@@ -251,6 +251,7 @@ namespace Anvelop.Components.Editor
                                 userData = stateKey
                             };
                             groupFoldout.AddToClassList("acmp-group");
+                            if (Container.IsSystemComponent(component)) groupFoldout.AddToClassList("acmp-system-group");
                             groupFoldout.RegisterValueChangedCallback(evt =>
                             {
                                 if (evt.target == groupFoldout)
@@ -259,13 +260,15 @@ namespace Anvelop.Components.Editor
                             category = groupFoldout;
                         }
                         groups.Add(category);
-                        rows.Add(category);
+                        if (Container.IsSystemComponent(component)) rows.Insert(0, category);
+                        else rows.Add(category);
                         previousGroup = groupKey;
                     }
                     var title = type == null ? "Missing component" : ObjectNames.NicifyVariableName(type.Name);
                     var tooltip = type?.FullName ?? "Restore the component script or remove this entry.";
                     var group = new VisualElement();
                     group.AddToClassList("acmp-row");
+                    if (Container.IsSystemComponent(component)) group.AddToClassList("acmp-system-component");
                     if (type != null)
                     {
                         ComponentsEditorUI.AddComponentMenu(group, type);
@@ -364,24 +367,8 @@ namespace Anvelop.Components.Editor
         internal static (string message, List<Type> missing, bool hasErrors) GetRequirementsStatus(UnityEngine.Object owner, string path)
         {
             if (owner == null || !ComponentRequirementsValidator.IsSupportedOwner(owner.GetType())) return ("", new List<Type>(), false);
-            var messages = new List<string>();
-            var missing = new HashSet<Type>();
-            var hasErrors = false;
-            foreach (var profile in ComponentRequirementsNavigation.FindProfiles(owner.GetType(), path))
-            {
-                var result = ComponentRequirementsValidator.Validate(profile, owner);
-                if (result.Missing.Count > 0)
-                {
-                    foreach (var type in result.Missing)
-                        missing.Add(type);
-                }
-                foreach (var error in result.Errors)
-                {
-                    hasErrors = true;
-                    messages.Add($"{profile.name}: {error}");
-                }
-            }
-            return (string.Join("\n", messages), missing.OrderBy(type => type.FullName, StringComparer.OrdinalIgnoreCase).ToList(), hasErrors);
+            var result = ComponentRequirementsValidator.Validate(owner, path);
+            return (string.Join("\n", result.Errors), result.Missing.OrderBy(type => type.FullName, StringComparer.OrdinalIgnoreCase).ToList(), result.Errors.Count > 0);
         }
 
         private static string RequirementsSuffix((string message, List<Type> missing, bool hasErrors) status) =>

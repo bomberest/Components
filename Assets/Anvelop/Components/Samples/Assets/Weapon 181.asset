@@ -14,9 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _components:
     _components:
-    - rid: 3785708204141838416
+    - rid: 1249803979402248815
     - rid: 3785708225892450531
     - rid: 3785708197574083384
+    - rid: 3785708204141838416
     - rid: 1249803931614446456
     - rid: 3785708197574083333
     - rid: 3785708204141838679
@@ -27,6 +28,11 @@ MonoBehaviour:
       type: {class: IconComponent, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
       data:
         _sprite: {fileID: 21300000, guid: 24a632e7b55f1416db1823207e50c553, type: 3}
+    - rid: 1249803979402248815
+      type: {class: RequirementsComponent, ns: Anvelop.Components, asm: Anvelop.Components}
+      data:
+        _mode: 1
+        _profileGuid: 
     - rid: 3785708197574083333
       type: {class: TitleLocalization, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
       data:

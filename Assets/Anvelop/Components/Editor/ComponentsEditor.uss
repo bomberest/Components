@@ -11,6 +11,7 @@
     --acmp-warn: rgb(226, 178, 84);
     --acmp-error: rgb(244, 135, 113);
     --acmp-console-selection: rgb(44, 93, 135);
+    --acmp-system-border: rgba(228, 162, 82, 0.55);
 }
 
 .acmp-light {
@@ -26,6 +27,7 @@
     --acmp-warn: rgb(158, 96, 6);
     --acmp-error: rgb(180, 35, 24);
     --acmp-console-selection: rgb(50, 95, 150);
+    --acmp-system-border: rgba(173, 105, 39, 0.55);
 }
 
 .acmp-root {
@@ -1378,3 +1380,39 @@
 .acmp-chart-legend-row { flex-direction: row; align-items: center; padding: 0 5px; height: 24px; }
 .acmp-chart-legend-row > .unity-label { color: var(--acmp-list-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .acmp-chart-swatch { width: 10px; height: 10px; margin-right: 8px; border-radius: 2px; flex-shrink: 0; }
+.acmp-system-component {
+    border-width: 1px;
+    border-color: var(--acmp-system-border);
+    border-radius: 4px;
+}
+.acmp-dark .acmp-system-component { background-color: rgba(228, 162, 82, 0.04); }
+.acmp-light .acmp-system-component { background-color: rgba(173, 105, 39, 0.04); }
+.acmp-group.acmp-system-group {
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--acmp-border);
+}
+.acmp-system-outline {
+    position: absolute;
+    left: 1px;
+    right: 1px;
+    top: 1px;
+    bottom: 1px;
+}
+.acmp-system-bracket {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    border-top-width: 1px;
+    border-bottom-width: 1px;
+    border-color: var(--acmp-system-border);
+}
+.acmp-system-bracket-left { left: 0; border-left-width: 1px; }
+.acmp-system-bracket-right { right: 0; border-right-width: 1px; }
+.acmp-hide-system-highlights .acmp-system-outline { display: none; }
+.acmp-hide-system-highlights .acmp-system-component {
+    border-color: var(--acmp-border);
+    background-color: var(--acmp-panel);
+}

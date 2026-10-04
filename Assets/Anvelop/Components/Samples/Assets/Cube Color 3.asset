@@ -14,10 +14,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _components:
     _components:
+    - rid: 1249803979402248948
     - rid: 3785708157033512974
   references:
     version: 2
     RefIds:
+    - rid: 1249803979402248948
+      type: {class: RequirementsComponent, ns: Anvelop.Components, asm: Anvelop.Components}
+      data:
+        _mode: 1
+        _profileGuid: afed55558bb314e96861d9934cb9d933
     - rid: 3785708157033512974
       type: {class: ColorComponent, ns: Anvelop.Components.Samples, asm: Anvelop.Components.Samples}
       data:

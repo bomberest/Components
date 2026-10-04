@@ -188,6 +188,7 @@ namespace Anvelop.Components.Editor
             _groupLayoutQueued = false;
             ComponentsTableThemes.Apply(root);
             root.AddToClassList("acmp-table-window");
+            root.EnableInClassList("acmp-hide-system-highlights", !_highlightSystemComponents);
             _menuBar = new Toolbar { name = "tableMenuBar" };
             _menuBar.AddToClassList("acmp-table-menu-bar");
             root.Add(_menuBar);
@@ -413,7 +414,7 @@ namespace Anvelop.Components.Editor
             {
                 var order = CompareNaturalText(a.name, b.name);
                 return order != 0 ? order : StringComparer.Ordinal.Compare(AssetDatabase.GetAssetPath(a), AssetDatabase.GetAssetPath(b));
-            });
+            }, container => ComponentRequirementsResolution.Resolve(container, _typeRequirements));
             _message.text = !valid ? "Choose a ScriptableObject script containing a Components field."
                 : _assets.Count == 0 ? "No assets of this exact type were found under Assets." : "";
             _message.EnableInClassList("acmp-hidden", _message.text.Length == 0);
@@ -490,6 +491,7 @@ namespace Anvelop.Components.Editor
                         { name = "group:" + spec.ComponentType.FullName, tooltip = spec.ComponentType.FullName };
                         group.AddToClassList("acmp-table-group");
                         group.EnableInClassList("acmp-table-group-alternate", _schema.IsAlternate(spec.ComponentType));
+                        UpdateSystemOutline(group, spec.ComponentType);
                         _groupLabels.Add(spec.ComponentType, group);
                         _componentGroups.Add(group);
                     }
@@ -629,6 +631,7 @@ namespace Anvelop.Components.Editor
                     currentLabel = _groupSegments[segmentIndex++];
                     currentLabel.text = ObjectNames.NicifyVariableName(currentType.Name);
                     currentLabel.tooltip = currentType.FullName;
+                    UpdateSystemOutline(currentLabel, currentType);
                     currentLabel.RemoveFromClassList("acmp-hidden");
                     currentLabel.EnableInClassList("acmp-table-group-alternate", _groupLabels[currentType].ClassListContains("acmp-table-group-alternate"));
                     currentLabel.style.left = Mathf.Max(clipLeft, left);
@@ -643,6 +646,26 @@ namespace Anvelop.Components.Editor
         {
             element.EnableInClassList("acmp-table-group-start", _schema.IsFirstVisible(type, key));
             element.EnableInClassList("acmp-table-group-alternate", _schema.IsAlternate(type));
+        }
+
+        private static void UpdateSystemOutline(VisualElement element, Type type)
+        {
+            var system = type != null && typeof(ISystemComponent).IsAssignableFrom(type);
+            var outline = element.Q<VisualElement>(className: "acmp-system-outline");
+            if (outline == null && system)
+            {
+                outline = new VisualElement { pickingMode = PickingMode.Ignore };
+                outline.AddToClassList("acmp-system-outline");
+                foreach (var side in new[] { "left", "right" })
+                {
+                    var bracket = new VisualElement { pickingMode = PickingMode.Ignore };
+                    bracket.AddToClassList("acmp-system-bracket");
+                    bracket.AddToClassList("acmp-system-bracket-" + side);
+                    outline.Add(bracket);
+                }
+                element.Add(outline);
+            }
+            outline?.EnableInClassList("acmp-hidden", !system);
         }
 
         private void AddFieldColumn(ComponentTableColumn spec)
@@ -709,7 +732,7 @@ namespace Anvelop.Components.Editor
             if (_filterHint != null)
             {
                 _filterHint.text = filter.MissingRequiredOnly && _requiredComponents.Count == 0
-                    ? "No required components are configured for this asset type and Components field." : filter.Problems;
+                    ? "No required components are active for these assets and Components field." : filter.Problems;
                 _filterHint.EnableInClassList("acmp-hidden", _filterHint.text.Length == 0);
             }
             var changed = !_visible.SequenceEqual(filtered);
@@ -925,6 +948,7 @@ namespace Anvelop.Components.Editor
                 var type = Target.ComponentType;
                 var path = Target.Path;
                 if (asset == null || type == null) return;
+                UpdateSystemOutline(cell, type);
                 var raw = RawComponent();
                 contentKind = ContentKind(raw);
                 UpdateTooltip(raw);
