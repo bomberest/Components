@@ -54,7 +54,7 @@ namespace Anvelop.Components.Editor
                 foreach (var type in types)
                 {
                     var entry = ComponentEditorOperations.Find(container, type);
-                    if (Components.Resolve(entry?.managedReferenceValue as IComponent) != null) continue;
+                    if (ComponentsContainer.Resolve(entry?.managedReferenceValue as IComponent) != null) continue;
                     ComponentEditorOperations.Add(container, type);
                     added++;
                 }

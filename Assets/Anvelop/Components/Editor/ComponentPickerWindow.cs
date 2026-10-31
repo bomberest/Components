@@ -316,7 +316,7 @@ namespace Anvelop.Components.Editor
                 var components = ComponentEditorOperations.List(property);
                 for (var i = 0; i < components.arraySize; i++)
                 {
-                    var type = Components.ComponentType(components.GetArrayElementAtIndex(i).managedReferenceValue as IComponent);
+                    var type = ComponentsContainer.ComponentType(components.GetArrayElementAtIndex(i).managedReferenceValue as IComponent);
                     if (type != null) addedTypes.Add(type);
                 }
                 if (owners != null)

@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace Anvelop.Components
 {
@@ -6,8 +7,9 @@ namespace Anvelop.Components
     [CreateAssetMenu(fileName = "Components", menuName = "Anvelop/Components/Components Asset")]
     public sealed class ComponentsAsset : ScriptableObject, IComponentsProvider
     {
-        [SerializeField] private Components _components = new Components();
-        public Components Container => _components;
-        public IComponents Components => _components;
+        [FormerlySerializedAs("_components")]
+        [SerializeField] private ComponentsContainer _componentsContainer = new ComponentsContainer();
+        public ComponentsContainer Container => _componentsContainer;
+        public IComponents Components => _componentsContainer;
     }
 }

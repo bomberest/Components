@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
-using Container = Anvelop.Components.Components;
 
 namespace Anvelop.Components.Editor
 {
@@ -23,7 +22,7 @@ namespace Anvelop.Components.Editor
         private static Type[] _types;
 
         internal static IReadOnlyList<Type> Types => _types ?? (_types = TypeCache.GetTypesDerivedFrom<IComponent>()
-            .Where(type => Container.IsSupportedType(type) && type.GetConstructor(Type.EmptyTypes) != null
+            .Where(type => ComponentsContainer.IsSupportedType(type) && type.GetConstructor(Type.EmptyTypes) != null
                 && !IsEditorOnly(type))
             .OrderBy(type => type.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(type => type.FullName, StringComparer.Ordinal).ToArray());
@@ -40,7 +39,7 @@ namespace Anvelop.Components.Editor
         internal static bool Contains(SerializedProperty list, Type type)
         {
             for (var i = 0; i < list.arraySize; i++)
-                if (Container.ComponentType(list.GetArrayElementAtIndex(i).managedReferenceValue as IComponent) == type)
+                if (ComponentsContainer.ComponentType(list.GetArrayElementAtIndex(i).managedReferenceValue as IComponent) == type)
                     return true;
             return false;
         }
@@ -115,7 +114,7 @@ namespace Anvelop.Components.Editor
             {
                 var list = List(container);
                 for (var i = list.arraySize - 1; i >= 0; i--)
-                    if (Container.ComponentType(list.GetArrayElementAtIndex(i).managedReferenceValue as IComponent) == type)
+                    if (ComponentsContainer.ComponentType(list.GetArrayElementAtIndex(i).managedReferenceValue as IComponent) == type)
                         list.DeleteArrayElementAtIndex(i);
                 container.serializedObject.ApplyModifiedProperties();
             });
@@ -142,7 +141,7 @@ namespace Anvelop.Components.Editor
             for (var i = 0; i < list.arraySize; i++)
             {
                 var element = list.GetArrayElementAtIndex(i);
-                if (Container.ComponentType(element.managedReferenceValue as IComponent) == type) return element;
+                if (ComponentsContainer.ComponentType(element.managedReferenceValue as IComponent) == type) return element;
             }
             return null;
         }

@@ -43,7 +43,7 @@ namespace Anvelop.Components.Editor
                         || (!field.IsPublic && !field.IsDefined(typeof(SerializeField))
                             && !field.IsDefined(typeof(SerializeReference)))) continue;
                     var path = prefix + field.Name;
-                    if (field.FieldType == typeof(Components)) paths.Add(path);
+                    if (field.FieldType == typeof(ComponentsContainer)) paths.Add(path);
                     else if (field.FieldType.IsSerializable && !field.FieldType.IsPrimitive
                         && !field.FieldType.IsEnum && field.FieldType != typeof(string)
                         && !field.FieldType.IsArray && !field.FieldType.IsGenericType

@@ -1,4 +1,7 @@
 {
   "name": "Anvelop.Components.Samples",
-  "references": ["Anvelop.Components"]
+  "references": [
+    "Anvelop.Components",
+    "Unity.Localization"
+  ]
 }

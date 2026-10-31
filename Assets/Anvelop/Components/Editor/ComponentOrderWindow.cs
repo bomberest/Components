@@ -15,7 +15,7 @@ namespace Anvelop.Components.Editor
             internal Type Type;
             internal IComponent Sample;
             internal string Error;
-            internal string Group => Sample != null ? Components.GetGroup(Sample) : "";
+            internal string Group => Sample != null ? ComponentsContainer.GetGroup(Sample) : "";
             internal string Name => ObjectNames.NicifyVariableName(Type.Name);
         }
         private readonly List<Entry> _entries = new List<Entry>();

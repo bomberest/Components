@@ -37,7 +37,7 @@ namespace Anvelop.Components.Editor
         {
             var result = new ComponentRequirementsResolution();
             var entry = ComponentEditorOperations.Find(container, typeof(RequirementsComponent));
-            var settings = Components.Resolve(entry?.managedReferenceValue as IComponent) as RequirementsComponent;
+            var settings = ComponentsContainer.Resolve(entry?.managedReferenceValue as IComponent) as RequirementsComponent;
             result.Mode = settings?.Mode ?? ComponentRequirementsMode.ByType;
             if (!Enum.IsDefined(typeof(ComponentRequirementsMode), result.Mode))
             {
@@ -68,7 +68,7 @@ namespace Anvelop.Components.Editor
                         foreach (var requirement in requirements)
                         {
                             var type = ComponentRequirementsProfile.ResolveType(requirement.TypeName);
-                            if (Components.IsSupportedType(type)) local.Types.Add(type);
+                            if (ComponentsContainer.IsSupportedType(type)) local.Types.Add(type);
                             else local.Errors.Add("Required component type is missing or unsupported in '" + requirement.Source.name + "': " + requirement.TypeName);
                         }
                     }

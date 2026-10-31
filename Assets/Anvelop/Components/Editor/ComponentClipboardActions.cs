@@ -54,7 +54,7 @@ namespace Anvelop.Components.Editor
         private static bool CanPaste(Object[] owners, string path, Type type)
         {
             var payload = ComponentTableClipboard.Decode(EditorGUIUtility.systemCopyBuffer);
-            if (payload?.Type == null || !Components.IsSupportedType(payload.Type) || type != null && payload.Type != type
+            if (payload?.Type == null || !ComponentsContainer.IsSupportedType(payload.Type) || type != null && payload.Type != type
                 || owners.Length == 0) return false;
             foreach (var owner in owners)
             {

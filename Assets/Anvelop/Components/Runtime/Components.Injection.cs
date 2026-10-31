@@ -2,7 +2,7 @@ using System;
 
 namespace Anvelop.Components
 {
-    public sealed partial class Components
+    public sealed partial class ComponentsContainer
     {
         /// <summary>
         /// Injects the current injectable components in sorted order using the supplied container callback.

@@ -69,9 +69,9 @@ namespace Anvelop.Components.Editor
                     for (var i = 0; list != null && i < list.arraySize; i++)
                     {
                         var raw = list.GetArrayElementAtIndex(i).managedReferenceValue as IComponent;
-                        var componentType = Components.ComponentType(raw);
+                        var componentType = ComponentsContainer.ComponentType(raw);
                         if (componentType != null && row != null && !row.ContainsKey(componentType)) row[componentType] = raw;
-                        var value = Components.Resolve(raw);
+                        var value = ComponentsContainer.Resolve(raw);
                         if (value != null) missing?.Remove(value.GetType());
                         content.Append('|').Append(componentType?.AssemblyQualifiedName);
                         if (raw is SharedComponentReference reference)
@@ -101,7 +101,7 @@ namespace Anvelop.Components.Editor
                     for (var i = 0; list != null && i < list.arraySize; i++)
                     {
                         var raw = list.GetArrayElementAtIndex(i).managedReferenceValue as IComponent;
-                        var componentType = Components.ComponentType(raw);
+                        var componentType = ComponentsContainer.ComponentType(raw);
                         if (componentType != null && !row.ContainsKey(componentType)) row[componentType] = raw;
                     }
                 }

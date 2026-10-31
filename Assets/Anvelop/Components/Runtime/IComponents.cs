@@ -10,7 +10,7 @@ namespace Anvelop.Components
     public interface IComponents
     {
         int Count { get; }
-        IReadOnlyList<IComponent> Components { get; }
+        IReadOnlyList<IComponent> Entries { get; }
         bool TryGet<T>(out T component) where T : class, IComponent;
         bool Has<T>() where T : class, IComponent;
         T Add<T>() where T : class, IComponent, new();

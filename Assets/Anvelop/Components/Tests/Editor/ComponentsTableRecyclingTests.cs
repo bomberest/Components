@@ -93,7 +93,7 @@ namespace Anvelop.Components.Tests
                         asset.Components.Add<Cost>().Amount = i;
                         asset.Components.Add<Power>().Min = i;
                         if (simple) asset.Components.Add<ColorComponent>().Color = new Color(i / 199f, 0.25f, 1 - i / 199f, i == 100 ? 0.5f : 1);
-                        if (i == 0) asset.Components.Add<TitleLocalization>().Key = "first";
+                        if (i == 0) asset.Components.Add<TempTitleLocalization>().Value = "first";
                         AssetDatabase.CreateAsset(asset, folder + "/Row" + i.ToString("D3") + ".asset");
                     }
                 }
@@ -110,7 +110,7 @@ namespace Anvelop.Components.Tests
                 var table = window.rootVisualElement.Q<MultiColumnListView>();
                 foreach (var column in table.columns)
                     column.visible = column.name == "asset" || column.name.StartsWith(typeof(Cost).FullName + ":")
-                        || column.name.StartsWith(typeof(Power).FullName + ":") || column.name.StartsWith(typeof(TitleLocalization).FullName + ":")
+                        || column.name.StartsWith(typeof(Power).FullName + ":") || column.name.StartsWith(typeof(TempTitleLocalization).FullName + ":")
                         || (simple && column.name.StartsWith(typeof(ColorComponent).FullName + ":"));
                 Func<int, Type, string, VisualElement> cell = (row, type, path) => table.Q("cell:" + assets[row].EditorId() + ":" + type.FullName + ":" + path);
                 yield return WaitFor(() => cell(0, typeof(Cost), "_amount")?.worldBound.width > 0
@@ -190,14 +190,14 @@ namespace Anvelop.Components.Tests
                     ? cell(199, typeof(Cost), "_amount").Q<Label>("cellPreview").text == "199" : input.value == 199));
                 Undo.PerformRedo();
                 yield return WaitFor(() => Amount(assets[199]) == 777);
-                var add = cell(199, typeof(TitleLocalization), "_key").Q<Button>();
+                var add = cell(199, typeof(TempTitleLocalization), "_value").Q<Button>();
                 Assert.IsNotNull(add);
                 scroll.horizontalScroller.value = scroll.horizontalScroller.highValue;
                 yield return WaitFor(() => add.panel.Pick(add.worldBound.center) == add);
                 using (var down = MouseDownEvent.GetPooled(new Event { type = EventType.MouseDown, button = 0, mousePosition = add.worldBound.center })) add.SendEvent(down);
                 using (var up = MouseUpEvent.GetPooled(new Event { type = EventType.MouseUp, button = 0, mousePosition = add.worldBound.center })) add.SendEvent(up);
-                yield return WaitFor(() => assets[199].Components.TryGet(out TitleLocalization _));
-                Assert.IsFalse(assets[198].Components.TryGet(out TitleLocalization _));
+                yield return WaitFor(() => assets[199].Components.TryGet(out TempTitleLocalization _));
+                Assert.IsFalse(assets[198].Components.TryGet(out TempTitleLocalization _));
                 for (var i = 0; i < 12; i++)
                 {
                     scroll.verticalScroller.value = scroll.verticalScroller.highValue * (i % 2);

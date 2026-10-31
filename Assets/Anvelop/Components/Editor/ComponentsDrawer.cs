@@ -6,11 +6,10 @@ using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
-using Container = Anvelop.Components.Components;
 
 namespace Anvelop.Components.Editor
 {
-    [CustomPropertyDrawer(typeof(Container))]
+    [CustomPropertyDrawer(typeof(ComponentsContainer))]
     public sealed class ComponentsDrawer : PropertyDrawer
     {
         public override VisualElement CreatePropertyGUI(SerializedProperty property)
@@ -231,11 +230,11 @@ namespace Anvelop.Components.Editor
                     var element = list.GetArrayElementAtIndex(i);
                     var referenceId = element.managedReferenceId;
                     var component = element.managedReferenceValue as IComponent;
-                    var type = Container.ComponentType(component);
+                    var type = ComponentsContainer.ComponentType(component);
                     var groupKey = GroupKey(component);
                     if (!StringComparer.OrdinalIgnoreCase.Equals(previousGroup, groupKey))
                     {
-                        if (Container.GetGroup(component).Length == 0)
+                        if (ComponentsContainer.GetGroup(component).Length == 0)
                         {
                             category = new VisualElement();
                             category.AddToClassList("acmp-ungrouped");
@@ -251,7 +250,7 @@ namespace Anvelop.Components.Editor
                                 userData = stateKey
                             };
                             groupFoldout.AddToClassList("acmp-group");
-                            if (Container.IsSystemComponent(component)) groupFoldout.AddToClassList("acmp-system-group");
+                            if (ComponentsContainer.IsSystemComponent(component)) groupFoldout.AddToClassList("acmp-system-group");
                             groupFoldout.RegisterValueChangedCallback(evt =>
                             {
                                 if (evt.target == groupFoldout)
@@ -260,7 +259,7 @@ namespace Anvelop.Components.Editor
                             category = groupFoldout;
                         }
                         groups.Add(category);
-                        if (Container.IsSystemComponent(component)) rows.Insert(0, category);
+                        if (ComponentsContainer.IsSystemComponent(component)) rows.Insert(0, category);
                         else rows.Add(category);
                         previousGroup = groupKey;
                     }
@@ -268,7 +267,7 @@ namespace Anvelop.Components.Editor
                     var tooltip = type?.FullName ?? "Restore the component script or remove this entry.";
                     var group = new VisualElement();
                     group.AddToClassList("acmp-row");
-                    if (Container.IsSystemComponent(component)) group.AddToClassList("acmp-system-component");
+                    if (ComponentsContainer.IsSystemComponent(component)) group.AddToClassList("acmp-system-component");
                     if (type != null)
                     {
                         ComponentsEditorUI.AddComponentMenu(group, type);
@@ -315,7 +314,7 @@ namespace Anvelop.Components.Editor
                     group.Add(fields);
                     group.Add(remove);
                     category.Add(group);
-                    entries.Add((group, title + " " + type?.FullName + " " + Container.GetGroup(component), type == null, category));
+                    entries.Add((group, title + " " + type?.FullName + " " + ComponentsContainer.GetGroup(component), type == null, category));
                 }
                 rows.Bind(serializedObject);
                 ApplyFilter();
@@ -399,9 +398,9 @@ namespace Anvelop.Components.Editor
         private static float RequirementsHeight(string message) => string.IsNullOrEmpty(message) ? 0
             : Mathf.Max(38, EditorStyles.helpBox.CalcHeight(new GUIContent(message), Mathf.Max(100, EditorGUIUtility.currentViewWidth - 60))) + 4;
 
-        private static string GroupKey(IComponent component) => "group:" + Container.GetGroup(component);
+        private static string GroupKey(IComponent component) => "group:" + ComponentsContainer.GetGroup(component);
 
-        private static string GroupTitle(IComponent component) => Container.GetGroup(component);
+        private static string GroupTitle(IComponent component) => ComponentsContainer.GetGroup(component);
 
         private static string GroupStateKey(SerializedObject serializedObject, string path, string groupKey) =>
             $"Anvelop.Components.Groups.{serializedObject.targetObject.EditorId()}.{path}.{groupKey.ToUpperInvariant()}";
@@ -423,7 +422,7 @@ namespace Anvelop.Components.Editor
                 var groupKey = GroupKey(element.managedReferenceValue as IComponent);
                 if (!StringComparer.OrdinalIgnoreCase.Equals(previousGroup, groupKey))
                 {
-                    if (Container.GetGroup(element.managedReferenceValue as IComponent).Length == 0)
+                    if (ComponentsContainer.GetGroup(element.managedReferenceValue as IComponent).Length == 0)
                     {
                         if (previousGroup != null) height += 8;
                         expanded = true;
@@ -508,7 +507,7 @@ namespace Anvelop.Components.Editor
                     var groupKey = GroupKey(component);
                     if (!StringComparer.OrdinalIgnoreCase.Equals(previousGroup, groupKey))
                     {
-                        if (Container.GetGroup(component).Length == 0)
+                        if (ComponentsContainer.GetGroup(component).Length == 0)
                         {
                             if (previousGroup != null)
                             {
@@ -533,9 +532,9 @@ namespace Anvelop.Components.Editor
                     line.y += line.height + 4;
                     line.height = EditorGUI.GetPropertyHeight(element, true);
                     var content = new Rect(line.x, line.y, line.width - 26, line.height);
-                    if (Container.ComponentType(component) is Type componentType)
+                    if (ComponentsContainer.ComponentType(component) is Type componentType)
                         ComponentClipboardActions.IMGUIContext(content, property.serializedObject.targetObjects, property.propertyPath, componentType);
-                    var name = Container.ComponentType(component)?.Name ?? "Missing component";
+                    var name = ComponentsContainer.ComponentType(component)?.Name ?? "Missing component";
                     EditorGUI.PropertyField(content, element, new GUIContent(ObjectNames.NicifyVariableName(name)), true);
                     if (GUI.Button(new Rect(line.xMax - 22, line.y, 22, EditorGUIUtility.singleLineHeight), "−"))
                     {

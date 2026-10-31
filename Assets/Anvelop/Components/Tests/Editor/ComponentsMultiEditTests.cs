@@ -43,7 +43,7 @@ namespace Anvelop.Components.Tests
         {
             first = ScriptableObject.CreateInstance<WeaponAsset>();
             second = ScriptableObject.CreateInstance<WeaponAsset>();
-            first.Components.Add<TitleLocalization>().Key = "first";
+            first.Components.Add<TempTitleLocalization>().Value = "first";
             second.Components.Add<View>();
         }
 
@@ -68,7 +68,7 @@ namespace Anvelop.Components.Tests
             ComponentEditorOperations.Remove(Owners, Path, typeof(Cost));
             Assert.IsFalse(first.Components.Has<Cost>());
             Assert.IsFalse(second.Components.Has<Cost>());
-            Assert.AreEqual("first", first.Components.Components.OfType<TitleLocalization>().Single().Key);
+            Assert.AreEqual("first", first.Components.Components.OfType<TempTitleLocalization>().Single().Value);
             Assert.IsTrue(second.Components.Has<View>());
             Undo.PerformUndo();
             Assert.AreEqual(15, first.Components.Components.OfType<Cost>().Single().Amount);
@@ -228,11 +228,11 @@ namespace Anvelop.Components.Tests
                     amount.value = 5;
                     yield return new WaitForSecondsRealtime(0.15f);
                     Assert.AreEqual(5, second.Components.Components.OfType<MultiEditTestComponent>().Single().amount);
-                    var partial = ui.Query<VisualElement>(className: "acmp-row").ToList().Single(item => item.userData as Type == typeof(TitleLocalization));
+                    var partial = ui.Query<VisualElement>(className: "acmp-row").ToList().Single(item => item.userData as Type == typeof(TempTitleLocalization));
                     Click(partial.Query<Button>().ToList().Single(button => button.text == "Add"));
                     yield return new WaitForSecondsRealtime(0.15f);
-                    Assert.AreEqual("first", first.Components.Components.OfType<TitleLocalization>().Single().Key);
-                    Assert.IsTrue(second.Components.Has<TitleLocalization>());
+                    Assert.AreEqual("first", first.Components.Components.OfType<TempTitleLocalization>().Single().Value);
+                    Assert.IsTrue(second.Components.Has<TempTitleLocalization>());
                 }
                 finally { window.Close(); }
             }
@@ -255,7 +255,7 @@ namespace Anvelop.Components.Tests
                 {
                     var asset = ScriptableObject.CreateInstance<WeaponAsset>();
                     asset.Components.Add<Cost>().Amount = i;
-                    asset.Components.Add<TitleLocalization>().Key = "weapon_" + i;
+                    asset.Components.Add<TempTitleLocalization>().Value = "weapon_" + i;
                     if (i % 2 == 0) asset.Components.Add<View>();
                     AssetDatabase.CreateAsset(asset, folder + "/Weapon" + i + ".asset");
                     assets.Add(asset);
@@ -300,7 +300,7 @@ namespace Anvelop.Components.Tests
                 for (var i = 0; i < assets.Count; i++)
                 {
                     Assert.AreEqual(42, assets[i].Components.Components.OfType<Cost>().Single().Amount, "Asset " + i);
-                    Assert.AreEqual("weapon_" + i, assets[i].Components.Components.OfType<TitleLocalization>().Single().Key);
+                    Assert.AreEqual("weapon_" + i, assets[i].Components.Components.OfType<TempTitleLocalization>().Single().Value);
                 }
                 Undo.FlushUndoRecordObjects();
                 Undo.PerformUndo();

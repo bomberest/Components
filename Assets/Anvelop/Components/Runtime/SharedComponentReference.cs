@@ -16,7 +16,7 @@ namespace Anvelop.Components
         public SharedComponentReference(ComponentsAsset source, Type type)
         {
             if (source == null) throw new ArgumentNullException(nameof(source));
-            if (!Components.IsSupportedType(type)) throw new ArgumentException("Choose a supported component type.", nameof(type));
+            if (!ComponentsContainer.IsSupportedType(type)) throw new ArgumentException("Choose a supported component type.", nameof(type));
             if (source.Container.FindLocal(type) == null)
                 throw new ArgumentException("The source must directly own this component; reference chains are not supported.");
             _source = source;

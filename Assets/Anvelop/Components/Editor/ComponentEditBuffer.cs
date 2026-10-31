@@ -79,7 +79,7 @@ namespace Anvelop.Components.Editor
                     if (element == null) continue;
                     var raw = (IComponent)element.managedReferenceValue;
                     if (raw is SharedComponentReference) IsReadOnly = true;
-                    var resolved = Components.Resolve(raw);
+                    var resolved = ComponentsContainer.Resolve(raw);
                     // A broken reference still needs a removable, visible row.
                     var json = ComponentEditBuffer.Serialize(resolved ?? raw);
                     if (json == snapshots[i]) continue;

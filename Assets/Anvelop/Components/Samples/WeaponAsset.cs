@@ -1,18 +1,20 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace Anvelop.Components.Samples
 {
     [CreateAssetMenu(fileName = "Weapon", menuName = "Anvelop/Components/Samples/Weapon")]
     public sealed class WeaponAsset : ScriptableObject
     {
+        [FormerlySerializedAs("_components")]
         [SerializeField]
-        private Components _components = new Components();
+        private ComponentsContainer _componentsContainer = new ComponentsContainer();
 
-        public IComponents Components => _components;
+        public IComponents ComponentsContainer => _componentsContainer;
 
         private void Test()
         {
-            if (Components.TryGet(out Cost component))
+            if (ComponentsContainer.TryGet(out Cost component))
             {
                 var cost = component.Amount;
             }

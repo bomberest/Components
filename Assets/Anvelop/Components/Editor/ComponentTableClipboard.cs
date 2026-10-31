@@ -44,7 +44,7 @@ namespace Anvelop.Components.Editor
             {
                 var container = ComponentRequirementsValidator.FindContainer(serialized, path);
                 var entry = container == null ? null : ComponentEditorOperations.Find(container, type);
-                var value = Components.Resolve(entry?.managedReferenceValue as IComponent);
+                var value = ComponentsContainer.Resolve(entry?.managedReferenceValue as IComponent);
                 if (value == null) throw new InvalidOperationException("The component or its shared source is missing.");
                 var source = Source(owner, path, type);
                 if (asShared && (source == null || !EditorUtility.IsPersistent(source)))
@@ -70,7 +70,7 @@ namespace Anvelop.Components.Editor
         internal string Paste(Object[] targets, string path, Type targetType, bool asShared)
         {
             var type = Type;
-            if (type == null || type != targetType || !Components.IsSupportedType(type)) return "The copied component type does not match this column.";
+            if (type == null || type != targetType || !ComponentsContainer.IsSupportedType(type)) return "The copied component type does not match this column.";
             if (targets == null || targets.Length == 0) return "Select target assets first.";
             targets = targets.Distinct().ToArray();
             var source = SourceAsset;

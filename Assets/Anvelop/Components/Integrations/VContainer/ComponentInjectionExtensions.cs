@@ -9,7 +9,7 @@ namespace Anvelop.Components.VContainer
         /// Injects existing IInjectableComponent instances using this resolver.
         /// Does not create, register or take ownership of the components.
         /// </summary>
-        public static void InjectComponents(this IObjectResolver resolver, Components components)
+        public static void InjectComponents(this IObjectResolver resolver, ComponentsContainer components)
         {
             if (resolver == null)
                 throw new ArgumentNullException(nameof(resolver));

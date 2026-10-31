@@ -74,7 +74,7 @@ namespace Anvelop.Components.Tests
             {
                 var asset = ScriptableObject.CreateInstance<WeaponAsset>();
                 asset.Components.Add<Cost>().Amount = i;
-                asset.Components.Add<TitleLocalization>().Key = "title_" + i;
+                asset.Components.Add<TempTitleLocalization>().Value = "title_" + i;
                 AssetDatabase.CreateAsset(asset, folder + (i < 3 ? "/GroupA" : "/GroupB") + i + ".asset");
                 return asset;
             }).ToArray();
@@ -169,7 +169,7 @@ namespace Anvelop.Components.Tests
             yield return Enter(field, "42");
             yield return WaitFor(() => Amount(assets[0]) == 42);
             Assert.AreEqual(2, Amount(assets[2]), "Cell edits must not silently overwrite the other selected row.");
-            Assert.AreEqual("title_0", assets[0].Components.Components.OfType<TitleLocalization>().Single().Key);
+            Assert.AreEqual("title_0", assets[0].Components.Components.OfType<TempTitleLocalization>().Single().Value);
             var before = field;
             window.Refresh(false);
             Assert.AreSame(before, CostCell(assets[0]).Q<IntegerField>(), "Value refresh must preserve focused input fields.");
@@ -303,7 +303,7 @@ namespace Anvelop.Components.Tests
             try
             {
                 var cost = typeof(Cost).FullName + ":_amount";
-                var key = typeof(TitleLocalization).FullName + ":_key";
+                var key = typeof(TempTitleLocalization).FullName + ":_value";
                 foreach (var column in Table.columns)
                     column.visible = column.name == "asset" || column.name == cost || column.name == key;
                 Table.SetSelection(new[] { 1 });
@@ -318,14 +318,14 @@ namespace Anvelop.Components.Tests
                 Assert.AreEqual(2, lines.Length, EditorGUIUtility.systemCopyBuffer);
                 var headers = lines[0].Split('\t');
                 Assert.AreEqual("GUID", headers[0]); Assert.AreEqual("Asset", headers[1]);
-                CollectionAssert.AreEquivalent(new[] { "GUID", "Asset", "Cost · Amount", "Title Localization · Key" }, headers);
+                CollectionAssert.AreEquivalent(new[] { "GUID", "Asset", "Cost · Amount", "Temp Title Localization · Value" }, headers);
                 void AssertRow(string line, int assetIndex)
                 {
                     var values = line.Split('\t');
                     Assert.AreEqual(AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(assets[assetIndex])), values[0]);
                     Assert.AreEqual(assets[assetIndex].name, values[1]);
                     Assert.AreEqual(assetIndex.ToString(), values[Array.IndexOf(headers, "Cost · Amount")]);
-                    Assert.AreEqual("title_" + assetIndex, values[Array.IndexOf(headers, "Title Localization · Key")]);
+                    Assert.AreEqual("title_" + assetIndex, values[Array.IndexOf(headers, "Temp Title Localization · Value")]);
                 }
                 AssertRow(lines[1], 1);
                 // Exporting all rows is explicit and ignores the current row selection.
@@ -467,9 +467,9 @@ namespace Anvelop.Components.Tests
             yield return WaitFor(() => Sorted(2, 0, 1, 3, 4, 5));
             var texts = new[] { "item 10", "item 2", "item 1", "item 11", "item 20", "item 3" };
             for (var i = 0; i < assets.Length; i++)
-            { assets[i].Components.TryGet(out TitleLocalization title); title.Key = texts[i]; EditorUtility.SetDirty(assets[i]); }
+            { assets[i].Components.TryGet(out TempTitleLocalization title); title.Value = texts[i]; EditorUtility.SetDirty(assets[i]); }
             window.Refresh(false);
-            Click(Table.Q<Button>("sort:" + typeof(TitleLocalization).FullName + ":_key"));
+            Click(Table.Q<Button>("sort:" + typeof(TempTitleLocalization).FullName + ":_value"));
             yield return WaitFor(() => Sorted(2, 1, 5, 0, 3, 4));
         }
 
@@ -479,15 +479,15 @@ namespace Anvelop.Components.Tests
             var texts = new[] { "", "zeta", "ALPHA", "alpha", "Beta", "" };
             for (var i = 0; i < assets.Length; i++)
             {
-                assets[i].Components.TryGet(out TitleLocalization title); title.Key = texts[i];
+                assets[i].Components.TryGet(out TempTitleLocalization title); title.Value = texts[i];
                 if (i < 3) assets[i].Components.Add<MultiEditTestComponent>().numbers = Enumerable.Range(0, i == 0 ? 10 : i == 1 ? 2 : 0).ToList();
                 EditorUtility.SetDirty(assets[i]);
             }
             window.Refresh(false);
-            foreach (var column in Table.columns) column.visible = column.name == "asset" || column.name.EndsWith(":_key") || column.name.EndsWith(":numbers");
+            foreach (var column in Table.columns) column.visible = column.name == "asset" || column.name.EndsWith(":_value") || column.name.EndsWith(":numbers");
             yield return null; yield return null;
-            yield return WaitFor(() => Table.Q<Button>("sort:" + typeof(TitleLocalization).FullName + ":_key")?.worldBound.width > 0);
-            Click(Table.Q<Button>("sort:" + typeof(TitleLocalization).FullName + ":_key"));
+            yield return WaitFor(() => Table.Q<Button>("sort:" + typeof(TempTitleLocalization).FullName + ":_value")?.worldBound.width > 0);
+            Click(Table.Q<Button>("sort:" + typeof(TempTitleLocalization).FullName + ":_value"));
             yield return WaitFor(() => Sorted(0, 5, 2, 3, 4, 1));
             var numbersKey = typeof(MultiEditTestComponent).FullName + ":numbers";
             Click(Table.Q<Button>("sort:" + numbersKey));
@@ -532,7 +532,7 @@ namespace Anvelop.Components.Tests
             {
                 var asset = ScriptableObject.CreateInstance<WeaponAsset>();
                 asset.Components.Add<Cost>().Amount = i;
-                asset.Components.Add<TitleLocalization>().Key = "title_" + i;
+                asset.Components.Add<TempTitleLocalization>().Value = "title_" + i;
                 AssetDatabase.CreateAsset(asset, folder + "/Batch" + i.ToString("D3") + ".asset");
                 many.Add(asset);
             }
@@ -703,7 +703,7 @@ namespace Anvelop.Components.Tests
             yield return WaitFor(() => Table.itemsSource.Count == 6);
             Assert.IsTrue(hint.ClassListContains("acmp-hidden"), "A clean query shows no filter hint.");
 
-            assets[0].Components.TryGet(out TitleLocalization title); title.Key = "heavy gun";
+            assets[0].Components.TryGet(out TempTitleLocalization title); title.Value = "heavy gun";
             EditorUtility.SetDirty(assets[0]);
             window.Refresh(true);
             Filter.value = folder + " key = \"heavy gun\"";
@@ -754,7 +754,7 @@ namespace Anvelop.Components.Tests
             CollectionAssert.AreEqual(new[] { assets[2] }, Table.itemsSource.Cast<Object>().ToArray());
             Filter.value = folder + " cost >= 4 title !~ title_5";
             CollectionAssert.AreEqual(new[] { assets[4] }, Table.itemsSource.Cast<Object>().ToArray());
-            Filter.value = folder + " " + typeof(TitleLocalization).FullName + "._key = title_3";
+            Filter.value = folder + " " + typeof(TempTitleLocalization).FullName + "._value = title_3";
             CollectionAssert.AreEqual(new[] { assets[3] }, Table.itemsSource.Cast<Object>().ToArray());
             foreach (var asset in assets) asset.Components.Add<Power>().Min = Array.IndexOf(assets, asset);
             window.Refresh(false);
@@ -769,7 +769,7 @@ namespace Anvelop.Components.Tests
             {
                 new ComponentTableCell(null, typeof(Cost), "_amount"),
                 new ComponentTableCell(null, typeof(Ammo), "_amount"),
-                new ComponentTableCell(null, typeof(TitleLocalization), "_key"),
+                new ComponentTableCell(null, typeof(TempTitleLocalization), "_value"),
                 new ComponentTableCell(null, typeof(Power), "_min"),
                 new ComponentTableCell(null, typeof(Power), "_max")
             };
@@ -812,7 +812,7 @@ namespace Anvelop.Components.Tests
             {
                 new ComponentTableCell(null, typeof(Cost), "_amount"),
                 new ComponentTableCell(null, typeof(Ammo), "_amount"),
-                new ComponentTableCell(null, typeof(TitleLocalization), "_key"),
+                new ComponentTableCell(null, typeof(TempTitleLocalization), "_value"),
                 new ComponentTableCell(null, typeof(FilterProbeComponent), "count"),
                 new ComponentTableCell(null, typeof(FilterProbeComponent), "enabled"),
                 new ComponentTableCell(null, typeof(FilterProbeComponent), "mode"),
@@ -994,7 +994,7 @@ namespace Anvelop.Components.Tests
             other.Container.Add<Cost>().Amount = 12;
             AssetDatabase.CreateAsset(other, folder + "/Other.asset");
             var unrelated = ScriptableObject.CreateInstance<ComponentsAsset>();
-            unrelated.Container.Add<TitleLocalization>().Key = "unrelated";
+            unrelated.Container.Add<TempTitleLocalization>().Value = "unrelated";
             AssetDatabase.CreateAsset(unrelated, folder + "/Unrelated.asset");
             ComponentEditorOperations.FromAsset(new Object[] { assets[0] }, "_components", typeof(Cost), source, true, true);
             window.Refresh(true);

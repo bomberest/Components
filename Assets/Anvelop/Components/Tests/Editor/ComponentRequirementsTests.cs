@@ -46,7 +46,7 @@ namespace Anvelop.Components.Tests
                 var types = serialized.FindProperty("_requiredTypes");
                 types.arraySize = 2;
                 types.GetArrayElementAtIndex(0).stringValue = typeof(Cost).AssemblyQualifiedName;
-                types.GetArrayElementAtIndex(1).stringValue = typeof(TitleLocalization).AssemblyQualifiedName;
+                types.GetArrayElementAtIndex(1).stringValue = typeof(TempTitleLocalization).AssemblyQualifiedName;
                 serialized.ApplyModifiedPropertiesWithoutUndo();
             }
         }
@@ -66,10 +66,10 @@ namespace Anvelop.Components.Tests
             _weapon.Components.Add<Cost>();
             _weapon.Components.Add<View>();
             var result = ComponentRequirementsValidator.Validate(_profile, _weapon);
-            CollectionAssert.AreEqual(new[] { typeof(TitleLocalization) }, result.Missing);
+            CollectionAssert.AreEqual(new[] { typeof(TempTitleLocalization) }, result.Missing);
             Assert.IsEmpty(result.Errors);
             Assert.IsFalse(result.IsValid);
-            _weapon.Components.Add<TitleLocalization>();
+            _weapon.Components.Add<TempTitleLocalization>();
             Assert.IsTrue(ComponentRequirementsValidator.Validate(_profile, _weapon).IsValid);
         }
 

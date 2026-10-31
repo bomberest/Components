@@ -20,7 +20,7 @@ namespace Anvelop.Components.Tests
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
                 Assert.Ignore("Window interaction requires a graphics device.");
             var weapon = ScriptableObject.CreateInstance<WeaponAsset>();
-            weapon.Components.Add<TitleLocalization>();
+            weapon.Components.Add<TempTitleLocalization>();
             var parent = ScriptableObject.CreateInstance<ComponentRequirementsProfile>();
             var profile = ScriptableObject.CreateInstance<ComponentRequirementsProfile>();
             var parentPath = AssetDatabase.GenerateUniqueAssetPath("Assets/DrawerParentTest.asset");

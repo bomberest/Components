@@ -58,7 +58,7 @@ namespace Anvelop.Components.Tests
             original.asset = assets[2];
             original.values = new[] { 1, 2, 3 };
             original.nested = new SharedPreviewNested { threshold = 2.5f };
-            assets[1].Components.Add<TitleLocalization>().Key = "Keep this component";
+            assets[1].Components.Add<TempTitleLocalization>().Value = "Keep this component";
             var source = Inspector(assets[0]);
             var target = Inspector(assets[1]);
             yield return WaitFor(() => Row(source, typeof(SharedPreviewComponent))?.worldBound.width > 0);
@@ -79,7 +79,7 @@ namespace Anvelop.Components.Tests
             Assert.AreEqual(2.5f, pasted.nested.threshold);
             Assert.AreNotSame(original, pasted);
             Assert.AreNotSame(original.values, pasted.values);
-            Assert.AreEqual("Keep this component", assets[1].Components.Components.OfType<TitleLocalization>().Single().Key);
+            Assert.AreEqual("Keep this component", assets[1].Components.Components.OfType<TempTitleLocalization>().Single().Value);
             Undo.FlushUndoRecordObjects();
             Undo.PerformUndo();
             yield return WaitFor(() => !assets[1].Components.Has<SharedPreviewComponent>());
@@ -95,7 +95,7 @@ namespace Anvelop.Components.Tests
         {
             assets[0].Components.Add<Cost>().Amount = 70;
             assets[1].Components.Add<Cost>().Amount = 10;
-            assets[2].Components.Add<TitleLocalization>().Key = "Unrelated";
+            assets[2].Components.Add<TempTitleLocalization>().Value = "Unrelated";
             var source = Inspector(assets[0]);
             var target = Inspector(assets[1], assets[2]);
             yield return WaitFor(() => Row(source, typeof(Cost))?.worldBound.width > 0);
@@ -174,9 +174,9 @@ namespace Anvelop.Components.Tests
             Assert.IsTrue(messages.Last().Contains("invalid"));
             EditorGUIUtility.systemCopyBuffer = ComponentTableClipboard.Capture(assets[0], "_components", typeof(Cost)).Encode();
             menu = new DropdownMenu();
-            ComponentClipboardActions.AppendMenu(menu, new Object[] { assets[0] }, "_components", typeof(TitleLocalization), messages.Add);
+            ComponentClipboardActions.AppendMenu(menu, new Object[] { assets[0] }, "_components", typeof(TempTitleLocalization), messages.Add);
             Assert.AreEqual(DropdownMenuAction.Status.Disabled, Action(menu, "Paste component values").status);
-            Assert.IsFalse(assets[0].Components.Has<TitleLocalization>());
+            Assert.IsFalse(assets[0].Components.Has<TempTitleLocalization>());
         }
 
         private VisualElement Inspector(params Object[] owners)

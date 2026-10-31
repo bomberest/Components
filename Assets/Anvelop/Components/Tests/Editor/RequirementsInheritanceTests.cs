@@ -94,11 +94,11 @@ namespace Anvelop.Components.Tests
         {
             SetParent(_parent, _grandparent);
             SetTypes(_grandparent, typeof(Cost));
-            SetTypes(_parent, typeof(Cost), typeof(TitleLocalization));
+            SetTypes(_parent, typeof(Cost), typeof(TempTitleLocalization));
             SetTypes(_child, typeof(View), typeof(Cost));
             var resolved = _child.GetRequirements(out var error);
             Assert.IsNull(error);
-            CollectionAssert.AreEqual(new[] { typeof(Cost), typeof(TitleLocalization), typeof(View) },
+            CollectionAssert.AreEqual(new[] { typeof(Cost), typeof(TempTitleLocalization), typeof(View) },
                 resolved.Select(item => ComponentRequirementsProfile.ResolveType(item.TypeName)));
             Assert.AreSame(_grandparent, resolved[0].Source);
             Assert.AreSame(_parent, resolved[1].Source);
@@ -108,7 +108,7 @@ namespace Anvelop.Components.Tests
             Assert.IsEmpty(result.Errors, "A parent used only for common requirements needs no target script.");
             Assert.AreEqual(3, result.Missing.Count);
             _weapon.Components.Add<Cost>();
-            _weapon.Components.Add<TitleLocalization>();
+            _weapon.Components.Add<TempTitleLocalization>();
             _weapon.Components.Add<View>();
             Assert.IsTrue(ComponentRequirementsValidator.Validate(_child, _weapon).IsValid);
         }
@@ -119,8 +119,8 @@ namespace Anvelop.Components.Tests
             SetTypes(_parent, typeof(Cost));
             SetTypes(_child, typeof(View));
             var before = EditorJsonUtility.ToJson(_child);
-            SetTypes(_parent, typeof(TitleLocalization));
-            CollectionAssert.AreEqual(new[] { typeof(TitleLocalization), typeof(View) },
+            SetTypes(_parent, typeof(TempTitleLocalization));
+            CollectionAssert.AreEqual(new[] { typeof(TempTitleLocalization), typeof(View) },
                 ComponentRequirementsValidator.Validate(_child, _weapon).Missing);
             Assert.AreEqual(before, EditorJsonUtility.ToJson(_child));
             SetParent(_child, null);
@@ -182,9 +182,9 @@ namespace Anvelop.Components.Tests
                 componentPicker.rootVisualElement.Q<ListView>().selectedIndex = 0;
                 Assert.IsFalse(componentPicker.rootVisualElement.Query<Button>().ToList().First(button => button.text == "Add Requirement").enabledSelf);
                 componentPicker.Close();
-                SetTypes(_parent, typeof(TitleLocalization));
+                SetTypes(_parent, typeof(TempTitleLocalization));
                 yield return new WaitForSecondsRealtime(0.5f);
-                Assert.IsTrue(window.rootVisualElement.Query<Label>().ToList().Any(label => label.text == "Title Localization"));
+                Assert.IsTrue(window.rootVisualElement.Query<Label>().ToList().Any(label => label.text == "Temp Title Localization"));
                 picker.value = _child;
                 Assert.AreSame(_parent, _child.Parent);
                 Assert.AreSame(_parent, picker.value);

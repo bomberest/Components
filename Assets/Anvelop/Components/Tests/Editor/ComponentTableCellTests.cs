@@ -81,7 +81,7 @@ namespace Anvelop.Components.Tests
             {
                 var asset = ScriptableObject.CreateInstance<WeaponAsset>();
                 asset.Components.Add<Cost>().Amount = i + 10;
-                asset.Components.Add<TitleLocalization>().Key = "key_" + i;
+                asset.Components.Add<TempTitleLocalization>().Value = "key_" + i;
                 var values = asset.Components.Add<TableCellValues>(); values.amount = 100 + i; values.text = "text_" + i;
                 AssetDatabase.CreateAsset(asset, folder + "/Row" + i + ".asset");
                 return asset;
@@ -743,13 +743,13 @@ namespace Anvelop.Components.Tests
             var parent = Requirements("Parent", null, typeof(Ammo));
             var profile = Requirements("Child", parent, typeof(Cost));
             assets[1].Components.Remove<Cost>();
-            assets[2].Components.Remove<TitleLocalization>();
+            assets[2].Components.Remove<TempTitleLocalization>();
             var source = ScriptableObject.CreateInstance<ComponentsAsset>(); source.Container.Add<Cost>();
             AssetDatabase.CreateAsset(source, folder + "/Shared.asset");
             ComponentEditorOperations.FromAsset(new Object[] { assets[3] }, "_components", typeof(Cost), source, true, true);
             window.rootVisualElement.Q<ToolbarToggle>("simpleView").value = simple;
             window.Refresh(true);
-            Columns(typeof(Cost).FullName + ":_amount", typeof(Ammo).FullName + ":", typeof(TitleLocalization).FullName + ":_key");
+            Columns(typeof(Cost).FullName + ":_amount", typeof(Ammo).FullName + ":", typeof(TempTitleLocalization).FullName + ":_value");
             yield return Ready(assets[1], typeof(Cost), "_amount");
             Assert.IsTrue(Cell(assets[1], typeof(Cost), "_amount").ClassListContains("acmp-table-required-missing"));
             Assert.AreEqual("＋ Add required", Cell(assets[1], typeof(Cost), "_amount").Q<Button>("missingComponentAction").text);
@@ -758,7 +758,7 @@ namespace Anvelop.Components.Tests
             Assert.IsFalse(Cell(assets[3], typeof(Cost), "_amount").ClassListContains("acmp-table-required-missing"), "A valid shared component satisfies requirements.");
             foreach (var asset in assets)
                 Assert.IsTrue(Cell(asset, typeof(Ammo), "").ClassListContains("acmp-table-required-missing"), "Inherited required types must get columns even when absent from every asset.");
-            Assert.IsFalse(Cell(assets[2], typeof(TitleLocalization), "_key").ClassListContains("acmp-table-required-missing"), "Optional missing components must not be marked required.");
+            Assert.IsFalse(Cell(assets[2], typeof(TempTitleLocalization), "_value").ClassListContains("acmp-table-required-missing"), "Optional missing components must not be marked required.");
             source.Container.Remove<Cost>(); EditorUtility.SetDirty(source); window.Refresh(false);
             yield return WaitFor(() => Cell(assets[3], typeof(Cost), "_amount")?.Q<Button>("missingComponentAction")?.text == "Repair required…");
             Assert.IsTrue(Cell(assets[3], typeof(Cost), "_amount").ClassListContains("acmp-table-required-missing"));
@@ -831,7 +831,7 @@ namespace Anvelop.Components.Tests
             var parent = Requirements("Parent", null, typeof(Ammo));
             Requirements("Child", parent, typeof(Cost), typeof(Ammo));
             assets[1].Components.Remove<Cost>();
-            assets[1].Components.Remove<TitleLocalization>();
+            assets[1].Components.Remove<TempTitleLocalization>();
             var source = ScriptableObject.CreateInstance<ComponentsAsset>(); source.Container.Add<Cost>().Amount = 55;
             AssetDatabase.CreateAsset(source, folder + "/Valid.asset");
             var broken = ScriptableObject.CreateInstance<ComponentsAsset>(); broken.Container.Add<Cost>();
@@ -862,7 +862,7 @@ namespace Anvelop.Components.Tests
                     Assert.IsTrue(asset.Components.TryGet(out Ammo ammo)); Assert.AreEqual(9, ammo.Amount);
                     Assert.AreEqual(asset == assets[1] ? 3 : 4, asset.Components.Count, "No duplicate inherited requirements or broken-link entries.");
                 }
-                Assert.IsFalse(assets[1].Components.Has<TitleLocalization>(), "Optional missing components stay missing.");
+                Assert.IsFalse(assets[1].Components.Has<TempTitleLocalization>(), "Optional missing components stay missing.");
                 Assert.IsTrue(assets[2].Components.TryGet(out Cost sharedCost));
                 Assert.AreSame(source.Container.FindLocal(typeof(Cost)), sharedCost);
                 Assert.AreEqual(55, ((Cost)source.Container.FindLocal(typeof(Cost))).Amount);
@@ -1287,7 +1287,7 @@ namespace Anvelop.Components.Tests
             Click(Details.Q<Button>("applyCellValue"));
             yield return WaitFor(() => Cost(0) == 44 && Cost(2) == 44 && Values(0).amount == 44);
             Assert.AreEqual(11, Cost(1)); Assert.AreEqual(102, Values(2).amount);
-            Assert.AreEqual("key_0", assets[0].Components.Components.OfType<TitleLocalization>().Single().Key);
+            Assert.AreEqual("key_0", assets[0].Components.Components.OfType<TempTitleLocalization>().Single().Value);
             Undo.FlushUndoRecordObjects(); Undo.PerformUndo();
             yield return WaitFor(() => Cost(0) == 10 && Cost(2) == 12 && Values(0).amount == 100);
             Undo.PerformRedo();
@@ -1297,12 +1297,12 @@ namespace Anvelop.Components.Tests
         [UnityTest]
         public IEnumerator StringsAcrossColumnsAndIncompatibleSelection_AreHandledExplicitly()
         {
-            Columns(typeof(TitleLocalization).FullName + ":_key", typeof(TableCellValues).FullName + ":text", typeof(Cost).FullName + ":_amount");
-            var titleColumn = Table.columns.First(column => column.name.StartsWith(typeof(TitleLocalization).FullName + ":"));
+            Columns(typeof(TempTitleLocalization).FullName + ":_value", typeof(TableCellValues).FullName + ":text", typeof(Cost).FullName + ":_amount");
+            var titleColumn = Table.columns.First(column => column.name.StartsWith(typeof(TempTitleLocalization).FullName + ":"));
             titleColumn.visible = true;
-            var titlePath = titleColumn.name.Substring((typeof(TitleLocalization).FullName + ":").Length);
-            yield return Ready(assets[0], typeof(TitleLocalization), titlePath);
-            Pick(assets[0], typeof(TitleLocalization), titlePath);
+            var titlePath = titleColumn.name.Substring((typeof(TempTitleLocalization).FullName + ":").Length);
+            yield return Ready(assets[0], typeof(TempTitleLocalization), titlePath);
+            Pick(assets[0], typeof(TempTitleLocalization), titlePath);
             Assert.AreEqual(1, Table.Query<VisualElement>(className: "acmp-table-cell-selected").ToList().Count, "First string cell should be selected.");
             Pick(assets[1], typeof(TableCellValues), "text", EventModifiers.Control);
             Assert.AreEqual(2, Table.Query<VisualElement>(className: "acmp-table-cell-selected").ToList().Count, "Both string cells should remain selected.");
@@ -1310,7 +1310,7 @@ namespace Anvelop.Components.Tests
             yield return TypeText(Details.Q<TextField>(), "shared_text");
             Click(Details.Q<Button>("applyCellValue"));
             yield return WaitFor(() => Values(1).text == "shared_text");
-            Assert.AreEqual("shared_text", assets[0].Components.Components.OfType<TitleLocalization>().Single().Key);
+            Assert.AreEqual("shared_text", assets[0].Components.Components.OfType<TempTitleLocalization>().Single().Value);
             Assert.AreEqual("text_0", Values(0).text);
             Pick(assets[2], typeof(Cost), "_amount", EventModifiers.Control);
             Assert.IsNull(Details.Q<Button>("applyCellValue"));
@@ -1521,7 +1521,7 @@ namespace Anvelop.Components.Tests
             payload = ComponentTableClipboard.Decode(payload.Encode());
             Assert.IsNotNull(payload.Paste(new Object[] { assets[0], source }, "_components", typeof(Cost), true));
             Assert.AreEqual(10, Cost(0));
-            Assert.IsNotNull(payload.Paste(new Object[] { assets[0] }, "_components", typeof(TitleLocalization), true));
+            Assert.IsNotNull(payload.Paste(new Object[] { assets[0] }, "_components", typeof(TempTitleLocalization), true));
             Assert.IsNull(payload.Paste(new Object[] { assets[0], assets[1] }, "_components", typeof(Cost), true));
             Assert.IsTrue(IsShared(assets[0])); Assert.IsTrue(IsShared(assets[1]));
             Undo.FlushUndoRecordObjects(); Undo.PerformUndo();

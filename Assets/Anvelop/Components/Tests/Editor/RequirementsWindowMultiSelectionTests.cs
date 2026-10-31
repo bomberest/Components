@@ -34,7 +34,7 @@ namespace Anvelop.Components.Tests
             {
                 var asset = ScriptableObject.CreateInstance<WeaponAsset>();
                 asset.Components.Add<Cost>().Amount = i;
-                asset.Components.Add<TitleLocalization>().Key = "title_" + i;
+                asset.Components.Add<TempTitleLocalization>().Value = "title_" + i;
                 if (i == 3) asset.Components.Add<View>();
                 AssetDatabase.CreateAsset(asset, folder + (i < 2 ? "/GroupA" : "/GroupB") + i + ".asset");
                 return asset;
@@ -250,7 +250,7 @@ namespace Anvelop.Components.Tests
             Assert.AreEqual(1, Cost(assets[1]));
             Assert.AreEqual(3, Cost(assets[3]));
             for (var i = 0; i < assets.Length; i++)
-                Assert.AreEqual("title_" + i, assets[i].Components.Components.OfType<TitleLocalization>().Single().Key);
+                Assert.AreEqual("title_" + i, assets[i].Components.Components.OfType<TempTitleLocalization>().Single().Value);
             Click(window.rootVisualElement.Query<Button>().ToList().Single(button => button.text == "Refresh"));
             CollectionAssert.AreEqual(new[] { 0, 2 }, List.selectedIndices);
             Assert.IsNotNull(row.panel, "Refreshing status must preserve the component editor and keyboard focus.");
@@ -412,7 +412,7 @@ namespace Anvelop.Components.Tests
         {
             AssetDatabase.CreateAsset(profile, folder + "/WeaponRequirements.asset");
             var root = CreateProfileAsset("RootRequirements", typeof(Cost));
-            var parent = CreateProfileAsset("GunRequirements", typeof(TitleLocalization), root);
+            var parent = CreateProfileAsset("GunRequirements", typeof(TempTitleLocalization), root);
             SetParent(profile, parent);
             ExecuteMenu("File", "Refresh");
             CollectionAssert.AreEqual(new[] { root, parent, profile }, InheritanceProfiles());

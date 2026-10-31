@@ -5,7 +5,6 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using Container = Anvelop.Components.Components;
 
 namespace Anvelop.Components.Editor
 {
@@ -46,7 +45,7 @@ namespace Anvelop.Components.Editor
             if (string.IsNullOrWhiteSpace(path)) return null;
             var property = serialized.FindProperty(path);
             return property != null && property.propertyType == SerializedPropertyType.Generic
-                && !property.isArray && property.boxedValue is Container ? property : null;
+                && !property.isArray && property.boxedValue is ComponentsContainer ? property : null;
         }
 
         public sealed class Result
@@ -77,7 +76,7 @@ namespace Anvelop.Components.Editor
             var requirements = profile.GetRequirements(out var inheritanceError);
             if (inheritanceError != null) errors.Add(inheritanceError);
             foreach (var requirement in requirements)
-                if (!Container.IsSupportedType(ComponentRequirementsProfile.ResolveType(requirement.TypeName)))
+                if (!ComponentsContainer.IsSupportedType(ComponentRequirementsProfile.ResolveType(requirement.TypeName)))
                     errors.Add($"Required component type is missing or unsupported in '{requirement.Source.name}': {requirement.TypeName}");
             return errors;
         }
@@ -129,7 +128,7 @@ namespace Anvelop.Components.Editor
                 for (var i = 0; i < list.arraySize; i++)
                 {
                     var raw = list.GetArrayElementAtIndex(i).managedReferenceValue as IComponent;
-                    var value = Components.Resolve(raw);
+                    var value = ComponentsContainer.Resolve(raw);
                     if (raw is SharedComponentReference reference && value == null)
                         result.Errors.Add($"Broken shared component: {reference.ComponentType?.Name ?? "unknown type"}. The source must directly own the component.");
                     else if (value == null)

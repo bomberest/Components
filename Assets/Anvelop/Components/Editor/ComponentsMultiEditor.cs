@@ -7,7 +7,6 @@ using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
 using Object = UnityEngine.Object;
-using Container = Anvelop.Components.Components;
 
 namespace Anvelop.Components.Editor
 {
@@ -53,10 +52,10 @@ namespace Anvelop.Components.Editor
                                 errors.Add($"{owner.name}: a component script is missing. Select this object to restore or remove the entry.");
                                 continue;
                             }
-                            var type = Container.ComponentType(component) ?? component.GetType();
+                            var type = ComponentsContainer.ComponentType(component) ?? component.GetType();
                             if (component is SharedComponentReference shared)
                                 signature.Append("shared:").Append(shared.Source.EditorId().ToString()).Append(shared.Value == null);
-                            signature.Append('|').Append(type.AssemblyQualifiedName).Append(':').Append(Container.GetGroup(component));
+                            signature.Append('|').Append(type.AssemblyQualifiedName).Append(':').Append(ComponentsContainer.GetGroup(component));
                             if (!rows.TryGetValue(type, out var row))
                                 rows[type] = row = new Row { Type = type, Sample = component };
                             if (!row.Owners.Contains(owner)) row.Owners.Add(owner);
@@ -250,7 +249,7 @@ namespace Anvelop.Components.Editor
                 VisualElement category = null;
                 foreach (var item in selection.Rows)
                 {
-                    var groupName = Container.GetGroup(item.Sample);
+                    var groupName = ComponentsContainer.GetGroup(item.Sample);
                     if (category == null || !StringComparer.OrdinalIgnoreCase.Equals(previousGroup, groupName))
                     {
                         if (groupName.Length == 0)
@@ -342,7 +341,7 @@ namespace Anvelop.Components.Editor
                     remove.SetEnabled(selection.Editable);
                     row.Add(remove);
                     category.Add(row);
-                    entries.Add((row, label + " " + item.Type.FullName + " " + Container.GetGroup(item.Sample), false));
+                    entries.Add((row, label + " " + item.Type.FullName + " " + ComponentsContainer.GetGroup(item.Sample), false));
                 }
                 ApplyFilter();
             }

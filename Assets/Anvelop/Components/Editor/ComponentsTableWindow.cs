@@ -897,7 +897,7 @@ namespace Anvelop.Components.Editor
             private IComponent RawComponent() => window._data.GetRaw(Target.Owner, Target.ComponentType, window._containerPath);
 
             private ContentState ContentKind(IComponent raw) => raw == null ? ContentState.Missing
-                : Components.Resolve(raw) == null ? ContentState.Broken
+                : ComponentsContainer.Resolve(raw) == null ? ContentState.Broken
                 : raw is SharedComponentReference ? ContentState.Shared : complex ? ContentState.Complex : ContentState.Local;
 
             private void UpdateTooltip(IComponent raw)
@@ -952,7 +952,7 @@ namespace Anvelop.Components.Editor
                 var raw = RawComponent();
                 contentKind = ContentKind(raw);
                 UpdateTooltip(raw);
-                if (raw == null || Components.Resolve(raw) == null)
+                if (raw == null || ComponentsContainer.Resolve(raw) == null)
                 {
                     var add = ComponentsEditorUI.Button(raw is SharedComponentReference ? "Broken reference…" : "＋ Add component", () =>
                     {
@@ -1009,7 +1009,7 @@ namespace Anvelop.Components.Editor
                 if (preview == null) return;
                 object value = null;
                 var raw = RawComponent();
-                Selectable = simpleField.Supported && simpleField.Read(Components.Resolve(raw), out value);
+                Selectable = simpleField.Supported && simpleField.Read(ComponentsContainer.Resolve(raw), out value);
                 if (preview is Image image)
                     SetTexturePreview(image, value as Object);
                 else if (preview is SimpleColorPreview swatch)

@@ -45,7 +45,7 @@ namespace Anvelop.Components.Editor
             {
                 var container = ComponentRequirementsValidator.FindContainer(serialized, _containerPath);
                 var entry = container == null ? null : ComponentEditorOperations.Find(container, cell.ComponentType);
-                hasComponent = Components.Resolve(entry?.managedReferenceValue as IComponent) != null;
+                hasComponent = ComponentsContainer.Resolve(entry?.managedReferenceValue as IComponent) != null;
             }
             var editable = ComponentRequirementsValidator.CanEdit(cell.Owner);
             void Add(string title, Action action, bool enabled = true) => menu.AppendAction(title, _ => action(),

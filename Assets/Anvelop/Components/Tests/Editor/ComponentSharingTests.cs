@@ -66,8 +66,8 @@ namespace Anvelop.Components.Tests
             Assert.AreEqual(1, b.numbers[0]);
             Assert.AreEqual(7, template.nested.amount);
             Assert.AreEqual(7, b.nested.amount);
-            ComponentEditorOperations.Add(Owners, Path, typeof(TitleLocalization));
-            Assert.IsTrue(first.Components.Has<TitleLocalization>(), "Types absent from a preset still use constructor defaults.");
+            ComponentEditorOperations.Add(Owners, Path, typeof(TempTitleLocalization));
+            Assert.IsTrue(first.Components.Has<TempTitleLocalization>(), "Types absent from a preset still use constructor defaults.");
         }
 
         [Test]

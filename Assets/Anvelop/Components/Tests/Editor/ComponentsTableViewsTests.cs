@@ -60,7 +60,7 @@ namespace Anvelop.Components.Tests
             weapons = Enumerable.Range(0, 60).Select(index =>
             {
                 var asset = ScriptableObject.CreateInstance<WeaponAsset>();
-                asset.Components.Add<Cost>().Amount = index; asset.Components.Add<TitleLocalization>().Key = "Title " + index;
+                asset.Components.Add<Cost>().Amount = index; asset.Components.Add<TempTitleLocalization>().Value = "Title " + index;
                 AssetDatabase.CreateAsset(asset, folder + "/Weapon " + index + ".asset"); return asset;
             }).ToArray();
             basic = ScriptableObject.CreateInstance<ComponentsBasicAsset>(); basic.Components.Add<Cost>().Amount = 99;
@@ -144,7 +144,7 @@ namespace Anvelop.Components.Tests
         public IEnumerator TabsRestoreIndependentTypesFiltersColumnsSortingAndScroll_AfterSwitchingAndReopening()
         {
             yield return WaitFor(() => Tabs.Length == 1 && Table.columns.Count > 2);
-            var cost = typeof(Cost).FullName + ":_amount"; var title = typeof(TitleLocalization).FullName + ":_key";
+            var cost = typeof(Cost).FullName + ":_amount"; var title = typeof(TempTitleLocalization).FullName + ":_value";
             Search.value = folder + " cost >= 20";
             Table.columns.First(column => column.name == cost).width = 320;
             foreach (var column in Table.columns.Where(column => column.name != "asset" && column.name != cost)) column.visible = false;
@@ -286,7 +286,7 @@ namespace Anvelop.Components.Tests
                 columnPopup = Resources.FindObjectsOfTypeAll<EditorWindow>().FirstOrDefault(item => item.rootVisualElement.name == "columnVisibilityPopup");
                 return columnPopup?.rootVisualElement.Q<Toggle>()?.worldBound.height > 0;
             });
-            var cost = typeof(Cost).FullName + ":_amount"; var title = typeof(TitleLocalization).FullName + ":_key";
+            var cost = typeof(Cost).FullName + ":_amount"; var title = typeof(TempTitleLocalization).FullName + ":_value";
             var costToggle = columnPopup.rootVisualElement.Q<Toggle>("columnVisibility:" + cost);
             var titleToggle = columnPopup.rootVisualElement.Q<Toggle>("columnVisibility:" + title);
             Click(costToggle);
@@ -428,7 +428,7 @@ namespace Anvelop.Components.Tests
                 yield return WaitFor(() => Mathf.Abs(Table.Q(className: "unity-multi-column-header").worldBound.height - 31.2f) <= 0.5f);
                 Assert.AreEqual(14.4f, Table.Q<Label>(className: "acmp-table-asset-name").resolvedStyle.fontSize, 0.01f);
                 Assert.AreEqual(TextAnchor.MiddleLeft, Table.Q<Label>(className: "acmp-table-asset-name").resolvedStyle.unityTextAlign);
-                var titleKey = "cell:" + weapons[0].EditorId() + ":" + typeof(TitleLocalization).FullName + ":_key";
+                var titleKey = "cell:" + weapons[0].EditorId() + ":" + typeof(TempTitleLocalization).FullName + ":_value";
                 Assert.AreEqual(TextAnchor.MiddleCenter, Table.Q(titleKey).Q<Label>("cellPreview").resolvedStyle.unityTextAlign);
                 Func<string, VisualElement> probeCell = path => Table.Q("cell:" + weapons[0].EditorId() + ":" + typeof(SharedPreviewComponent).FullName + ":" + path);
                 foreach (var path in new[] { "enabled", "mode", "asset" })

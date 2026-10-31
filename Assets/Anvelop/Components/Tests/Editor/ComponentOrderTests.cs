@@ -51,11 +51,11 @@ namespace Anvelop.Components.Tests
         [Test]
         public void DefaultsAndResetsUseScriptOrder_WithoutChangingRuntimeSorting()
         {
-            IComponent[] values = { new Cost(), new Speed(), new Ammo(), new Power(), new TitleLocalization(), null };
+            IComponent[] values = { new Cost(), new Speed(), new Ammo(), new Power(), new TempTitleLocalization(), null };
             foreach (var left in values)
                 foreach (var right in values)
                     Assert.AreEqual(Math.Sign(Components.Compare(left, right)), Math.Sign(Settings.CompareWithinGroups(left, right)));
-            CollectionAssert.AreEqual(new[] { typeof(TitleLocalization), typeof(Cost), typeof(Ammo), typeof(Power), typeof(Speed), null },
+            CollectionAssert.AreEqual(new[] { typeof(TempTitleLocalization), typeof(Cost), typeof(Ammo), typeof(Power), typeof(Speed), null },
                 values.OrderBy(component => component, System.Collections.Generic.Comparer<IComponent>.Create(Settings.Compare))
                     .Select(Components.ComponentType).ToArray());
             Settings.SetOrder(typeof(Speed), -50); Settings.SetOrder(typeof(Ammo), 100);
@@ -97,7 +97,7 @@ namespace Anvelop.Components.Tests
             CollectionAssert.AreEqual(desired, desired.OrderBy(component => component,
                 System.Collections.Generic.Comparer<IComponent>.Create(Settings.Compare)).ToArray());
             Assert.That(Settings.Order(new Power()), Is.EqualTo(int.MaxValue));
-            IComponent[] crossGroup = { new Cost(), new TitleLocalization(), new Speed(), new ColorComponent(), new Ammo() };
+            IComponent[] crossGroup = { new Cost(), new TempTitleLocalization(), new Speed(), new ColorComponent(), new Ammo() };
             Settings.Reorder(crossGroup);
             CollectionAssert.AreEqual(crossGroup, crossGroup.OrderBy(component => component,
                 System.Collections.Generic.Comparer<IComponent>.Create(Settings.Compare)).ToArray());
@@ -183,7 +183,7 @@ namespace Anvelop.Components.Tests
             root.Q("componentOrder:" + typeof(Cost).FullName).Q<IntegerField>("componentOrder").value = -20;
             Assert.AreEqual(-20, Settings.Order(new Cost()));
             Assert.Less(Settings.Compare(new Cost(), new ColorComponent()), 0);
-            Assert.Less(Settings.Compare(new Cost(), new TitleLocalization()), 0);
+            Assert.Less(Settings.Compare(new Cost(), new TempTitleLocalization()), 0);
         }
 
         [UnityTest]
@@ -209,9 +209,9 @@ namespace Anvelop.Components.Tests
             search.value = ""; Assert.IsTrue(list.reorderable);
             var entries = list.itemsSource.Cast<object>().ToArray();
             var from = Array.FindIndex(entries, entry => EntryType(entry) == typeof(IconComponent));
-            var to = Array.FindIndex(entries, entry => EntryType(entry) == typeof(TitleLocalization));
+            var to = Array.FindIndex(entries, entry => EntryType(entry) == typeof(TempTitleLocalization));
             list.viewController.Move(from, to);
-            yield return WaitFor(() => Settings.Compare(new IconComponent(), new TitleLocalization()) < 0);
+            yield return WaitFor(() => Settings.Compare(new IconComponent(), new TempTitleLocalization()) < 0);
             Click(root.Q<Button>("resetAllComponentOrders"));
             yield return WaitFor(() => !Settings.HasOverrides);
             Assert.AreEqual(((IComponentOrder)new Speed()).Order, Settings.Order(new Speed()));
@@ -224,13 +224,13 @@ namespace Anvelop.Components.Tests
             AssetDatabase.CreateFolder("Assets", name);
             var asset = ScriptableObject.CreateInstance<WeaponAsset>();
             asset.Components.Add<Ammo>(); asset.Components.Add<Power>(); asset.Components.Add<Speed>();
-            asset.Components.Add<Cost>(); asset.Components.Add<ColorComponent>(); asset.Components.Add<TitleLocalization>();
+            asset.Components.Add<Cost>(); asset.Components.Add<ColorComponent>(); asset.Components.Add<TempTitleLocalization>();
             AssetDatabase.CreateAsset(asset, folder + "/Weapon.asset");
             ComponentsTableWindow.OpenFor(new Object[] { asset }, "_components");
             tableWindow = EditorWindow.GetWindow<ComponentsTableWindow>(); tableWindow.position = new Rect(80, 80, 1000, 500);
             var root = tableWindow.rootVisualElement; var table = root.Q<MultiColumnListView>("assetTable");
             var ammo = typeof(Ammo).FullName + ":_amount"; var speed = typeof(Speed).FullName + ":_amount";
-            var cost = typeof(Cost).FullName + ":_amount"; var title = typeof(TitleLocalization).FullName + ":_key";
+            var cost = typeof(Cost).FullName + ":_amount"; var title = typeof(TempTitleLocalization).FullName + ":_value";
             var color = typeof(ColorComponent).FullName + ":_color";
             yield return WaitFor(() => table.columns.Any(column => column.name == speed));
             Assert.Less(DisplayIndex(title), DisplayIndex(color)); Assert.Less(DisplayIndex(color), DisplayIndex(cost));

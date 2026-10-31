@@ -1,7 +1,10 @@
 fileFormatVersion: 2
 guid: 24a632e7b55f1416db1823207e50c553
 TextureImporter:
-  internalIDToNameTable: []
+  internalIDToNameTable:
+  - first:
+      213: -138225970440836940
+    second: GunIcon_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -95,7 +98,28 @@ TextureImporter:
     forceMaximumCompressionQuality_BC6H_BC7: 0
   spriteSheet:
     serializedVersion: 2
-    sprites: []
+    sprites:
+    - serializedVersion: 2
+      name: GunIcon_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 512
+        height: 512
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4b8e325563ce41ef0800000000000000
+      internalID: -138225970440836940
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
     outline: []
     physicsShape: []
     bones: []
@@ -106,7 +130,8 @@ TextureImporter:
     edges: []
     weights: []
     secondaryTextures: []
-    nameFileIdTable: {}
+    nameFileIdTable:
+      GunIcon_0: -138225970440836940
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

@@ -78,7 +78,7 @@ namespace Anvelop.Components.Editor
         private SortValue ReadSortValue(Object owner, ComponentTableCell field)
         {
             if (string.IsNullOrEmpty(field.Path))
-                return new SortValue(Components.Resolve(SimpleComponent(owner, field.ComponentType)) == null, "Present");
+                return new SortValue(ComponentsContainer.Resolve(SimpleComponent(owner, field.ComponentType)) == null, "Present");
             return ComponentTableCells.Read(new ComponentTableCell(owner, field.ComponentType, field.Path), _containerPath, property =>
             {
                 if (property == null) return new SortValue(true, null);
