@@ -379,6 +379,7 @@
 }
 
 .acmp-picker-header {
+    flex-shrink: 0;
     padding: 8px;
 }
 
@@ -388,7 +389,8 @@
 
 .acmp-picker-list {
     flex-grow: 1;
-    min-height: 44px;
+    flex-basis: 0;
+    min-height: 0;
     border-top-width: 1px;
     border-bottom-width: 1px;
     border-color: var(--acmp-border);
@@ -451,6 +453,7 @@
 }
 
 .acmp-picker-actions {
+    flex-shrink: 0;
     flex-direction: row;
     flex-wrap: wrap;
     justify-content: flex-end;
