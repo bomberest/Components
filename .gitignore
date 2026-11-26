@@ -33,6 +33,9 @@ $RECYCLE.BIN/
 ### Linux
 # Backup files
 *~
+!/Development~/
+!/Documentation~/
+!/Samples~/
 
 # Temporary files from deleted open files
 .fuse_hidden*
@@ -56,9 +59,14 @@ $RECYCLE.BIN/
 /[Ll]ogs/
 /[Uu]ser[Ss]ettings/
 /[Mm]emory[Cc]aptures/
+/Development~/[Ll]ibrary/
+/Development~/[Tt]emp/
+/Development~/[Ll]ogs/
+/Development~/[Uu]ser[Ss]ettings/
+/Development~/[Mm]emory[Cc]aptures/
 
 # Asset meta data should only be ignored when the corresponding asset is also ignored
-!/[Aa]ssets/**/*.meta
+!/Development~/[Aa]ssets/**/*.meta
 
 # Build output
 *.apk
@@ -195,7 +203,8 @@ DerivedData/
 timeline.xctimeline
 playground.xcworkspace
 
-# Version the embedded UPM source; keep downloaded packages and release archives out.
-!/Packages/com.anvelop.components/
-!/Packages/com.anvelop.components/**
+# Track the development project's package configuration.
+!/Development~/Packages/manifest.json
+!/Development~/Packages/packages-lock.json
 /Artifacts/
+/Development~/Artifacts/
