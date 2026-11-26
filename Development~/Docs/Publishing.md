@@ -10,6 +10,7 @@ Components/
   Runtime/                 Anvelop.Components assembly
   Editor/                  Anvelop.Components.Editor assembly, UI and styles
   Integrations/            optional DI bridges
+  Samples/                 Anvelop.Components.Samples assembly
   Samples~/Basic/           opt-in component examples
   Samples~/TableExtensions/ opt-in public API examples
   Documentation~/manual.md  existing offline manual

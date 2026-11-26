@@ -30,12 +30,14 @@ runtime code and `Anvelop.Components.Editor` for Editor extensions.
 ## Start here
 
 Import **Component examples** from the package's **Samples** section. Create a
-Weapon asset through **Assets → Create → Anvelop → Components → Weapon**, then open
+Weapon asset through **Assets → Create → Anvelop → Components → Samples → Weapon**, then open
 **Tools → Anvelop → Components → Asset Table**. The table displays assets of the
 selected exact type. The **Table extensions** sample demonstrates menu commands,
 toolbar buttons and cell operations using the public Editor API.
 
-Samples are optional and are copied into your project's `Assets` when imported.
+Package Manager copies the optional sample assets into your project's `Assets`.
+The package includes the `Anvelop.Components.Samples` assembly used by those assets
+and by projects that reference its components.
 Your own configurations, profiles and extensions belong in your project, outside
 the installed package. The Runtime assembly is independent of the Editor assembly.
 

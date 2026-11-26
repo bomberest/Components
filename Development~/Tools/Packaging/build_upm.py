@@ -11,7 +11,7 @@ import tarfile
 
 DEVELOPMENT = Path(__file__).resolve().parents[2]
 PACKAGE = DEVELOPMENT.parent
-FOLDERS = {"Runtime", "Editor", "Integrations", "Samples~", "Documentation~"}
+FOLDERS = {"Runtime", "Editor", "Integrations", "Samples", "Samples~", "Documentation~"}
 ROOT_FILES = {"package.json", "README.md", "CHANGELOG.md", "LICENSE.md", "Third-Party Notices.txt"}
 JUNK = {".DS_Store", "Thumbs.db", "__pycache__", ".git", ".idea"}
 
@@ -31,12 +31,14 @@ def validate():
     for name in ROOT_FILES:
         if not (PACKAGE / name).is_file():
             raise ValueError(f"Missing package file: {name}")
+    sample_roots = set()
     for sample in manifest.get("samples", []):
         path = PACKAGE / sample["path"]
         if not sample.get("displayName") or not path.resolve().is_relative_to((PACKAGE / "Samples~").resolve()) or not path.is_dir():
             raise ValueError(f"Invalid sample: {sample}")
-        if not any(path.rglob("*.asmdef")):
+        if any(path.rglob("*.cs")) and not any(path.rglob("*.asmdef")):
             raise ValueError(f"Sample needs its own assembly: {path}")
+        sample_roots.add(path)
     for name, assembly in (("Runtime", "Anvelop.Components"), ("Editor", "Anvelop.Components.Editor")):
         definition = json.loads((PACKAGE / name / (assembly + ".asmdef")).read_text())
         if definition.get("name") != assembly:
@@ -72,7 +74,7 @@ def validate():
         # Documentation and '~' roots are hidden. Scripts inside importable samples
         # still need metadata so importing them preserves their references.
         hidden_root = relative.parts[0].endswith("~") and len(relative.parts) == 1
-        if relative.parts[0] != "Documentation~" and not hidden_root and path.suffix != ".meta":
+        if relative.parts[0] != "Documentation~" and not hidden_root and path not in sample_roots and path.suffix != ".meta":
             metadata = path.with_name(path.name + ".meta")
             if not metadata.is_file():
                 raise ValueError(f"Missing .meta: {relative}")
